@@ -124,12 +124,14 @@ export class OnboardingService {
           `UPDATE business_profiles SET import_source = $1,
              website = COALESCE($2, website),
              social_links = social_links || $3::jsonb,
-             photos = CASE WHEN $4::jsonb = '[]'::jsonb THEN photos ELSE $4::jsonb END`,
+             photos = CASE WHEN $4::jsonb = '[]'::jsonb THEN photos ELSE $4::jsonb END,
+             review_url = COALESCE($5, review_url)`,
           [
             JSON.stringify(fields),
             (fields.website as string) ?? null,
             JSON.stringify(fields.instagram ? { instagram: fields.instagram } : {}),
             JSON.stringify(Array.isArray(fields.photos) ? fields.photos.slice(0, 6) : []),
+            typeof fields.reviewUrl === 'string' && /^https:\/\/search\.google\.com\//.test(fields.reviewUrl) ? fields.reviewUrl : null,
           ],
         );
       }

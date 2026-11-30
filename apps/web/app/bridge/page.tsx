@@ -30,12 +30,42 @@ import { DowngradeSummary, UpgradeCelebration, WhatsNewCard } from '@/components
 import { BusinessReportModal, MilestoneModal, MorningStoryCard, MorningStoryModal, SuccessManagerCard, WinsCard } from '@/components/experience/DailyDelight';
 
 import { VIEWS, type BridgeData, type View } from '@/lib/bridge-types';
+import { AlertsPrompt, AlertsView } from '@/components/growth/Alerts';
+import { TeamView } from '@/components/growth/Team';
+import { MyDay } from '@/components/growth/MyDay';
+import { GrowView } from '@/components/growth/Grow';
+import { BRIDGE_TOUR, GUIDES, LearnView, Tour, WelcomeOverlay, useGuides, type TourStep } from '@/components/growth/Welcome';
 
 export default function BridgePage() {
   return (
     <Suspense fallback={<main className="br space-theme"><SpaceBackdrop variant="app" /><Skeleton /></main>}>
-      <Bridge />
+      <BridgeForRole />
     </Suspense>
+  );
+}
+
+/** Team members (staff) get "My day"; owners and managers get The Bridge. */
+function BridgeForRole() {
+  const { business } = useSession();
+  return business?.role === 'staff' ? <StaffBridge /> : <Bridge />;
+}
+
+function StaffBridge() {
+  const { t } = useI18n();
+  const { me, loading, business, signOut } = useSession();
+  const router = useRouter();
+  useEffect(() => {
+    if (!loading && !me) router.replace('/login');
+  }, [loading, me, router]);
+  return (
+    <main className="br space-theme staff-home" data-testid="staff-home" style={{ maxWidth: 560, margin: '0 auto' }}>
+      <SpaceBackdrop variant="app" />
+      <header className="row between" style={{ padding: '4px 0 8px' }}>
+        <span className="small muted">{business?.name}</span>
+        <button className="link-btn small" onClick={signOut}>{t('bridge.sign_out')}</button>
+      </header>
+      <MyDay />
+    </main>
   );
 }
 
@@ -119,6 +149,32 @@ function Bridge() {
   };
 
   const [storyOpen, setStoryOpen] = useState(false);
+  // Welcome video, guided tour and guides (owners and managers, never while viewing as admin).
+  const guides = useGuides(!!data && !me?.impersonation);
+  const [welcome, setWelcome] = useState<'auto' | 'replay' | null>(null);
+  const [tour, setTour] = useState<{ steps: TourStep[]; guide?: string; finish?: boolean } | null>(null);
+  const welcomeShown = useRef(false);
+  useEffect(() => {
+    const st = guides.data?.state;
+    if (st && !st.welcomeDismissed && !st.tourDone && !welcomeShown.current) {
+      welcomeShown.current = true;
+      setWelcome('auto');
+    }
+  }, [guides.data]);
+  const startTour = () => {
+    setWelcome(null);
+    guides.mark({ welcomeDismissed: true });
+    setView('today');
+    window.history.replaceState(null, '', '/bridge');
+    setTimeout(() => setTour({ steps: BRIDGE_TOUR.map((s) => ({ selector: s.selector, title: t(`tour.${s.key}.title`), body: t(`tour.${s.key}.body`) })), finish: true }), 450);
+  };
+  const startGuide = (key: string) => {
+    const g = GUIDES.find((x) => x.key === key);
+    if (!g) return;
+    setView(g.view);
+    window.history.replaceState(null, '', g.view === 'today' ? '/bridge' : `/bridge?view=${g.view}`);
+    setTimeout(() => setTour({ steps: [{ selector: g.selector, title: t(`learn.g.${key}`), body: t(`learn.g.${key}.tip`) }], guide: key }), 500);
+  };
   const [reportOpen, setReportOpen] = useState(false);
   const [morningGreet, setMorningGreet] = useState(false);
   const exp = data?.experience;
@@ -224,6 +280,10 @@ function Bridge() {
       {data && view === 'people' && <PeopleView />}
       {data && view === 'money' && <MoneyView />}
       {data && view === 'plan' && <PlanView />}
+      {data && view === 'team' && <TeamView myRole={business?.role ?? 'owner'} />}
+      {data && view === 'grow' && <GrowView onOpenDetails={() => selectView('details')} />}
+      {data && view === 'alerts' && <AlertsView />}
+      {data && view === 'learn' && <LearnView state={guides.data?.state ?? null} onVideo={() => setWelcome('replay')} onTour={startTour} onGuide={startGuide} whiteLabel={whiteLabel} />}
       {data && view === 'powers' && <PowersView />}
       {data && view === 'details' && <DetailsView experience={exp} onReload={load} onUpgrade={() => selectView('plan')} />}
       {(view === 'tomorrow' || view === 'rewind') && <ComingView view={view} />}
@@ -252,6 +312,28 @@ function Bridge() {
         <MorningStoryModal story={exp.morningStory} timezone={data.business.timezone} onClose={() => setStoryOpen(false)} />
       )}
       {reportOpen && <BusinessReportModal onClose={() => setReportOpen(false)} />}
+      {welcome && !showUpgradeCelebration && data && (
+        <WelcomeOverlay
+          name={data.owner.firstName}
+          video={guides.data?.video ?? null}
+          onTour={startTour}
+          onClose={() => { setWelcome(null); guides.mark({ welcomeDismissed: true }); }}
+          onVideoSeen={() => guides.mark({ videoSeen: true })}
+          whiteLabel={whiteLabel}
+        />
+      )}
+      {tour && (
+        <Tour
+          steps={tour.steps}
+          finish={tour.finish ? { title: t('tour.done.title', { name: data?.owner.firstName ?? '' }), body: t('tour.done.body'), cta: t('tour.done.cta') } : undefined}
+          onDone={(completed) => {
+            if (tour.guide) guides.mark({ guide: tour.guide });
+            else guides.mark({ tourDone: true, welcomeDismissed: true });
+            void completed;
+            setTour(null);
+          }}
+        />
+      )}
     </main>
   );
 }
@@ -367,6 +449,7 @@ function Today({ data, intro, running, names, dayName, reload, openEntity, onAge
         <KpiExtra earned={data.earnings.total} minutes={data.earnings.minutesSaved} score={data.pulse.score} currency={data.business.currency} byAgent={data.earnings.byAgent} animate={intro} />
       </div>
       <div className="br-col hero-col">
+        <AlertsPrompt onOpen={() => onSelectView('alerts')} />
         {exp?.appearance.activeFestival && (
           <div className="festival-pill" data-testid="festival-banner">
             ✨ {t('exp.festival.banner', { festival: t(`exp.festival.${exp.appearance.activeFestival}`) })}

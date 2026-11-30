@@ -75,5 +75,5 @@ export interface BridgeData {
   experience?: ExperienceData;
 }
 
-export const VIEWS = ['today', 'crew', 'people', 'money', 'rewind', 'tomorrow', 'powers', 'details', 'plan'] as const;
+export const VIEWS = ['today', 'crew', 'people', 'money', 'grow', 'team', 'rewind', 'tomorrow', 'powers', 'details', 'plan', 'alerts', 'learn'] as const;
 export type View = (typeof VIEWS)[number];

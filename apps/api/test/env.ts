@@ -9,3 +9,4 @@ process.env.LOG_SILENT = 'true';
 process.env.PLATFORM_ADMIN_EMAILS = 'admin@orbit.test';
 process.env.PUBLIC_BASE_URL = 'https://orbit.test';
 process.env.AI_PROVIDER = 'fake';
+process.env.PUSH_PROVIDER = 'fake';

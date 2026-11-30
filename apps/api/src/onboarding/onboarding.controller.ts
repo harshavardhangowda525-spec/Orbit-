@@ -1,4 +1,6 @@
 import { Body, Controller, Get, Post, Put, UseGuards } from '@nestjs/common';
+import { GrowthService } from '../growth/growth.service';
+import { PlacesService } from './places.service';
 import { z } from 'zod';
 import { BUSINESS_TYPES, SUPPORTED_LANGUAGE_CODES, WEEKDAYS, isValidWeeklyHours, type WeeklyHours } from '@orbit/shared';
 import { ZodPipe } from '../common/zod.pipe';
@@ -14,6 +16,7 @@ const TypeBody = z.object({
   type: z.enum(BUSINESS_TYPES),
   language: z.string().refine((l) => SUPPORTED_LANGUAGE_CODES.includes(l)).default('en'),
   timezone: z.string().max(64).optional(),
+  referralCode: z.string().trim().max(16).optional(),
 });
 const ChangeType = z.object({ type: z.enum(BUSINESS_TYPES) });
 const ImportPreview = z.object({ input: z.string().trim().min(2).max(500) });
@@ -60,6 +63,8 @@ export class OnboardingController {
     private readonly importer: ImportService,
     private readonly templates: TemplatesService,
     private readonly db: DbService,
+    private readonly growth: GrowthService,
+    private readonly places: PlacesService,
   ) {}
 
   @Get('types')
@@ -74,6 +79,8 @@ export class OnboardingController {
     const owned = await this.db.one<{ n: number }>(`SELECT count(*)::int AS n FROM memberships WHERE user_id = $1 AND role = 'owner'`, [user.id]);
     if ((owned?.n ?? 0) >= 5) throw badRequest('too_many_businesses', 'You already have 5 businesses. Please contact support to add more.');
     const biz = await this.onboarding.createBusiness(user.id, body.type, body.language, body.timezone);
+    // Came from a friend's invite link: both get a month of Plus once this business takes a real booking.
+    if (body.referralCode) await this.growth.attach(biz.id, user.id, body.referralCode).catch(() => false);
     return { businessId: biz.id };
   }
 
@@ -88,6 +95,27 @@ export class OnboardingController {
   @Get('state')
   state(@CurrentTenant() t: Tenant) {
     return this.onboarding.state(t.businessId);
+  }
+
+  /** Set up from Google Maps (only when the Places API key is configured). */
+  @UseGuards(TenantGuard)
+  @Get('google')
+  google() {
+    return { available: this.places.available };
+  }
+
+  @UseGuards(TenantGuard)
+  @Roles('owner', 'manager')
+  @Post('google/search')
+  googleSearch(@Body(new ZodPipe(z.object({ query: z.string().trim().min(2).max(500) }))) b: { query: string }) {
+    return this.places.search(b.query).then((places) => ({ places }));
+  }
+
+  @UseGuards(TenantGuard)
+  @Roles('owner', 'manager')
+  @Post('google/place')
+  googlePlace(@Body(new ZodPipe(z.object({ placeId: z.string().min(10).max(300) }))) b: { placeId: string }) {
+    return this.places.details(b.placeId);
   }
 
   @UseGuards(TenantGuard)

@@ -32,6 +32,10 @@ import { SnapModule } from './snap/snap.controller';
 import { KhataModule } from './khata/khata.controller';
 import { TeachModule } from './teach/teach.controller';
 import { TranscribeModule } from './voice/transcribe.service';
+import { PushModule } from './push/push.service';
+import { TeamModule } from './team/team.service';
+import { GrowthModule } from './growth/growth.service';
+import { GuidesModule } from './guides/guides.controller';
 import { ExperienceModule } from './experience/experience.controller';
 
 @Controller()
@@ -56,6 +60,10 @@ class HealthController {
     KhataModule,
     TeachModule,
     TranscribeModule,
+    PushModule,
+    TeamModule,
+    GrowthModule,
+    GuidesModule,
     ExperienceModule,
     BookingsModule,
     KnowledgeModule,

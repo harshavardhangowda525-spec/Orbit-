@@ -1,5 +1,7 @@
 'use client';
 
+import '@/components/growth/growth.css';
+
 import { SnapPriceList } from '@/components/snap/SnapPriceList';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -155,7 +157,10 @@ export default function Onboarding() {
                 onClick={() =>
                   run(async () => {
                     if (!business) {
-                      const r = await api<{ businessId: string }>('/onboarding/business', { body: { type: ty.type, language: lang, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }, business: false });
+                      let referralCode: string | undefined;
+                      try { referralCode = localStorage.getItem('orbit.ref') ?? undefined; } catch { /* private mode */ }
+                      const r = await api<{ businessId: string }>('/onboarding/business', { body: { type: ty.type, language: lang, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(referralCode ? { referralCode } : {}) }, business: false });
+                      try { localStorage.removeItem('orbit.ref'); } catch { /* private mode */ }
                       session.setBusinessId(r.businessId);
                       chooseBusiness(r.businessId);
                       await refresh();
@@ -185,6 +190,7 @@ export default function Onboarding() {
             phone: fields.phone ?? d.phone,
             address: fields.address ?? d.address,
             description: fields.description ?? d.description,
+            hours: fields.hours ?? d.hours,
           });
         }
         go('name');
@@ -258,6 +264,90 @@ export default function Onboarding() {
 }
 
 function ImportStep({ busy, run, onDone }: { busy: boolean; run: (fn: () => Promise<void>) => void; onDone: (fields: any) => Promise<void> }) {
+  const [google, setGoogle] = useState<boolean | null>(null);
+  useEffect(() => {
+    api<{ available: boolean }>('/onboarding/google').then((r) => setGoogle(r.available)).catch(() => setGoogle(false));
+  }, []);
+  if (google === null) return null;
+  return google ? <GoogleImport busy={busy} run={run} onDone={onDone} /> : <LinkImport busy={busy} run={run} onDone={onDone} />;
+}
+
+/** Set up from Google Maps: find the business, watch the details fill in, "Looks right". */
+function GoogleImport({ busy, run, onDone }: { busy: boolean; run: (fn: () => Promise<void>) => void; onDone: (fields: any) => Promise<void> }) {
+  const { t } = useI18n();
+  const [input, setInput] = useState('');
+  const [places, setPlaces] = useState<{ placeId: string; name: string; address: string | null; rating: number | null; reviews: number | null; category: string | null }[] | null>(null);
+  const [place, setPlace] = useState<any>(null);
+  const [error, setError] = useState<string | null>(null);
+  const find = () => run(async () => {
+    setError(null);
+    try {
+      const r = await api<{ places: any[] }>('/onboarding/google/search', { body: { query: input } });
+      setPlaces(r.places);
+      if (r.places.length === 1) await pick(r.places[0].placeId);
+    } catch (e) {
+      setError((e as ApiError).message);
+    }
+  });
+  const pick = async (placeId: string) => {
+    setPlace(await api('/onboarding/google/place', { body: { placeId } }));
+  };
+  if (place) {
+    const rows = [
+      { k: 'address', show: !!place.address, text: place.address },
+      { k: 'phone', show: !!place.phone, text: place.phone },
+      { k: 'hours', show: !!place.hours, text: t('ob.google.hours_found') },
+      { k: 'photos', show: place.photos.length > 0, text: t('ob.import.photos', { count: place.photos.length }) },
+      { k: 'review', show: true, text: t('ob.google.review_link') },
+    ].filter((r) => r.show);
+    return (
+      <section className="stack" data-testid="google-found">
+        <div className="card row g-pop-in" style={{ gap: 14, animation: 'g-pop .5s var(--ease)' }}>
+          {place.photos[0] ? <img src={place.photos[0]} alt="" style={{ width: 64, height: 64, borderRadius: 18, objectFit: 'cover' }} /> : <span className="agent-dot lg a-orbit" aria-hidden>{place.name[0]}</span>}
+          <div className="grow"><b style={{ fontSize: 20 }}>{place.name}</b><div className="small muted">{place.city ?? place.address}</div>{place.rating && <div className="small" style={{ color: '#FFC857', fontWeight: 800 }}>★ {place.rating} · {t('ob.google.reviews', { count: place.reviews ?? 0 })}</div>}</div>
+        </div>
+        <b className="small">{t('ob.google.filling')}</b>
+        {rows.map((r, i) => (
+          <div key={r.k} className="g-step" style={{ opacity: 0, animation: `g-rise .5s var(--ease) ${0.25 + i * 0.35}s forwards` }}>
+            <span className="dot on" style={{ animationDelay: `${0.5 + i * 0.35}s` }} aria-hidden>✓</span>
+            <span className="small" style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.text}</span>
+          </div>
+        ))}
+        <button className="btn primary big block" style={{ animation: 'g-glow 2s ease-in-out infinite 2s' }} disabled={busy} data-testid="google-use"
+          onClick={() => run(() => onDone({ name: place.name, phone: place.phone, address: place.address, website: place.website ?? undefined, photos: place.photos, reviewUrl: place.reviewUrl, hours: place.hours ?? undefined, googlePlaceId: place.placeId }))}>
+          {t('ob.google.looks_right')}
+        </button>
+        <button className="btn ghost block" disabled={busy} onClick={() => { setPlace(null); }}>{t('ob.google.not_mine')}</button>
+      </section>
+    );
+  }
+  return (
+    <section className="stack" data-testid="google-import">
+      <div className="g-bell" style={{ alignSelf: 'center', width: 120, height: 120 }} aria-hidden>
+        <span className="wave" style={{ borderColor: 'rgba(94,224,181,.6)' }} /><span className="wave" style={{ borderColor: 'rgba(94,224,181,.6)' }} />
+        <svg width="72" height="72" viewBox="0 0 24 24" style={{ filter: 'drop-shadow(0 12px 24px rgba(94,224,181,.5))', animation: 'g-float 3s ease-in-out infinite' }}><path d="M12 22s7-6.1 7-12a7 7 0 1 0-14 0c0 5.9 7 12 7 12z" fill="#5EE0B5" /><circle cx="12" cy="10" r="3" fill="#10332A" /></svg>
+      </div>
+      <h1 style={{ textAlign: 'center' }}>{t('ob.google.title')}</h1>
+      <p className="muted" style={{ textAlign: 'center', marginTop: -6 }}>{t('ob.google.sub')}</p>
+      <form className="stack" onSubmit={(e) => { e.preventDefault(); find(); }}>
+        <input className="input" aria-label={t('ob.google.title')} value={input} onChange={(e) => setInput(e.target.value)} placeholder={t('ob.google.placeholder')} data-testid="google-query" />
+        <button className="btn primary big block" disabled={busy || input.trim().length < 2}>{busy ? t('common.wait') : t('ob.google.find')}</button>
+      </form>
+      {error && <p className="error small">{error}</p>}
+      {places && places.length === 0 && <p className="muted small">{t('ob.google.none')}</p>}
+      {places && places.length > 1 && places.map((p) => (
+        <button key={p.placeId} className="card row" style={{ gap: 12, textAlign: 'left', cursor: 'pointer', border: 0, font: 'inherit', color: 'inherit' }} onClick={() => run(() => pick(p.placeId))}>
+          <span className="agent-dot a-aria" aria-hidden>{p.name[0]}</span>
+          <div className="grow"><b>{p.name}</b><div className="small muted">{[p.category, p.address].filter(Boolean).join(' · ')}</div></div>
+          {p.rating && <span className="small" style={{ color: '#FFC857', fontWeight: 800 }}>★ {p.rating}</span>}
+        </button>
+      ))}
+      <button className="btn ghost big block" disabled={busy} onClick={() => run(() => onDone(null))}>{t('ob.google.type_instead')}</button>
+    </section>
+  );
+}
+
+function LinkImport({ busy, run, onDone }: { busy: boolean; run: (fn: () => Promise<void>) => void; onDone: (fields: any) => Promise<void> }) {
   const { t } = useI18n();
   const [input, setInput] = useState('');
   const [result, setResult] = useState<any>(null);

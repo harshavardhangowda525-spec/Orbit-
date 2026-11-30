@@ -20,6 +20,10 @@ const ICONS: Record<NavKey, React.ReactNode> = {
   plan: <><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M3.5 9.5h17M7 15h4" /></>,
   tomorrow: <><rect x="4" y="5" width="16" height="15" rx="2.5" /><path d="M4 9.5h16M9 3v4M15 3v4M10 14.5l2 2 3-3.5" /></>,
   rewind: <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5M12 8v4.5l3 1.8" />,
+  grow: <><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z" /></>,
+  team: <><circle cx="8" cy="8.5" r="3" /><path d="M2.5 19c.7-3 2.8-4.5 5.5-4.5s4.8 1.5 5.5 4.5" /><path d="M16 11.5v6M13 14.5h6" /></>,
+  alerts: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></>,
+  learn: <><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" /></>,
 };
 
 function Icon({ k }: { k: NavKey }) {
@@ -32,9 +36,9 @@ function Icon({ k }: { k: NavKey }) {
 
 const GROUPS: { label: string; items: NavKey[]; soon?: boolean }[] = [
   { label: 'nav.group.home', items: ['today', 'inbox'] },
-  { label: 'nav.group.customers', items: ['people', 'money'] },
-  { label: 'nav.group.team', items: ['crew'] },
-  { label: 'nav.group.setup', items: ['details', 'powers', 'plan'] },
+  { label: 'nav.group.customers', items: ['people', 'money', 'grow'] },
+  { label: 'nav.group.team', items: ['crew', 'team'] },
+  { label: 'nav.group.setup', items: ['details', 'powers', 'plan', 'alerts', 'learn'] },
   { label: 'nav.group.soon', items: ['tomorrow', 'rewind'], soon: true },
 ];
 const PHONE_TABS: NavKey[] = ['today', 'inbox', 'people', 'money'];
@@ -60,7 +64,8 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [more]);
-  const label = (k: NavKey) => t(`nav.${k}`);
+  // White-label businesses never see the Orbit name.
+  const label = (k: NavKey) => (whiteLabel && k === 'learn' ? t('nav.learn_wl') : t(`nav.${k}`));
   const badge = (k: NavKey) => (badges[k] ? <span className="nav-badge" aria-label={t('nav.waiting', { count: badges[k]! })}>{badges[k]! > 99 ? '99+' : badges[k]}</span> : null);
   const moreItems = GROUPS.flatMap((g) => g.items.map((k) => ({ k, soon: !!g.soon }))).filter((x) => !PHONE_TABS.includes(x.k));
 

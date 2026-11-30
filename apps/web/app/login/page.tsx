@@ -21,6 +21,21 @@ type Mode = 'login' | 'signup' | 'reset';
  * Hosted: Supabase Auth (it emails the confirmation and reset links).
  * Local development: Orbit's own API.
  */
+/** Where to go after signing in: a team invite being accepted, else the usual home. Kept across the Google redirect. */
+function afterSignIn(m: Parameters<typeof homeFor>[0]) {
+  let next: string | null = null;
+  try { next = sessionStorage.getItem('orbit.next'); } catch { /* private mode */ }
+  return next && /^\/join\/[A-Za-z0-9_-]{20,40}$/.test(next) ? next : homeFor(m);
+}
+function rememberNextAndRef() {
+  if (typeof window === 'undefined') return;
+  const q = new URLSearchParams(window.location.search);
+  try {
+    if (q.get('next')) sessionStorage.setItem('orbit.next', q.get('next')!);
+    if (q.get('ref') && /^[A-Za-z0-9]{4,16}$/.test(q.get('ref')!)) localStorage.setItem('orbit.ref', q.get('ref')!.toUpperCase());
+  } catch { /* private mode */ }
+}
+
 export default function Login() {
   const { t, lang, setLang, languages } = useI18n();
   const { signIn, me, loading } = useSession();
@@ -34,6 +49,7 @@ export default function Login() {
   const [info, setInfo] = useState<string | null>(null);
   const [sb, setSb] = useState<ReturnType<typeof getSupabase>>(null);
   useEffect(() => setSb(getSupabase()), []);
+  useEffect(() => rememberNextAndRef(), []);
   const showGoogle = !!sb && publicEnv('AUTH_GOOGLE') !== 'false';
 
   // On a hosted site, sign-in needs Supabase and the API address; say which setting is missing instead of failing later.
@@ -55,7 +71,7 @@ export default function Login() {
   }, []);
 
   useEffect(() => {
-    if (!loading && me && mode !== 'reset') router.replace(homeFor(me));
+    if (!loading && me && mode !== 'reset') router.replace(afterSignIn(me));
   }, [loading, me, mode, router]);
 
   // Back from Google (or an email link) with a Supabase session, but Orbit did not accept it: show why instead of a silent loop.
@@ -67,7 +83,7 @@ export default function Login() {
       session.setToken(data.session.access_token);
       try {
         await api('/auth/me', { business: false });
-        await signIn(data.session.access_token).then((m) => m && router.replace(homeFor(m)));
+        await signIn(data.session.access_token).then((m) => m && router.replace(afterSignIn(m)));
       } catch (err) {
         if (!gone) setError((err as ApiError).message);
       }
@@ -88,7 +104,7 @@ export default function Login() {
     session.setToken(token);
     await api('/auth/me', { business: false });
     const m = await signIn(token);
-    router.replace(homeFor(m));
+    router.replace(afterSignIn(m));
   }
 
   function check(): string | null {

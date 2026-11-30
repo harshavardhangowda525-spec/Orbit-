@@ -90,7 +90,8 @@ async function seedPasswordHash(): Promise<string | null> {
 
 async function upsertUser(tx: Tx, email: string, name: string, admin = false) {
   return tx.one<{ id: string }>(
-    `INSERT INTO users (email, name, is_platform_admin, auth_providers, password_hash) VALUES ($1, $2, $3, '[{"provider":"password"}]', $4)
+    // Demo owners have already had the welcome video and tour.
+    `INSERT INTO users (email, name, is_platform_admin, auth_providers, password_hash, guides) VALUES ($1, $2, $3, '[{"provider":"password"}]', $4, '{"welcomeDismissed":true,"tourDone":true,"videoSeen":true,"done":[]}')
      ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, is_platform_admin = users.is_platform_admin OR EXCLUDED.is_platform_admin,
        password_hash = COALESCE(users.password_hash, EXCLUDED.password_hash)
      RETURNING id`,
