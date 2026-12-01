@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" width="1080" height="1080">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="42%" r="70%">
+      <stop offset="0" stop-color="#3a2f8f"/>
+      <stop offset="0.55" stop-color="#24205e"/>
+      <stop offset="1" stop-color="#120f33"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#8b7bff" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#8b7bff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="planet" cx="38%" cy="34%" r="75%">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#dcd8ff"/>
+    </radialGradient>
+  </defs>
+  <rect width="1080" height="1080" fill="url(#bg)"/>
+  <g fill="#fff">
+    <circle cx="250" cy="260" r="3" opacity=".7"/><circle cx="820" cy="230" r="2.5" opacity=".6"/>
+    <circle cx="300" cy="820" r="2.5" opacity=".5"/><circle cx="860" cy="800" r="3" opacity=".6"/>
+    <circle cx="180" cy="560" r="2" opacity=".5"/><circle cx="900" cy="520" r="2" opacity=".5"/>
+    <circle cx="540" cy="170" r="2" opacity=".5"/><circle cx="560" cy="910" r="2" opacity=".4"/>
+  </g>
+  <circle cx="540" cy="540" r="330" fill="url(#glow)"/>
+  <g transform="translate(540 540) scale(1.22) rotate(-24)">
+    <clipPath id="front"><rect x="-400" y="0" width="800" height="200"/></clipPath>
+    <ellipse rx="300" ry="100" fill="none" stroke="#fff" stroke-width="34"/>
+    <circle r="150" fill="url(#planet)" transform="rotate(24)"/>
+    <ellipse rx="300" ry="100" fill="none" stroke="#fff" stroke-width="34" clip-path="url(#front)"/>
+    <circle cx="260" cy="-50" r="60" fill="#5ee0b5" opacity=".2"/>
+    <circle cx="260" cy="-50" r="38" fill="#5ee0b5"/>
+  </g>
+</svg>
