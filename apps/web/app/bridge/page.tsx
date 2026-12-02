@@ -284,7 +284,7 @@ function Bridge() {
       {data && view === 'grow' && <GrowView onOpenDetails={() => selectView('details')} />}
       {data && view === 'alerts' && <AlertsView />}
       {data && view === 'learn' && <LearnView state={guides.data?.state ?? null} onVideo={() => setWelcome('replay')} onTour={startTour} onGuide={startGuide} whiteLabel={whiteLabel} />}
-      {data && view === 'powers' && <PowersView />}
+      {data && view === 'powers' && <PowersView onUpgrade={() => selectView('plan')} />}
       {data && view === 'details' && <DetailsView experience={exp} onReload={load} onUpgrade={() => selectView('plan')} />}
       {(view === 'tomorrow' || view === 'rewind') && <ComingView view={view} />}
       {data && view !== 'today' && <div className="br-phone-cmd"><CommandBar suggestions={data.suggestions} onDone={load} onOpen={openScreen} running={visible} whiteLabel={whiteLabel} /></div>}

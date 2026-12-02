@@ -129,7 +129,7 @@ export function PeopleView() {
 const GROUPS = ['calendar', 'messaging', 'payments', 'records', 'presence'];
 
 /** Powers: what each service lets Orbit do, and one tap to connect or disconnect. */
-export function PowersView() {
+export function PowersView({ onUpgrade }: { onUpgrade: () => void }) {
   const { t } = useI18n();
   const { data, error, reload } = useLoad<{ type: string; group: string; available: boolean; onPlan: boolean; form: 'meta' | 'microsoft' | 'sms' | 'razorpay' | 'zoho' | 'exotel' | null; connection: { id: string; status: string; account: string | null; error: string | null; lastSyncAt: string | null } | null }[]>('/powers');
   const [form, setForm] = useState<string | null>(null);
@@ -204,7 +204,7 @@ export function PowersView() {
                   p.onPlan ? (
                     <button className="btn small primary" disabled={busy === p.type} onClick={() => (p.form === 'meta' ? (oneClick(p.type) ? connectMeta(p.type) : setForm(form === p.type ? null : p.type)) : p.form === 'sms' || p.form === 'razorpay' || p.form === 'exotel' ? setForm(form === p.type ? null : p.type) : connect(p.type))}>{p.connection?.status === 'error' ? t('powers.reconnect') : t('powers.connect')}</button>
                   ) : (
-                    <span className="chip">{t('powers.upgrade')}</span>
+                    <button className="btn small" type="button" onClick={onUpgrade}>{t('powers.upgrade')}</button>
                   )
                 ) : (
                   <span className="chip">{p.connection?.status === 'pending' ? t('powers.pending') : t('powers.soon')}</span>
