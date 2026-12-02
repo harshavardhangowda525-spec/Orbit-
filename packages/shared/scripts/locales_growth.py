@@ -108,6 +108,12 @@ def add_ui(k):
   K('scan.how_much','How much are you paying?','कितना पेमेंट कर रहे हैं?','ಎಷ್ಟು ಪಾವತಿಸುತ್ತಿದ್ದೀರಿ?'); K('scan.pay_now','Pay with UPI','UPI से पेमेंट करें','UPI ಮೂಲಕ ಪಾವತಿಸಿ')
   K('scan.upi_open','Your UPI app should open. If not, scan this QR or tap below.','आपका UPI ऐप खुलना चाहिए। नहीं खुला तो यह QR स्कैन करें या नीचे दबाएँ।','ನಿಮ್ಮ UPI ಆಪ್ ತೆರೆಯಬೇಕು. ಇಲ್ಲದಿದ್ದರೆ ಈ QR ಸ್ಕ್ಯಾನ್ ಮಾಡಿ ಅಥವಾ ಕೆಳಗೆ ಒತ್ತಿ.')
   K('scan.open_upi','Open UPI app','UPI ऐप खोलें','UPI ಆಪ್ ತೆರೆಯಿರಿ'); K('scan.powered','Powered by Orbit','Orbit द्वारा','Orbit ನಿಂದ')
+  K('scan.pay_online','Pay online','ऑनलाइन भुगतान करें','ಆನ್‌ಲೈನ್ ಪಾವತಿಸಿ')
+  K('scan.paid_title','Payment received','भुगतान मिल गया','ಪಾವತಿ ಬಂದಿದೆ')
+  K('scan.paid_sub','Thank you! Your payment to {{business}} is confirmed.','धन्यवाद! {{business}} को आपका भुगतान पक्का हो गया।','ಧನ್ಯವಾದ! {{business}} ಗೆ ನಿಮ್ಮ ಪಾವತಿ ದೃಢಪಟ್ಟಿದೆ.')
+  K('plan.upgraded','Welcome to {{plan}}! Your plan is active now.','{{plan}} में स्वागत है! आपका प्लान अब चालू है।','{{plan}} ಗೆ ಸ್ವಾಗತ! ನಿಮ್ಮ ಪ್ಲಾನ್ ಈಗ ಸಕ್ರಿಯವಾಗಿದೆ.')
+  K('plan.cancelled_checkout','Payment cancelled — your plan has not changed.','भुगतान रद्द — आपका प्लान नहीं बदला।','ಪಾವತಿ ರದ್ದಾಗಿದೆ — ನಿಮ್ಮ ಪ್ಲಾನ್ ಬದಲಾಗಿಲ್ಲ.')
+  K('feed.orbit.qr_payment','Counter QR payment of {{amount}} received online','काउंटर QR से {{amount}} का ऑनलाइन भुगतान मिला','ಕೌಂಟರ್ QR ಮೂಲಕ {{amount}} ಆನ್‌ಲೈನ್ ಪಾವತಿ ಬಂದಿದೆ')
   # referral landing
   K('ref.title','{{business}} invited you to Orbit','{{business}} ने आपको Orbit पर बुलाया','{{business}} ನಿಮ್ಮನ್ನು Orbit ಗೆ ಆಹ್ವಾನಿಸಿದ್ದಾರೆ')
   K('ref.sub','Orbit answers your customers, takes bookings and keeps your books. Start free: when you take your first booking, you get {{days}} days of Plus.','Orbit आपके ग्राहकों को जवाब देता है, बुकिंग लेता है और हिसाब रखता है। मुफ़्त शुरू करें: पहली बुकिंग पर {{days}} दिन Plus।','Orbit ನಿಮ್ಮ ಗ್ರಾಹಕರಿಗೆ ಉತ್ತರಿಸುತ್ತದೆ, ಬುಕಿಂಗ್ ಪಡೆಯುತ್ತದೆ, ಲೆಕ್ಕ ಇಡುತ್ತದೆ. ಉಚಿತವಾಗಿ ಆರಂಭಿಸಿ: ಮೊದಲ ಬುಕಿಂಗ್‌ನಲ್ಲಿ {{days}} ದಿನ Plus.')

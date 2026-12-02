@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { openRazorpayCheckout } from '@/lib/razorpay';
 import { useSession } from '@/lib/session';
 
 interface Plan { code: string; name: string; prices: { INR: number; USD: number }; limits: Record<string, any>; features: { agents: string[]; customPricing?: boolean } }
@@ -13,14 +14,15 @@ interface Billing {
   subscription: { planCode: string; status: string; url: string | null; currentEnd: string | null; cancelAtCycleEnd: boolean } | null; billing: boolean;
 }
 
-/** Plan: what the business is on, this month's use, and upgrading (Razorpay subscription). */
+/** Plan: what the business is on, this month's use, and upgrading via Razorpay Standard Checkout. */
 export function PlanView() {
   const { t, money } = useI18n();
-  const { business } = useSession();
+  const { business, me, refresh } = useSession();
   const owner = business?.role === 'owner';
   const [b, setB] = useState<Billing | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
+  const [okMsg, setOkMsg] = useState<string | null>(null);
   const load = useCallback(() => api<Billing>('/billing').then(setB).catch((e) => setMsg((e as ApiError).message)), []);
   useEffect(() => {
     load();
@@ -28,9 +30,63 @@ export function PlanView() {
   const upgrade = async (code: string) => {
     setBusy(code);
     setMsg(null);
+    setOkMsg(null);
     try {
-      const r = await api<{ url: string }>('/billing/upgrade', { body: { plan: code } });
-      window.location.href = r.url;
+      const r = await api<{
+        url: string | null;
+        subscriptionId?: string;
+        orderId?: string;
+        keyId?: string;
+        name?: string;
+        amount?: number;
+        currency?: string;
+      }>('/billing/upgrade', { body: { plan: code } });
+      const chosen = b?.plans.find((p) => p.code === code);
+      const out = await openRazorpayCheckout({
+        keyId: r.keyId,
+        orderId: r.orderId,
+        subscriptionId: r.subscriptionId,
+        amount: r.amount,
+        currency: r.currency ?? 'INR',
+        name: r.name ?? 'Orbit',
+        description: chosen ? `${chosen.name} plan` : code,
+        prefill: {
+          name: me?.user.name ?? undefined,
+          email: me?.user.email ?? undefined,
+          contact: me?.user.phone ?? undefined,
+        },
+      });
+      if (out.status === 'paid') {
+        await api('/billing/verify-payment', {
+          body: {
+            razorpay_payment_id: out.razorpay_payment_id,
+            razorpay_order_id: out.razorpay_order_id,
+            razorpay_subscription_id: out.razorpay_subscription_id,
+            razorpay_signature: out.razorpay_signature,
+          },
+        });
+        await load();
+        await refresh().catch(() => null);
+        setOkMsg(t('plan.upgraded', { plan: chosen?.name ?? code }));
+        setBusy(null);
+        return;
+      }
+      if (out.status === 'cancelled') {
+        setOkMsg(t('plan.cancelled_checkout'));
+        setBusy(null);
+        return;
+      }
+      if (out.status === 'failed') {
+        setMsg(out.message);
+        setBusy(null);
+        return;
+      }
+      if (r.url) {
+        window.location.href = r.url;
+        return;
+      }
+      setMsg(t('chat.error'));
+      setBusy(null);
     } catch (e) {
       setMsg((e as ApiError).message);
       setBusy(null);
@@ -65,6 +121,7 @@ export function PlanView() {
         <p className="muted small">{t('plan.current', { plan: b.plan.name })}{b.subscription?.status === 'active' && b.subscription.currentEnd ? ` · ${t(b.subscription.cancelAtCycleEnd ? 'plan.ends' : 'plan.renews', { date: new Date(b.subscription.currentEnd).toLocaleDateString() })}` : ''}</p>
       </div>
       {msg && <p className="error">{msg}</p>}
+      {okMsg && !msg && <p className="note small" data-testid="plan-ok">{okMsg}</p>}
       <div className="card stack">
         <h3>{t('plan.usage')}</h3>
         {m?.today.cap != null && (

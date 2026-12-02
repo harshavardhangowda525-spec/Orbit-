@@ -30,6 +30,9 @@ describe('Crew, plans, renewals and billing', () => {
       const body = init?.body ? JSON.parse(init.body) : null;
       calls.push({ url: u, body });
       const ok = (d: object) => new Response(JSON.stringify(d), { status: 200 });
+      const auth = Buffer.from(String(init?.headers?.authorization ?? '').slice(6), 'base64').toString();
+      if (auth.startsWith('rzp_test_bad:')) return new Response(JSON.stringify({ error: { description: 'Authentication failed' } }), { status: 401 });
+      if (u.endsWith('/v1/orders')) return ok({ id: `order_${calls.length}`, amount: body.amount, currency: body.currency });
       if (u.endsWith('/v1/plans')) return ok({ id: `plan_${body.item.amount}` });
       if (u.endsWith('/v1/subscriptions')) return ok({ id: `sub_${calls.length}`, status: 'created', short_url: `https://rzp.io/i/sub${calls.length}` });
       if (u.endsWith('/cancel')) return ok({ status: 'cancelled' });
@@ -197,5 +200,48 @@ describe('Crew, plans, renewals and billing', () => {
     expect(after.map((m: any) => m.template_key)).toEqual(expect.arrayContaining(['welcome_upgrade', 'payment_failed', 'plan_expired']));
     const feed: any[] = await db.adminTx((tx: any) => tx.q(`SELECT type FROM admin_notifications WHERE data->>'businessId' = $1`, [a.businessId]));
     expect(feed.some((n: any) => n.type === 'upgrade')).toBe(true);
+  });
+
+  it('standard web checkout: creates orders (>= 100 paise), rejects invalid signatures, and activates plans on valid HMAC-SHA256 signature', async () => {
+    await db.q(`UPDATE businesses SET plan_id = (SELECT id FROM plans WHERE code = 'free') WHERE id = $1`, [a.businessId]);
+    delete process.env.ORBIT_RAZORPAY_KEY_ID;
+    delete process.env.ORBIT_RAZORPAY_KEY_SECRET;
+    process.env.RAZORPAY_KEY_ID = 'rzp_test_bad';
+    process.env.RAZORPAY_KEY_SECRET = 'test-secret-123';
+    expect((await a.api.post('/api/create-order', { amount: 5000 })).status).toBe(401);
+
+    process.env.RAZORPAY_KEY_ID = 'rzp_test_valid1';
+    expect((await a.api.post('/api/create-order', { amount: 50 })).status).toBe(400);
+
+    const direct = await a.api.post('/api/create-order', { amount: 25000, currency: 'INR', receipt: 'rcpt_test_1' }).expect(200);
+    expect(direct.body).toMatchObject({ order_id: expect.stringMatching(/^order_/), amount: 25000, currency: 'INR', keyId: 'rzp_test_valid1' });
+
+    const planOrder = await a.api.post('/billing/create-order', { plan: 'plus' }).expect(200);
+    expect(planOrder.body).toMatchObject({ order_id: expect.stringMatching(/^order_/), currency: 'INR', plan: 'plus' });
+
+    // Missing fields -> 400
+    expect((await a.api.post('/api/verify-payment', { razorpay_order_id: planOrder.body.order_id })).status).toBe(400);
+
+    // Wrong signature -> 400 and does NOT switch plan on
+    const badSig = await a.api.post('/api/verify-payment', {
+      razorpay_order_id: planOrder.body.order_id,
+      razorpay_payment_id: 'pay_std_1',
+      razorpay_signature: 'deadbeef0000',
+    });
+    expect(badSig.status).toBe(400);
+    expect((await a.api.get('/billing').expect(200)).body.plan.code).toBe('free');
+
+    // Valid HMAC-SHA256(order_id + "|" + payment_id, secret) -> 200 and activates plan immediately
+    const goodSig = createHmac('sha256', 'test-secret-123').update(`${planOrder.body.order_id}|pay_std_1`).digest('hex');
+    const verified = await a.api.post('/api/verify-payment', {
+      razorpay_order_id: planOrder.body.order_id,
+      razorpay_payment_id: 'pay_std_1',
+      razorpay_signature: goodSig,
+    }).expect(200);
+    expect(verified.body).toMatchObject({ ok: true, verified: true, plan: 'plus' });
+    expect((await a.api.get('/billing').expect(200)).body.plan.code).toBe('plus');
+
+    delete process.env.RAZORPAY_KEY_ID;
+    delete process.env.RAZORPAY_KEY_SECRET;
   });
 });

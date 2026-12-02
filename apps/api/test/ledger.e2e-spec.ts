@@ -39,6 +39,8 @@ describe('Ledger', () => {
       if (u.endsWith('/payment_links') && init.method === 'POST') return ok({ id: `plink_${++seq}`, short_url: `https://rzp.io/i/x${seq}` });
       if (/\/payment_links\/plink_\w+\/cancel$/.test(u)) return ok({ status: 'cancelled' });
       if (/\/payment_links\/plink_\w+$/.test(u)) return ok(linkStatus === 'paid' ? { status: 'paid', amount_paid: 59000, payments: [{ payment_id: 'pay_poll1', status: 'captured', method: 'upi' }] } : { status: linkStatus });
+      if (u.endsWith('/orders') && init.method === 'POST') return ok({ id: `order_qr_${++seq}`, amount: body.amount, currency: body.currency });
+      if (/\/payments\/pay_qr_\w+$/.test(u)) return ok({ id: u.split('/').pop(), amount: 50000, currency: 'INR', status: 'captured', order_id: `order_qr_${seq}`, method: 'upi' });
       return ok({});
     }) as any;
     app = await bootApp();
@@ -174,5 +176,39 @@ describe('Ledger', () => {
     if (!bk) return; // onboarding sample has no priced booking in some templates
     const r = await a.api.post(`/ledger/invoices/from-booking/${bk.id}`).expect(201);
     expect(r.body).toMatchObject({ status: 'draft', bookingId: bk.id });
+  });
+
+  it('counter QR Standard Checkout: creates Razorpay order, rejects bad signature, and records verified payment once', async () => {
+    const biz = await db.one<{ slug: string }>(`SELECT slug FROM businesses WHERE id = $1`, [a.businessId]);
+    const scan = (await http().get(`/public/businesses/${biz!.slug}/scan`).expect(200)).body;
+    expect(scan.pay).toMatchObject({ ready: true, razorpay: true });
+
+    expect((await http().post(`/public/businesses/${biz!.slug}/scan/create-order`).send({ amount: 0.5 })).status).toBe(400);
+    const ord = (await http().post(`/public/businesses/${biz!.slug}/scan/create-order`).send({ amount: 500 }).expect(200)).body;
+    expect(ord).toMatchObject({ order_id: expect.stringMatching(/^order_qr_/), amount: 50000, currency: 'INR', keyId: 'rzp_test_abc123XYZ' });
+
+    // Signature mismatch -> 400 and does NOT record payment
+    expect((await http().post(`/public/businesses/${biz!.slug}/scan/verify-payment`).send({
+      razorpay_order_id: ord.order_id,
+      razorpay_payment_id: 'pay_qr_1',
+      razorpay_signature: '00bad00',
+    })).status).toBe(400);
+    expect(await tenant(a.businessId, (tx) => tx.one(`SELECT 1 FROM payments WHERE provider_ref = 'pay_qr_1'`))).toBeFalsy();
+
+    // Valid signature -> 200 and records once
+    const sig = createHmac('sha256', 'secretsecret123').update(`${ord.order_id}|pay_qr_1`).digest('hex');
+    const ok1 = (await http().post(`/public/businesses/${biz!.slug}/scan/verify-payment`).send({
+      razorpay_order_id: ord.order_id,
+      razorpay_payment_id: 'pay_qr_1',
+      razorpay_signature: sig,
+    }).expect(200)).body;
+    expect(ok1).toMatchObject({ ok: true, verified: true, recorded: true, amount: 500 });
+
+    const ok2 = (await http().post(`/public/businesses/${biz!.slug}/scan/verify-payment`).send({
+      razorpay_order_id: ord.order_id,
+      razorpay_payment_id: 'pay_qr_1',
+      razorpay_signature: sig,
+    }).expect(200)).body;
+    expect(ok2).toMatchObject({ ok: true, verified: true, recorded: false, amount: 500 });
   });
 });

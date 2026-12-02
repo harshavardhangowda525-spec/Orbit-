@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Global, Injectable, Module, OnModuleInit, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Global, HttpCode, Injectable, Module, OnModuleInit, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import QRCode from 'qrcode';
 import { z } from 'zod';
 import { localParts, renderSentence, slugify, type WeeklyHours } from '@orbit/shared';
@@ -8,12 +8,14 @@ import { BookingsService } from '../bookings/bookings.service';
 import { CurrentTenant, Public, Roles, TenantGuard } from '../auth/guards';
 import type { Tenant } from '../auth/types';
 import { ZodPipe } from '../common/zod.pipe';
-import { badRequest, notFound } from '../common/errors';
+import { AppError, badRequest, notFound } from '../common/errors';
 import { postFeed } from '../common/feed';
 import { liveToBusiness } from '../realtime/live';
 import { syncCrewToPlan } from '../billing/crew-plan';
 import { config, runtime } from '../config';
 import { logger } from '../logger';
+import { open } from '../powers/crypto';
+import * as rzp from '../ledger/razorpay';
 import { UPI_ID, upiLink } from '../team/team.service';
 
 /** Days of Plus each side gets when an invited business takes its first real booking or payment. */
@@ -59,6 +61,7 @@ export class GrowthService implements OnModuleInit {
       const wa = (p.whatsapp ?? p.phone ?? '').replace(/[^\d]/g, '');
       // Plans without Orbit branding (Plus and up) show only the shop on this page.
       const plan = await tx.one(`SELECT pl.features FROM businesses b JOIN plans pl ON pl.id = b.plan_id WHERE b.id = app_current_business()`);
+      const rzpKeys = await this.shopRazorpay(tx);
       return {
         name: p.name, slug: p.slug, type: p.type, timezone: p.timezone, currency: p.currency, address: [p.address, p.city].filter(Boolean).join(', ') || null,
         photo: Array.isArray(p.photos) && p.photos[0] ? p.photos[0] : null,
@@ -67,11 +70,16 @@ export class GrowthService implements OnModuleInit {
         bookUrl: `${config.publicBaseUrl}/${p.slug}`,
         chatUrl: wa ? `https://wa.me/${wa}` : `${config.publicBaseUrl}/${p.slug}?chat=1`,
         reviewUrl: p.review_url || null,
-        pay: p.upi_id ? { ready: true } : { ready: false },
+        pay: { ready: !!(rzpKeys || p.upi_id), razorpay: !!rzpKeys, upi: !!p.upi_id },
         rating: reviews?.n ? { average: reviews.avg, count: reviews.n } : null,
         orbitBranding: plan?.features?.orbitBranding !== false && plan?.features?.whiteLabel !== true,
       };
     });
+  }
+
+  private async shopRazorpay(tx: Tx): Promise<rzp.RazorpayKeys | null> {
+    const c = await tx.one(`SELECT encrypted_tokens FROM power_connections WHERE power_type = 'razorpay' AND status = 'connected' ORDER BY created_at DESC LIMIT 1`);
+    return (c && open<rzp.RazorpayKeys>(c.encrypted_tokens)) || null;
   }
 
   /** "Pay" on the scan page: a UPI link for the amount the customer typed (paid straight to the shop). */
@@ -83,6 +91,89 @@ export class GrowthService implements OnModuleInit {
       if (!p?.upi_id) throw badRequest('no_upi', 'This shop has not added a UPI ID yet. Please pay at the counter.');
       const link = upiLink({ upiId: p.upi_id, name: p.name, amount });
       return { link, qrSvg: await QRCode.toString(link, { type: 'svg', margin: 1, width: 240 }) };
+    });
+  }
+
+  /** Counter QR Standard Checkout: create a Razorpay order (>= 100 paise) using the shop's Razorpay keys. */
+  async scanCreateOrder(slug: string, amount: number) {
+    const amountPaise = Math.round(amount * 100);
+    if (!Number.isFinite(amountPaise) || amountPaise < 100) {
+      throw badRequest('amount_too_small', 'Minimum payment amount is ₹1 (100 paise).');
+    }
+    const b = await this.db.one<{ id: string }>(`SELECT id FROM businesses WHERE slug = $1`, [slug]);
+    if (!b) throw notFound();
+    return this.db.withTenant(b.id, async (tx) => {
+      const keys = await this.shopRazorpay(tx);
+      if (!keys) throw badRequest('no_razorpay', 'Online payment is not connected for this shop yet.');
+      const p = await tx.one(`SELECT name, currency FROM businesses WHERE id = app_current_business()`);
+      try {
+        const ord = await rzp.createOrder(keys, {
+          amountPaise,
+          currency: p.currency ?? 'INR',
+          receipt: `qr_${Date.now()}`,
+          notes: { business_id: b.id, source: 'counter_qr' },
+        });
+        return { order_id: ord.order_id, amount: ord.amount, currency: ord.currency, keyId: keys.keyId, name: p.name as string };
+      } catch (e) {
+        if (e instanceof rzp.RazorpayError) {
+          throw new AppError(e.status === 401 ? 401 : e.status >= 500 ? 500 : 400, e.status === 401 ? 'razorpay_auth_failed' : 'razorpay_failed', e.message);
+        }
+        throw e;
+      }
+    });
+  }
+
+  /** Counter QR Standard Checkout: verify HMAC-SHA256(order_id + "|" + payment_id) and record the paid entry. */
+  async scanVerifyPayment(slug: string, raw: unknown) {
+    const parsed = z
+      .object({
+        razorpay_order_id: z.string().trim().min(1),
+        razorpay_payment_id: z.string().trim().min(1),
+        razorpay_signature: z.string().trim().min(1),
+      })
+      .safeParse(raw ?? {});
+    if (!parsed.success) throw badRequest('missing_fields', 'Missing Razorpay payment verification fields.');
+    const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: sig } = parsed.data;
+    const b = await this.db.one<{ id: string }>(`SELECT id FROM businesses WHERE slug = $1`, [slug]);
+    if (!b) throw notFound();
+    return this.db.withTenant(b.id, async (tx) => {
+      const keys = await this.shopRazorpay(tx);
+      if (!keys) throw badRequest('no_razorpay', 'Online payment is not connected for this shop.');
+      if (!rzp.validOrderSignature(orderId, paymentId, sig, keys.keySecret)) {
+        throw badRequest('bad_signature', 'Payment signature verification failed.');
+      }
+      const existing = await tx.one(`SELECT id, amount::float AS amount FROM payments WHERE provider = 'razorpay' AND provider_ref = $1`, [paymentId]);
+      if (existing) return { ok: true, verified: true, recorded: false, amount: existing.amount };
+
+      const fetched = await rzp.getPayment(keys, paymentId).catch((e) => {
+        if (e instanceof rzp.RazorpayError) {
+          throw new AppError(e.status === 401 ? 401 : 500, 'razorpay_failed', e.message);
+        }
+        throw e;
+      });
+      if (fetched.orderId && fetched.orderId !== orderId) {
+        throw badRequest('order_mismatch', 'Payment does not match this order.');
+      }
+      if (!(fetched.amount > 0)) {
+        throw badRequest('invalid_payment', 'Could not verify paid amount with Razorpay.');
+      }
+      const biz = await tx.one(`SELECT currency FROM businesses WHERE id = app_current_business()`);
+      const pay = await tx.one(
+        `INSERT INTO payments (provider, provider_ref, amount, method, status, paid_at) VALUES ('razorpay', $1, $2, $3, 'paid', now())
+         ON CONFLICT (business_id, provider, provider_ref) WHERE provider_ref IS NOT NULL DO NOTHING RETURNING id`,
+        [paymentId, fetched.amount, fetched.method ?? 'upi'],
+      );
+      if (pay) {
+        await postFeed(
+          tx,
+          'orbit',
+          'payment_received',
+          { key: 'feed.orbit.qr_payment', params: { amount: `~m:${biz.currency}:${fetched.amount}` } },
+          { entityType: 'payment', entityId: pay.id, valueAmount: fetched.amount },
+        );
+        liveToBusiness(tx, { type: 'stats.changed' });
+      }
+      return { ok: true, verified: true, recorded: !!pay, amount: fetched.amount };
     });
   }
 
@@ -249,6 +340,20 @@ export class GrowthPublicController {
   @Post('businesses/:slug/scan/pay')
   pay(@Param('slug') slug: string, @Body(new ZodPipe(z.object({ amount: z.number().positive().max(1_000_000) }))) b: { amount: number }) {
     return this.growth.scanPay(slug, b.amount);
+  }
+
+  @Public()
+  @Post('businesses/:slug/scan/create-order')
+  @HttpCode(200)
+  createOrder(@Param('slug') slug: string, @Body(new ZodPipe(z.object({ amount: z.number().positive().max(1_000_000) }))) b: { amount: number }) {
+    return this.growth.scanCreateOrder(slug, b.amount);
+  }
+
+  @Public()
+  @Post('businesses/:slug/scan/verify-payment')
+  @HttpCode(200)
+  verifyPayment(@Param('slug') slug: string, @Body() body: unknown) {
+    return this.growth.scanVerifyPayment(slug, body);
   }
 
   @Public()

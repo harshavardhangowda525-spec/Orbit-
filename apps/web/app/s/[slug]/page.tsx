@@ -5,14 +5,15 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { apiUrl } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { openRazorpayCheckout } from '@/lib/razorpay';
 
 interface Scan {
   name: string; slug: string; timezone: string; currency: string; address: string | null; photo: string | null;
   open: { now: boolean; until: string | null }; nextFree: string | null; bookUrl: string; chatUrl: string; reviewUrl: string | null;
-  pay: { ready: boolean }; rating: { average: number; count: number } | null; orbitBranding: boolean;
+  pay: { ready: boolean; razorpay?: boolean; upi?: boolean }; rating: { average: number; count: number } | null; orbitBranding: boolean;
 }
 
-/** What a customer sees after scanning the counter QR: Book, Pay by UPI, Review, Chat. */
+/** What a customer sees after scanning the counter QR: Book, Pay (Razorpay Checkout or UPI), Review, Chat. */
 export default function ScanPage() {
   const { slug } = useParams<{ slug: string }>();
   const { t, lang, money } = useI18n();
@@ -21,6 +22,7 @@ export default function ScanPage() {
   const [paying, setPaying] = useState(false);
   const [amount, setAmount] = useState('');
   const [upi, setUpi] = useState<{ link: string; qrSvg: string } | null>(null);
+  const [paidAmount, setPaidAmount] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     fetch(`${apiUrl()}/public/businesses/${encodeURIComponent(slug)}/scan`)
@@ -33,17 +35,61 @@ export default function ScanPage() {
   }, [slug, t]);
   const time = (iso: string) => new Intl.DateTimeFormat(lang === 'en' ? 'en-IN' : `${lang}-IN`, { weekday: 'short', hour: 'numeric', minute: '2-digit', timeZone: s?.timezone }).format(new Date(iso));
   const hhmm = (v: string) => new Intl.DateTimeFormat(lang === 'en' ? 'en-IN' : `${lang}-IN`, { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' }).format(new Date(`2026-01-01T${v === '24:00' ? '23:59' : v}:00Z`));
-  const makeUpi = async () => {
+  const makeUpi = async (n: number) => {
+    const r = await fetch(`${apiUrl()}/public/businesses/${encodeURIComponent(slug)}/scan/pay`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ amount: n }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d?.error?.message ?? t('chat.error'));
+    setUpi(d);
+    if (/android|iphone|ipad/i.test(navigator.userAgent)) window.location.href = d.link;
+  };
+  const submitPay = async () => {
     const n = Number(amount.replace(/[^\d.]/g, ''));
     if (!(n > 0)) return;
     setBusy(true);
+    setError(null);
     try {
-      const r = await fetch(`${apiUrl()}/public/businesses/${encodeURIComponent(slug)}/scan/pay`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ amount: n }) });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(d?.error?.message ?? t('chat.error'));
-      setUpi(d);
-      // On a phone, this opens the customer's UPI app (GPay, PhonePe, Paytm…) with the amount filled in.
-      if (/android|iphone|ipad/i.test(navigator.userAgent)) window.location.href = d.link;
+      if (s?.pay.razorpay) {
+        const r = await fetch(`${apiUrl()}/public/businesses/${encodeURIComponent(slug)}/scan/create-order`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ amount: n }),
+        });
+        const ord = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(ord?.error?.message ?? t('chat.error'));
+        const out = await openRazorpayCheckout({
+          keyId: ord.keyId,
+          orderId: ord.order_id,
+          amount: ord.amount,
+          currency: ord.currency ?? s.currency,
+          name: ord.name ?? s.name,
+        });
+        if (out.status === 'paid') {
+          const vr = await fetch(`${apiUrl()}/public/businesses/${encodeURIComponent(slug)}/scan/verify-payment`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              razorpay_order_id: out.razorpay_order_id,
+              razorpay_payment_id: out.razorpay_payment_id,
+              razorpay_signature: out.razorpay_signature,
+            }),
+          });
+          const vd = await vr.json().catch(() => ({}));
+          if (!vr.ok) throw new Error(vd?.error?.message ?? t('chat.error'));
+          setPaidAmount(vd.amount ?? n);
+          return;
+        }
+        if (out.status === 'cancelled') return;
+        if (out.status === 'failed') {
+          setError(out.message);
+          return;
+        }
+        if (s.pay.upi) {
+          await makeUpi(n);
+          return;
+        }
+        throw new Error(t('chat.error'));
+      }
+      await makeUpi(n);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -91,6 +137,13 @@ export default function ScanPage() {
             )}
             {s.address && <p style={{ margin: 0, fontSize: 13, color: '#4C4870', textAlign: 'center' }}>{s.address}</p>}
           </>
+        ) : paidAmount != null ? (
+          <div className="g-paid" data-testid="scan-paid">
+            <b style={{ fontSize: 30, color: '#1E7A57' }}>{money(paidAmount, s.currency)} ✓</b>
+            <b>{t('scan.paid_title')}</b>
+            <span style={{ color: '#4C4870', textAlign: 'center' }}>{t('scan.paid_sub', { business: s.name })}</span>
+            <button className="btn primary g-big" onClick={() => { setPaidAmount(null); setPaying(false); setAmount(''); }}>{t('common.back')}</button>
+          </div>
         ) : upi ? (
           <div className="g-paid" data-testid="scan-upi">
             <b style={{ fontSize: 30 }}>{money(Number(amount.replace(/[^\d.]/g, '')), s.currency)}</b>
@@ -100,11 +153,11 @@ export default function ScanPage() {
             <button className="link-btn" onClick={() => { setUpi(null); setPaying(false); setAmount(''); }}>{t('common.back')}</button>
           </div>
         ) : (
-          <form className="stack" onSubmit={(e) => { e.preventDefault(); makeUpi(); }} style={{ padding: '10px 0' }}>
+          <form className="stack" onSubmit={(e) => { e.preventDefault(); submitPay(); }} style={{ padding: '10px 0' }}>
             <label htmlFor="amt" style={{ fontWeight: 800, fontSize: 20 }}>{t('scan.how_much')}</label>
             <input id="amt" className="input" inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="₹ 500" style={{ fontSize: 28, fontWeight: 800, minHeight: 64 }} data-testid="scan-amount" />
-            <button className="btn primary g-big" disabled={busy || !(Number(amount.replace(/[^\d.]/g, '')) > 0)}>{t('scan.pay_now')}</button>
-            <button type="button" className="link-btn" onClick={() => setPaying(false)}>{t('common.back')}</button>
+            <button className="btn primary g-big" disabled={busy || !(Number(amount.replace(/[^\d.]/g, '')) > 0)}>{s.pay.razorpay ? t('scan.pay_online') : t('scan.pay_now')}</button>
+            <button type="button" className="link-btn" onClick={() => { setError(null); setPaying(false); }}>{t('common.back')}</button>
             {error && <p className="error small">{error}</p>}
           </form>
         )}
