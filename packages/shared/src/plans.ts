@@ -68,6 +68,12 @@ export function khataAllows(level: KhataLevel | undefined, feature: KhataFeature
   return KHATA_RANK[level ?? 'basic'] >= KHATA_RANK[KHATA_FEATURES[feature]];
 }
 
+export type BillingPeriod = 'monthly' | 'yearly';
+export const YEARLY_PRICES_INR = { pro: 22000, business: 65999 } as const;
+export function hasBillingPeriods(code: string): code is keyof typeof YEARLY_PRICES_INR {
+  return code === 'pro' || code === 'business';
+}
+
 export type PlanCode = 'free' | 'plus' | 'pro' | 'business' | 'enterprise';
 
 export interface PlanConfig {

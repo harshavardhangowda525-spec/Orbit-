@@ -3,7 +3,7 @@ import { SkipThrottle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { AGENT_KEYS } from '@orbit/shared';
+import { AGENT_KEYS, hasBillingPeriods, YEARLY_PRICES_INR, type BillingPeriod } from '@orbit/shared';
 import { DbService } from '../db/db.service';
 import { AuditService } from '../audit/audit.service';
 import { CurrentTenant, Public, Roles, TenantGuard } from '../auth/guards';
@@ -70,14 +70,20 @@ export class BillingService {
       );
       // The subscription that is actually running wins over a newer, unfinished upgrade attempt.
       const sub = await tx.one(
-        `SELECT plan_code AS "planCode", status, short_url AS url, current_end AS "currentEnd", cancel_at_cycle_end AS "cancelAtCycleEnd" FROM subscriptions
-         ORDER BY (status = ANY($1)) DESC, created_at DESC LIMIT 1`,
+        `SELECT plan_code AS "planCode", billing_period AS "billingPeriod", checkout_amount_paise AS "amountPaise", status, short_url AS url, current_end AS "currentEnd", cancel_at_cycle_end AS "cancelAtCycleEnd" FROM subscriptions
+         ORDER BY (status = 'active') DESC, (status = ANY($1)) DESC, created_at DESC LIMIT 1`,
         [ACTIVE],
       );
       // Owners see meters (conversations today / this month, reset times), never tokens, costs or AI providers.
       const meters = await this.usageSvc.meters(tx);
       const strip = (p: any) => (p ? { ...p, features: { ...p.features, aiTier: undefined } } : p);
-      return { plan: strip(cur), plans: plans.map(strip), usage, meters, subscription: sub ?? null, billing: billingReady() };
+      const pricedPlans = await Promise.all(plans.map(async (p) => {
+        const code = String(p.code);
+        if (!hasBillingPeriods(code)) return strip(p);
+        const { inr } = await this.priceFor(t.businessId, code);
+        return { ...strip(p), billingPrices: { monthly: inr, yearly: YEARLY_PRICES_INR[code] } };
+      }));
+      return { plan: strip(cur), plans: pricedPlans, usage, meters, subscription: sub ?? null, billing: billingReady() };
     });
   }
 
@@ -104,14 +110,16 @@ export class BillingService {
     return { inr: Math.max(1, Math.round(list - off)), coupon: r.applied_coupon };
   }
 
-  private async providerPlan(code: string, businessId?: string) {
+  private async providerPlan(code: string, businessId: string, period: BillingPeriod, expectedAmountPaise?: number) {
     const p = await this.db.one(`SELECT id, code, name, prices, provider_refs FROM plans WHERE code = $1 AND active`, [code]);
     if (!p) throw notFound('That plan does not exist.');
-    const inr = businessId ? (await this.priceFor(businessId, code)).inr : Number(p.prices?.INR ?? 0);
+    const inr = period === 'yearly' && hasBillingPeriods(code) ? YEARLY_PRICES_INR[code] : (await this.priceFor(businessId, code)).inr;
+    if (expectedAmountPaise !== undefined && Math.round(inr * 100) !== expectedAmountPaise)
+      throw new AppError(409, 'price_changed', 'The price changed. Please review the new total before continuing.');
     if (inr <= 0) throw badRequest('free_plan', 'The Free plan needs no payment.');
-    const key = `razorpay:INR:${inr}`;
+    const key = period === 'monthly' ? `razorpay:INR:${inr}` : `razorpay:yearly:INR:${inr}`;
     if (p.provider_refs?.[key]) return { plan: p, providerPlanId: p.provider_refs[key] as string, inr };
-    const made = await rzp('/plans', { period: 'monthly', interval: 1, item: { name: `Orbit ${p.name}`, amount: Math.round(inr * 100), currency: 'INR', description: `Orbit ${p.name} plan, monthly` } });
+    const made = await rzp('/plans', { period, interval: 1, item: { name: `Orbit ${p.name}`, amount: Math.round(inr * 100), currency: 'INR', description: `Orbit ${p.name} plan, ${period}` } });
     await this.db.q(`UPDATE plans SET provider_refs = provider_refs || jsonb_build_object($2::text, $3::text) WHERE id = $1`, [p.id, key, made.id]);
     return { plan: p, providerPlanId: made.id as string, inr };
   }
@@ -173,30 +181,36 @@ export class BillingService {
   }
 
   async upgrade(t: Tenant, raw: unknown) {
-    const b = z.object({ plan: z.string().min(1).max(40) }).safeParse(raw);
-    if (!b.success) throw badRequest('invalid_input', 'Please choose a plan.');
+    const b = z.object({
+      plan: z.string().min(1).max(40), billingPeriod: z.enum(['monthly', 'yearly']).optional(),
+      expectedAmountPaise: z.number().int().min(100).optional(),
+    }).safeParse(raw);
+    if (!b.success) throw badRequest('invalid_input', 'Please choose a plan and billing period.');
+    const period = b.data.billingPeriod ?? 'monthly';
+    if (period === 'yearly' && !hasBillingPeriods(b.data.plan)) throw badRequest('invalid_period', 'Yearly billing is available for Pro and Business.');
     if (!billingReady()) throw badRequest('billing_not_configured', 'Online payment for plans is not set up yet. Please ask the Orbit team to change your plan.');
     const custom = await this.db.one(`SELECT 1 FROM plans WHERE code = $1 AND (features->>'customPricing')::boolean`, [b.data.plan]);
     if (custom) throw badRequest('contact_sales', 'This plan is arranged with the Orbit team. Please contact us.');
     try {
-      const { plan, providerPlanId, inr } = await this.providerPlan(b.data.plan, t.businessId);
-      const s = await rzp('/subscriptions', { plan_id: providerPlanId, total_count: 120, quantity: 1, customer_notify: 1, notes: { business_id: t.businessId, plan_code: plan.code } });
+      const { plan, providerPlanId, inr } = await this.providerPlan(b.data.plan, t.businessId, period, b.data.expectedAmountPaise);
+      const s = await rzp('/subscriptions', { plan_id: providerPlanId, total_count: period === 'yearly' ? 10 : 120, quantity: 1, customer_notify: 1, notes: { business_id: t.businessId, plan_code: plan.code, billing_period: period } });
       await this.db.withTenant(t.businessId, (tx) =>
-        tx.q(`INSERT INTO subscriptions (plan_code, provider_subscription_id, status, short_url, created_by) VALUES ($1, $2, $3, $4, $5)`, [plan.code, s.id, s.status ?? 'created', s.short_url, t.userId]),
+        tx.q(`INSERT INTO subscriptions (plan_code, provider_subscription_id, status, short_url, created_by, billing_period, checkout_amount_paise) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [plan.code, s.id, s.status ?? 'created', s.short_url, t.userId, period, b.data.billingPeriod ? Math.round(inr * 100) : null]),
       t.userId);
-      await this.audit.write({ businessId: t.businessId, actorId: t.userId, action: 'billing.subscribe', entity: 'subscription', after: { plan: plan.code, subscription: s.id } });
+      await this.audit.write({ businessId: t.businessId, actorId: t.userId, action: 'billing.subscribe', entity: 'subscription', after: { plan: plan.code, subscription: s.id, billingPeriod: period } });
       return {
         url: (s.short_url ?? null) as string | null,
         subscriptionId: s.id as string,
         keyId: billingKeys().keyId,
         plan: plan.code as string,
         name: `Orbit ${plan.name}`,
+        billingPeriod: period,
         amount: Math.round(inr * 100),
         currency: 'INR',
       };
     } catch (e) {
       // Fresh Razorpay accounts often have Standard Checkout (/orders) enabled before Subscriptions (/plans).
-      if (e instanceof AppError && e.getStatus() === 400 && (e.getResponse() as any)?.error?.code === 'billing_failed') {
+      if (!b.data.billingPeriod && e instanceof AppError && e.getStatus() === 400 && (e.getResponse() as any)?.error?.code === 'billing_failed') {
         const ord = await this.createOrder(t, { plan: b.data.plan });
         return {
           url: null,
@@ -235,18 +249,26 @@ export class BillingService {
     }
 
     const refId = (orderId ?? subscriptionId)!;
-    const activated = await this.db.withTenant(t.businessId, async (tx) => {
+    const result = await this.db.withTenant(t.businessId, async (tx) => {
       const sub = await tx.one(`SELECT * FROM subscriptions WHERE provider_subscription_id = $1 FOR UPDATE`, [refId]);
-      if (!sub) return null;
-      const currentEnd = sub.current_end ?? new Date(Date.now() + 30 * 86_400_000);
-      await tx.q(`UPDATE subscriptions SET status = 'active', current_end = $2 WHERE id = $1`, [sub.id, currentEnd]);
-      const { inr } = await this.priceFor(t.businessId, sub.plan_code);
-      await this.activateSubscription(tx, t.businessId, sub, {
-        id: paymentId,
-        amountInr: inr > 0 ? inr : 0,
-        currency: 'INR',
-      });
-      return sub.plan_code as string;
+      if (!sub && subscriptionId) throw notFound('This subscription does not belong to this workspace.');
+      if (!sub) return { plan: null, pending: false };
+      if (['cancelled', 'completed', 'expired'].includes(sub.status)) throw badRequest('subscription_ended', 'This subscription has ended.');
+      const recorded = await tx.one(`SELECT 1 FROM subscription_charges WHERE subscription_id = $1 AND provider_payment_id = $2`, [sub.id, paymentId]);
+      if (recorded) return { plan: sub.plan_code, pending: false };
+      let amountInr: number;
+      if (sub.checkout_amount_paise != null) {
+        const payment = await rzp(`/payments/${encodeURIComponent(paymentId)}`);
+        if (payment.id !== paymentId || payment.status !== 'captured' || payment.currency !== 'INR' || Number(payment.amount) !== sub.checkout_amount_paise)
+          return { plan: null, pending: true };
+        amountInr = Number(payment.amount) / 100;
+      } else {
+        amountInr = (await this.priceFor(t.businessId, sub.plan_code)).inr;
+      }
+      await tx.q(`UPDATE subscriptions SET status = 'active', current_end = COALESCE(current_end, now() +
+        CASE billing_period WHEN 'yearly' THEN interval '1 year' ELSE interval '1 month' END) WHERE id = $1`, [sub.id]);
+      await this.activateSubscription(tx, t.businessId, sub, { id: paymentId, amountInr, currency: 'INR' });
+      return { plan: sub.plan_code, pending: false };
     }, t.userId);
 
     await this.audit.write({
@@ -254,7 +276,7 @@ export class BillingService {
       actorId: t.userId,
       action: 'billing.verify',
       entity: 'subscription',
-      after: { paymentId, orderId: orderId ?? null, subscriptionId: subscriptionId ?? null, plan: activated },
+      after: { paymentId, orderId: orderId ?? null, subscriptionId: subscriptionId ?? null, plan: result.plan, pending: result.pending },
     });
     return {
       ok: true,
@@ -262,11 +284,27 @@ export class BillingService {
       paymentId,
       orderId: orderId ?? null,
       subscriptionId: subscriptionId ?? null,
-      plan: activated,
+      ...result,
     };
   }
 
-  /** Stops at the end of the paid month; the plan drops to Free when Razorpay says it ended. */
+  async contactSales(t: Tenant, raw: unknown) {
+    const parsed = z.object({ plan: z.enum(['pro', 'business']), requestId: z.string().uuid(), details: z.string().trim().max(800).default('') }).safeParse(raw);
+    if (!parsed.success) throw badRequest('invalid_input', 'Please check your bulk pricing request.');
+    const { plan, requestId, details } = parsed.data;
+    await this.db.adminTx(async (tx) => {
+      const owner = await tx.one(`SELECT b.name AS workspace, u.email, u.phone FROM businesses b JOIN users u ON u.id = $2 WHERE b.id = $1`, [t.businessId, t.userId]);
+      const title = `Bulk pricing · ${owner.workspace} · ${plan === 'pro' ? 'Pro' : 'Business'}`;
+      await tx.q(`INSERT INTO admin_notifications (type, title, body, link, data)
+        VALUES ('bulk_pricing', $1, $2, $3, $4) ON CONFLICT DO NOTHING`, [
+        title, [owner.email, owner.phone, details].filter(Boolean).join(' · '), `/admin?tab=businesses&id=${t.businessId}`,
+        JSON.stringify({ businessId: t.businessId, ownerId: t.userId, plan, requestId }),
+      ]);
+    });
+    return { ok: true };
+  }
+
+  /** Stops at the end of the paid period; the plan drops to Free when Razorpay says it ended. */
   async cancel(t: Tenant) {
     const sub = await this.db.withTenant(t.businessId, (tx) => tx.one(`SELECT * FROM subscriptions WHERE status = ANY($1) ORDER BY created_at DESC LIMIT 1`, [ACTIVE]));
     if (!sub) throw notFound('There is no paid plan to cancel.');
@@ -281,7 +319,7 @@ export class BillingService {
   private async activateSubscription(
     tx: Tx,
     businessId: string,
-    sub: { id: string; plan_code: string },
+    sub: { id: string; plan_code: string; billing_period?: string },
     pay?: { id: string; amountInr: number; currency: string; createdAtSec?: number },
   ) {
     let insertedCharge = false;
@@ -310,7 +348,7 @@ export class BillingService {
       const fresh = String(added?.agents ?? '').split(', ').filter((a) => a && a !== 'orbit').map((a) => a[0].toUpperCase() + a.slice(1));
       tx.afterCommit(() => this.messaging.sendTemplate(businessId, 'welcome_upgrade', { plan: target?.name ?? sub.plan_code, new: [...fresh, 'a bigger AI allowance'].join(', ') }, { dedupe: `welcome:${sub.id}`, link: '/bridge' }).catch(() => undefined));
       const coupon = await tx.one(`SELECT applied_coupon FROM businesses WHERE id = app_current_business() AND applied_coupon IS NOT NULL`);
-      if (coupon) {
+      if (coupon && sub.billing_period !== 'yearly') {
         await tx.q(`INSERT INTO coupon_redemptions (coupon_code, business_id, plan_code) VALUES ($1, app_current_business(), $2) ON CONFLICT DO NOTHING`, [coupon.applied_coupon, sub.plan_code]);
         await tx.q(`UPDATE coupons SET used = used + 1 WHERE code = $1`, [coupon.applied_coupon]);
         await tx.q(`UPDATE businesses SET applied_coupon = NULL WHERE id = app_current_business()`);
@@ -341,14 +379,32 @@ export class BillingService {
     const businessId = ent?.notes?.business_id;
     if (!ent?.id || !businessId || !/^[0-9a-f-]{36}$/.test(businessId)) return { ignored: true };
     return this.db.withTenant(businessId, async (tx) => {
-      const sub = await tx.one(`SELECT * FROM subscriptions WHERE provider_subscription_id = $1`, [ent.id]);
+      const sub = await tx.one(`SELECT * FROM subscriptions WHERE provider_subscription_id = $1 FOR UPDATE`, [ent.id]);
       if (!sub) return { ignored: 'unknown_subscription' };
       const status = String(ent.status ?? sub.status);
       const currentEnd = ent.current_end ? new Date(Number(ent.current_end) * 1000) : sub.current_end;
-      await tx.q(`UPDATE subscriptions SET status = $2, current_end = $3 WHERE id = $1`, [sub.id, status, currentEnd]);
       const event = String(body.event ?? '');
       const pay = body?.payload?.payment?.entity;
-      if (['subscription.activated', 'subscription.charged', 'subscription.resumed'].includes(event) && status === 'active') {
+      const terminal = ['cancelled', 'completed', 'expired'];
+      if (terminal.includes(sub.status) && !terminal.includes(status)) return { ignored: 'ended_subscription' };
+      const activating = ['subscription.activated', 'subscription.charged', 'subscription.resumed'].includes(event) && status === 'active';
+      if (sub.checkout_amount_paise != null && status === 'active') {
+        if (event === 'subscription.charged') {
+          if (!pay?.id || pay.status !== 'captured' || pay.currency !== 'INR' || Number(pay.amount) !== sub.checkout_amount_paise)
+            return { ignored: 'awaiting_full_charge' };
+        } else if (sub.status !== 'active') {
+          const paid = await tx.one(`SELECT 1 FROM subscription_charges WHERE subscription_id = $1 LIMIT 1`, [sub.id]);
+          if (!paid) return { ignored: 'awaiting_full_charge' };
+        }
+      }
+      if (sub.status === 'active' && ['created', 'authenticated'].includes(status)) return { ignored: 'older_status' };
+      // A retry for an old cycle must not shorten a later paid term. Allow clock skew on the initial estimate.
+      if (activating && ent.current_end && sub.current_end && currentEnd.getTime() < new Date(sub.current_end).getTime() - 86400000)
+        return { ignored: 'older_cycle' };
+      await tx.q(`UPDATE subscriptions SET status = $2, current_end = COALESCE($3::timestamptz, current_end,
+        CASE WHEN $2 = 'active' THEN now() + CASE billing_period WHEN 'yearly' THEN interval '1 year' ELSE interval '1 month' END END)
+        WHERE id = $1`, [sub.id, status, currentEnd]);
+      if (activating) {
         await this.activateSubscription(
           tx,
           businessId,
@@ -403,6 +459,12 @@ export class BillingController {
   @Post('billing/upgrade')
   upgrade(@CurrentTenant() t: Tenant, @Body() body: unknown) {
     return this.billing.upgrade(t, body);
+  }
+
+  @Roles('owner')
+  @Post('billing/contact-sales')
+  contactSales(@CurrentTenant() t: Tenant, @Body() body: unknown) {
+    return this.billing.contactSales(t, body);
   }
 
   @Roles('owner')

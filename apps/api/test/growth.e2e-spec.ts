@@ -5,7 +5,7 @@ import { AdminOpsService } from '../src/admin/admin-ops.service';
  */
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { createHmac } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { TEMPLATES } from '@orbit/shared';
 import { bootApp, onboard, upgrade } from './helpers';
 import { DbService } from '../src/db/db.service';
@@ -18,6 +18,7 @@ describe('Crew, plans, renewals and billing', () => {
   let jobs: JobsService;
   let nudge: NudgeService;
   const realFetch = global.fetch;
+  let providerSequence = 0;
   let calls: { url: string; body: any }[] = [];
   let a: Awaited<ReturnType<typeof onboard>>;
   const http = () => request(app.getHttpServer());
@@ -34,7 +35,12 @@ describe('Crew, plans, renewals and billing', () => {
       if (auth.startsWith('rzp_test_bad:')) return new Response(JSON.stringify({ error: { description: 'Authentication failed' } }), { status: 401 });
       if (u.endsWith('/v1/orders')) return ok({ id: `order_${calls.length}`, amount: body.amount, currency: body.currency });
       if (u.endsWith('/v1/plans')) return ok({ id: `plan_${body.item.amount}` });
-      if (u.endsWith('/v1/subscriptions')) return ok({ id: `sub_${calls.length}`, status: 'created', short_url: `https://rzp.io/i/sub${calls.length}` });
+      if (u.includes('/v1/payments/pay_period_')) {
+        const id = u.split('/').pop();
+        return ok({ id, amount: id === 'pay_period_authorisation' ? 100 : 2200000, currency: 'INR', status: 'captured' });
+      }
+      if (u.endsWith('/v1/subscriptions') && auth.startsWith('rzp_test_no_sub:')) return new Response('{}', { status: 400 });
+      if (u.endsWith('/v1/subscriptions')) return ok({ id: `sub_${++providerSequence}`, status: 'created', short_url: `https://rzp.io/i/sub${calls.length}` });
       if (u.endsWith('/cancel')) return ok({ status: 'cancelled' });
       return ok({});
     }) as any;
@@ -244,4 +250,64 @@ describe('Crew, plans, renewals and billing', () => {
     delete process.env.RAZORPAY_KEY_ID;
     delete process.env.RAZORPAY_KEY_SECRET;
   });
+  it('quotes full monthly and yearly totals, checks the accepted price and grants only a paid billing period', async () => {
+    const owner = await onboard(app, 'salon', 'Period Studio');
+    const { api, businessId } = owner;
+    process.env.ORBIT_RAZORPAY_KEY_ID = 'rzp_test_periods';
+    process.env.ORBIT_RAZORPAY_KEY_SECRET = 'period-test-secret';
+    process.env.ORBIT_RAZORPAY_WEBHOOK_SECRET = 'period-hook-secret';
+    const plans = (await api.get('/billing').expect(200)).body.plans;
+    expect(plans.find((p: any) => p.code === 'pro').billingPrices).toEqual({ monthly: 2999, yearly: 22000 });
+    expect(plans.find((p: any) => p.code === 'business').billingPrices).toEqual({ monthly: 7999, yearly: 65999 });
+    await api.post('/billing/upgrade', { plan: 'plus', billingPeriod: 'yearly' }).expect(400);
+    await api.post('/billing/upgrade', { plan: 'pro', billingPeriod: 'yearly', expectedAmountPaise: 299900 }).expect(409);
+    expect(calls).toHaveLength(0);
+    const pro = (await api.post('/billing/upgrade', { plan: 'pro', billingPeriod: 'yearly', expectedAmountPaise: 2200000 }).expect(201)).body;
+    expect(pro).toMatchObject({ amount: 2200000, currency: 'INR', billingPeriod: 'yearly' });
+    expect(calls.find(c => c.url.endsWith('/plans'))?.body).toMatchObject({ period: 'yearly', interval: 1, item: { amount: 2200000 } });
+    expect(calls.find(c => c.url.endsWith('/subscriptions'))?.body).toMatchObject({ total_count: 10, quantity: 1 });
+    const verify = (id: string, signature = createHmac('sha256', 'period-test-secret').update(`${id}|${pro.subscriptionId}`).digest('hex')) =>
+      api.post('/billing/verify-payment', { razorpay_payment_id: id, razorpay_subscription_id: pro.subscriptionId, razorpay_signature: signature });
+    await verify('pay_period_captured', 'invalid').expect(400);
+    expect((await verify('pay_period_authorisation').expect(200)).body).toMatchObject({ pending: true, plan: null });
+    const webhook = (event: string, amount?: number) => {
+      const payload = { subscription: { entity: { id: pro.subscriptionId, status: 'active', notes: { business_id: businessId } } },
+        payment: { entity: { id: 'pay_period_captured', amount, status: 'captured', currency: 'INR' } } };
+      const raw = JSON.stringify({ event, payload });
+      return http().post('/webhooks/orbit-billing').set('content-type', 'application/json')
+        .set('x-razorpay-signature', createHmac('sha256', 'period-hook-secret').update(raw).digest('hex')).send(raw);
+    };
+    await webhook('subscription.activated').expect(200);
+    await webhook('subscription.charged', 100).expect(200);
+    expect((await api.get('/billing').expect(200)).body.plan.code).toBe('free');
+    expect((await verify('pay_period_captured').expect(200)).body).toMatchObject({ pending: false, plan: 'pro' });
+    await webhook('subscription.charged', 2200000).expect(200);
+    await verify('pay_period_captured').expect(200);
+    const overview = (await api.get('/billing').expect(200)).body;
+    expect(overview.subscription).toMatchObject({ planCode: 'pro', billingPeriod: 'yearly', amountPaise: 2200000 });
+    expect(new Date(overview.subscription.currentEnd).getTime() - Date.now()).toBeGreaterThan(364 * 86400000);
+    const charges = await tenant(businessId, tx => tx.q('SELECT amount::float AS amount FROM subscription_charges'));
+    expect(charges).toEqual([{ amount: 22000 }]);
+    for (const [period, amount] of [['monthly', 799900], ['yearly', 6599900]] as const) {
+      const r = await api.post('/billing/upgrade', { plan: 'business', billingPeriod: period }).expect(201);
+      expect(r.body.amount).toBe(amount);
+      expect(calls.some(c => c.url.endsWith('/plans') && c.body.period === period && c.body.item.amount === amount)).toBe(true);
+    }
+    process.env.ORBIT_RAZORPAY_KEY_ID = 'rzp_test_no_sub';
+    await api.post('/billing/upgrade', { plan: 'business', billingPeriod: 'yearly' }).expect(400);
+    expect(calls.some(c => c.url.endsWith('/orders'))).toBe(false);
+  });
+
+  it('delivers a bulk pricing enquiry once without making a payment request or changing the plan', async () => {
+    const { api, businessId } = await onboard(app, 'salon', 'Bulk Studio');
+    const req = { plan: 'business', details: '12 workspaces', requestId: randomUUID() };
+    await api.post('/billing/contact-sales', req).expect(201);
+    await api.post('/billing/contact-sales', req).expect(201);
+    const notices = await db.adminTx(tx => tx.q(`SELECT title, body FROM admin_notifications WHERE type = 'bulk_pricing' AND data->>'businessId' = $1`, [businessId]));
+    expect(notices).toHaveLength(1);
+    expect(notices[0].body).toMatch(/@example.com.*12 workspaces/);
+    expect((await api.get('/billing').expect(200)).body.plan.code).toBe('free');
+    expect(calls).toHaveLength(0);
+  });
+
 });

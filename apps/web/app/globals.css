@@ -285,6 +285,20 @@ textarea.input { min-height: 220px; font-family: ui-monospace, Menlo, monospace;
 .bar { height: 8px; border-radius: 999px; background: var(--soft); overflow: hidden; }
 .bar i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #5ee0b5, #a99bff); }
 .bar i.full { background: linear-gradient(90deg, #ff9a7a, #ff6b6b); }
+.billing-period-dialog { width: min(29rem, calc(100% - 2rem)); max-height: 90dvh; padding: 0; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.billing-period-dialog::backdrop { background: rgba(12, 11, 27, .65); }
+.billing-period-dialog form { padding: clamp(18px, 4vw, 28px); }
+.billing-period-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.billing-period-head h2, .billing-period-dialog p { margin: 0; }
+.billing-period-head button { font-size: 1.5rem; min-width: 44px; min-height: 44px; }
+.billing-period-dialog fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.billing-period-dialog legend { margin-bottom: 8px; color: var(--muted); }
+.billing-period-option { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 12px; margin: 6px 0; padding: 12px; cursor: pointer; }
+.billing-period-option:has(input:checked) { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+.billing-period-option input { accent-color: var(--primary); min-height: auto; width: auto; }
+.billing-period-option span { flex: 1; }
+.billing-period-option small { display: block; color: var(--muted); }
+.billing-period-dialog textarea { font: inherit; padding: 8px; max-width: 100%; resize: vertical; }
 .plan-grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 .plan-card { display: flex; flex-direction: column; gap: 10px; }
 .plan-card.current { outline: 2px solid #a99bff; }

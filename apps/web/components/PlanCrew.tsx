@@ -3,15 +3,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import type { BillingPeriod } from '@orbit/shared';
+import { BillingPeriodDialog, type PeriodPlan } from './BillingPeriodDialog';
 import { openRazorpayCheckout } from '@/lib/razorpay';
 import { useSession } from '@/lib/session';
 
-interface Plan { code: string; name: string; prices: { INR: number; USD: number }; limits: Record<string, any>; features: { agents: string[]; customPricing?: boolean } }
+interface Plan { code: string; name: string; billingPrices?: PeriodPlan['billingPrices']; prices: { INR: number; USD: number }; limits: Record<string, any>; features: { agents: string[]; customPricing?: boolean } }
 interface Meter { used: number; cap: number | null; resetsAt?: string }
 interface Billing {
   plan: Plan; plans: Plan[]; usage: { aiConversations: number; staff: number; tasks: number };
   meters: { today: Meter; month: Meter; assistantToday: Meter; wallet: number } | null;
-  subscription: { planCode: string; status: string; url: string | null; currentEnd: string | null; cancelAtCycleEnd: boolean } | null; billing: boolean;
+  subscription: { planCode: string; billingPeriod?: BillingPeriod; status: string; url: string | null; currentEnd: string | null; cancelAtCycleEnd: boolean } | null; billing: boolean;
 }
 
 /** Plan: what the business is on, this month's use, and upgrading via Razorpay Standard Checkout. */
@@ -20,6 +22,7 @@ export function PlanView() {
   const { business, me, refresh } = useSession();
   const owner = business?.role === 'owner';
   const [b, setB] = useState<Billing | null>(null);
+  const [selected, setSelected] = useState<PeriodPlan | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
@@ -27,7 +30,11 @@ export function PlanView() {
   useEffect(() => {
     load();
   }, [load]);
-  const upgrade = async (code: string) => {
+  const choose = (plan: Plan) => {
+    if (plan.billingPrices) setSelected({ code: plan.code, name: plan.name, billingPrices: plan.billingPrices });
+    else void upgrade(plan.code);
+  };
+  const upgrade = async (code: string, billingPeriod?: BillingPeriod, expectedAmountPaise?: number) => {
     setBusy(code);
     setMsg(null);
     setOkMsg(null);
@@ -40,7 +47,7 @@ export function PlanView() {
         name?: string;
         amount?: number;
         currency?: string;
-      }>('/billing/upgrade', { body: { plan: code } });
+      }>('/billing/upgrade', { body: { plan: code, billingPeriod, expectedAmountPaise } });
       const chosen = b?.plans.find((p) => p.code === code);
       const out = await openRazorpayCheckout({
         keyId: r.keyId,
@@ -49,7 +56,7 @@ export function PlanView() {
         amount: r.amount,
         currency: r.currency ?? 'INR',
         name: r.name ?? 'Orbit',
-        description: chosen ? `${chosen.name} plan` : code,
+        description: chosen ? [chosen.name, billingPeriod && t(`plan.option_${billingPeriod}`)].filter(Boolean).join(' · ') : code,
         prefill: {
           name: me?.user.name ?? undefined,
           email: me?.user.email ?? undefined,
@@ -57,7 +64,7 @@ export function PlanView() {
         },
       });
       if (out.status === 'paid') {
-        await api('/billing/verify-payment', {
+        const verified = await api<{ pending?: boolean }>('/billing/verify-payment', {
           body: {
             razorpay_payment_id: out.razorpay_payment_id,
             razorpay_order_id: out.razorpay_order_id,
@@ -67,7 +74,7 @@ export function PlanView() {
         });
         await load();
         await refresh().catch(() => null);
-        setOkMsg(t('plan.upgraded', { plan: chosen?.name ?? code }));
+        setOkMsg(verified.pending ? t('plan.pending_capture') : t('plan.upgraded', { plan: chosen?.name ?? code }));
         setBusy(null);
         return;
       }
@@ -88,6 +95,7 @@ export function PlanView() {
       setMsg(t('chat.error'));
       setBusy(null);
     } catch (e) {
+      if (e instanceof ApiError && e.code === 'price_changed') await load();
       setMsg((e as ApiError).message);
       setBusy(null);
     }
@@ -118,10 +126,13 @@ export function PlanView() {
     <section className="stack plan" data-testid="plan">
       <div>
         <h2>{t('view.plan')}</h2>
-        <p className="muted small">{t('plan.current', { plan: b.plan.name })}{b.subscription?.status === 'active' && b.subscription.currentEnd ? ` · ${t(b.subscription.cancelAtCycleEnd ? 'plan.ends' : 'plan.renews', { date: new Date(b.subscription.currentEnd).toLocaleDateString() })}` : ''}</p>
+        <p className="muted small">{t('plan.current', { plan: b.plan.name })}{b.subscription?.status === 'active' && b.subscription.billingPeriod ? ` · ${t(`plan.option_${b.subscription.billingPeriod}`)}` : ''}{b.subscription?.status === 'active' && b.subscription.currentEnd ? ` · ${t(b.subscription.cancelAtCycleEnd ? 'plan.ends' : 'plan.renews', { date: new Date(b.subscription.currentEnd).toLocaleDateString() })}` : ''}</p>
       </div>
-      {msg && <p className="error">{msg}</p>}
-      {okMsg && !msg && <p className="note small" data-testid="plan-ok">{okMsg}</p>}
+      {selected && <BillingPeriodDialog plan={selected} onClose={() => setSelected(null)}
+        onCheckout={(period, amount) => { setSelected(null); void upgrade(selected.code, period, amount); }}
+        onRequested={() => { setSelected(null); setMsg(null); setOkMsg(t('plan.quote_sent')); }} />}
+      {msg && <p role="alert" className="error">{msg}</p>}
+      {okMsg && !msg && <p role="status" className="note small" data-testid="plan-ok">{okMsg}</p>}
       <div className="card stack">
         <h3>{t('plan.usage')}</h3>
         {m?.today.cap != null && (
@@ -144,7 +155,7 @@ export function PlanView() {
         <div className="card stack plan-next" data-testid="plan-next">
           <b>{t('plan.next_adds', { plan: next.name })}</b>
           <ul className="small">{gains(next).map((g) => <li key={g}>{g}</li>)}</ul>
-          <button className="btn primary" disabled={!!busy} onClick={() => upgrade(next.code)}>{busy === next.code ? t('common.wait') : t('plan.choose', { plan: next.name })}</button>
+          <button className="btn primary" disabled={!!busy} onClick={() => choose(next)}>{busy === next.code ? t('common.wait') : t('plan.choose', { plan: next.name })}</button>
         </div>
       )}
       <div className="plan-grid">
@@ -153,7 +164,7 @@ export function PlanView() {
           return (
             <div key={p.code} className={`card plan-card ${current ? 'current' : ''}`} data-plan={p.code}>
               <b className="plan-name">{p.name}</b>
-              <div className="plan-price">{p.features.customPricing ? <>{t('plan.custom_price')}</> : <>{money(p.prices.INR)}<span>{t('plan.per_month')}</span></>}</div>
+              <div className="plan-price">{p.features.customPricing ? <>{t('plan.custom_price')}</> : <>{money(p.billingPrices?.monthly ?? p.prices.INR)}<span>{t('plan.per_month')}</span></>}</div>
               <ul className="small">
                 <li>{p.limits.aiConversationsPerMonth != null ? t('plan.ai_month_n', { n: p.limits.aiConversationsPerMonth }) : p.limits.aiConversationsPerDay != null ? t('plan.ai_day_n', { n: p.limits.aiConversationsPerDay }) : t('plan.ai_unlimited')}</li>
                 {p.limits.callMinutesPerMonth > 0 && <li>{t('plan.calls_n', { n: p.limits.callMinutesPerMonth })}</li>}
@@ -163,7 +174,7 @@ export function PlanView() {
               {current ? <span className="chip">{t('plan.your_plan')}</span> : p.features.customPricing ? (
                 <span className="chip">{t('plan.custom')}</span>
               ) : p.prices.INR > 0 && owner ? (
-                <button className="btn primary" disabled={!!busy} onClick={() => upgrade(p.code)}>{busy === p.code ? t('common.wait') : t('plan.choose', { plan: p.name })}</button>
+                <button className="btn primary" disabled={!!busy} onClick={() => choose(p)}>{busy === p.code ? t('common.wait') : t('plan.choose', { plan: p.name })}</button>
               ) : null}
             </div>
           );

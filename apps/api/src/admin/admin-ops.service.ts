@@ -148,7 +148,7 @@ export class AdminOpsService implements OnModuleInit {
     // Renewal reminders 7, 3 and 1 days before (one per subscription period).
     const subs = await this.db.adminTx((tx) =>
       tx.q(
-        `SELECT s.id, s.business_id, s.plan_code, s.current_end, p.name, p.prices, b.price_lock
+        `SELECT s.id, s.business_id, s.plan_code, s.current_end, s.checkout_amount_paise, p.name, p.prices, b.price_lock
          FROM subscriptions s JOIN businesses b ON b.id = s.business_id JOIN plans p ON p.code = s.plan_code
          WHERE s.status = 'active' AND NOT s.cancel_at_cycle_end AND s.current_end > $1 AND s.current_end <= $1::timestamptz + interval '8 days'`,
         [now.toISOString()],
@@ -158,7 +158,7 @@ export class AdminOpsService implements OnModuleInit {
       const daysLeft = Math.ceil((new Date(s.current_end).getTime() - now.getTime()) / 86_400_000);
       const d = [7, 3, 1].find((x) => daysLeft <= x && daysLeft > (x === 7 ? 3 : x === 3 ? 1 : 0));
       if (!d) continue;
-      const price = s.price_lock?.plan === s.plan_code && s.price_lock?.INR != null ? s.price_lock.INR : s.prices?.INR;
+      const price = s.checkout_amount_paise != null ? s.checkout_amount_paise / 100 : s.price_lock?.plan === s.plan_code && s.price_lock?.INR != null ? s.price_lock.INR : s.prices?.INR;
       out.renewals += await this.messaging.sendTemplate(s.business_id, `renewal_${d}`, { plan: s.name, date: new Date(s.current_end).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }), amount: inr(Number(price ?? 0)) }, { dedupe: `renewal_${d}:${s.id}:${new Date(s.current_end).toISOString().slice(0, 10)}` });
     }
     // Grace period: reminders every two days, then Free when it is over and no payment arrived.

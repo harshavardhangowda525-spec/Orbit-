@@ -82,8 +82,10 @@ export class AdminCentreController {
                 (SELECT count(*)::int FROM businesses WHERE created_at >= now() - make_interval(days => $1 * 2) AND created_at < now() - make_interval(days => $1)) AS "signupsPrev",
                 (SELECT COALESCE(sum(amount), 0)::float FROM subscription_charges WHERE charged_at >= date_trunc('month', now())) AS "revenueMonth",
                 (SELECT COALESCE(sum(amount), 0)::float FROM subscription_charges WHERE charged_at >= date_trunc('month', now()) - interval '1 month' AND charged_at < date_trunc('month', now())) AS "revenuePrevMonth",
-                (SELECT COALESCE(sum(COALESCE((b.price_lock->>'INR')::numeric, (p.prices->>'INR')::numeric)), 0)::float
-                   FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE EXISTS (SELECT 1 FROM subscriptions s WHERE s.business_id = b.id AND s.status = 'active')) AS mrr,
+                (SELECT COALESCE(sum(COALESCE(s.checkout_amount_paise / 100.0, (b.price_lock->>'INR')::numeric, (p.prices->>'INR')::numeric) /
+                    CASE s.billing_period WHEN 'yearly' THEN 12 ELSE 1 END), 0)::float
+                   FROM businesses b JOIN plans p ON p.id = b.plan_id JOIN LATERAL
+                    (SELECT billing_period, checkout_amount_paise FROM subscriptions WHERE business_id = b.id AND status = 'active' AND plan_code = p.code ORDER BY created_at DESC LIMIT 1) s ON true) AS mrr,
                 (SELECT (COALESCE(sum(cost), 0) * $2)::float FROM ai_usage WHERE created_at >= date_trunc('month', now())) AS "aiCostMonth",
                 (SELECT (COALESCE(sum(cost), 0) * $2)::float FROM ai_usage WHERE created_at >= date_trunc('month', now()) - interval '1 month' AND created_at < date_trunc('month', now())) AS "aiCostPrevMonth"`,
         [days, fx],
@@ -231,7 +233,7 @@ export class AdminCentreController {
         owners: await tx.q(`SELECT u.id, u.name, u.email, u.phone, m.role, m.status FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.business_id = $1`, [id]),
         planHistory: await tx.q(`SELECT kind, from_plan AS "from", to_plan AS "to", amount::float, status, source, at FROM plan_change_events WHERE business_id = $1 ORDER BY at DESC LIMIT 50`, [id]),
         payments: await tx.q(`SELECT provider_payment_id AS "paymentId", plan_code AS plan, amount::float, currency, charged_at AS "chargedAt" FROM subscription_charges WHERE business_id = $1 ORDER BY charged_at DESC LIMIT 50`, [id]),
-        subscriptions: await tx.q(`SELECT plan_code AS plan, status, current_end AS "currentEnd", cancel_at_cycle_end AS "cancelAtCycleEnd", created_at AS "createdAt" FROM subscriptions WHERE business_id = $1 ORDER BY created_at DESC`, [id]),
+        subscriptions: await tx.q(`SELECT plan_code AS plan, billing_period AS "billingPeriod", status, current_end AS "currentEnd", cancel_at_cycle_end AS "cancelAtCycleEnd", created_at AS "createdAt" FROM subscriptions WHERE business_id = $1 ORDER BY created_at DESC`, [id]),
         powers: await tx.q(`SELECT power_type AS type, status, account_label AS account, last_sync_at AS "lastSyncAt" FROM power_connections WHERE business_id = $1 AND status <> 'disconnected'`, [id]),
         crew: await tx.q(`SELECT agent_key AS agent, display_name AS name, enabled FROM agents WHERE business_id = $1 ORDER BY created_at`, [id]),
         wallet: await tx.q(`SELECT amount::float, kind, unit, note, created_at AS at FROM wallet_transactions WHERE business_id = $1 ORDER BY created_at DESC LIMIT 30`, [id]),
@@ -415,7 +417,7 @@ export class AdminCentreController {
   @Post('plans/:code/apply-price')
   async applyPrice(@CurrentAdmin() a: AdminSession, @Param('code') code: string, @Body(new ZodPipe(z.object({ mode: z.enum(['keep', 'renewal', 'now']) }))) b: { mode: 'keep' | 'renewal' | 'now' }, @ClientIp() ip: string) {
     const subs = await this.db.adminTx((tx) =>
-      tx.q(`SELECT s.id, s.business_id, s.provider_subscription_id FROM subscriptions s JOIN businesses b ON b.id = s.business_id WHERE s.plan_code = $1 AND s.status = 'active' AND (b.price_lock IS NULL OR b.price_lock->>'plan' <> $1)`, [code]),
+      tx.q(`SELECT s.id, s.business_id, s.provider_subscription_id FROM subscriptions s JOIN businesses b ON b.id = s.business_id WHERE s.plan_code = $1 AND s.billing_period = 'monthly' AND s.status = 'active' AND (b.price_lock IS NULL OR b.price_lock->>'plan' <> $1)`, [code]),
     );
     let moved = 0;
     const failed: string[] = [];
@@ -439,7 +441,10 @@ export class AdminCentreController {
           method: 'PATCH', headers: { authorization: auth, 'content-type': 'application/json' },
           body: JSON.stringify({ plan_id: planId, schedule_change_at: b.mode === 'now' ? 'now' : 'cycle_end' }),
         });
-        if (r.ok) moved++;
+        if (r.ok) {
+          await this.db.adminTx((tx) => tx.q(`UPDATE subscriptions SET checkout_amount_paise = $2 WHERE id = $1 AND checkout_amount_paise IS NOT NULL`, [s.id, Math.round(inr * 100)]));
+          moved++;
+        }
         else failed.push(s.provider_subscription_id);
       }
     }
