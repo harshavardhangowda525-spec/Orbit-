@@ -76,6 +76,12 @@ export function hasBillingPeriods(code: string): code is keyof typeof YEARLY_PRI
 
 export type PlanCode = 'free' | 'plus' | 'pro' | 'business' | 'enterprise';
 
+/** Giving the Crew their own names (e.g. "Lakshmi" instead of "Aria") comes with Pro and above. */
+export const CREW_NAMING_PLANS: readonly string[] = ['pro', 'business', 'enterprise'];
+export function planAllowsCrewNames(code: string | null | undefined): boolean {
+  return !!code && CREW_NAMING_PLANS.includes(code);
+}
+
 export interface PlanConfig {
   code: PlanCode;
   name: string;

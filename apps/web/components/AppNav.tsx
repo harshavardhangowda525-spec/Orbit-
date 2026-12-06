@@ -7,10 +7,11 @@ import { LanguagePicker } from '@/components/LanguagePicker';
 import './app-nav.css';
 import type { View } from '@/lib/bridge-types';
 
-export type NavKey = View | 'inbox';
+export type NavKey = View | 'inbox' | 'chat';
 
 const ICONS: Record<NavKey, React.ReactNode> = {
   today: <path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10" />,
+  chat: <><path d="M4.5 18.5V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v6.5a3 3 0 0 1-3 3H9z" /><circle cx="9.5" cy="10.3" r=".9" fill="currentColor" /><circle cx="14.5" cy="10.3" r=".9" fill="currentColor" /></>,
   inbox: <path d="M4 13.5 6.5 5h11L20 13.5M4 13.5V19h16v-5.5M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20" />,
   people: <><circle cx="9" cy="9" r="3.2" /><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5" /><circle cx="17" cy="9.5" r="2.4" /><path d="M16 14.6c2.3.1 3.9 1.5 4.5 4.4" /></>,
   money: <><rect x="3" y="6" width="18" height="12" rx="2.5" /><circle cx="12" cy="12" r="2.6" /><path d="M6.5 9.5v5M17.5 9.5v5" /></>,
@@ -35,13 +36,13 @@ function Icon({ k }: { k: NavKey }) {
 }
 
 const GROUPS: { label: string; items: NavKey[]; soon?: boolean }[] = [
-  { label: 'nav.group.home', items: ['today', 'inbox'] },
+  { label: 'nav.group.home', items: ['today', 'chat', 'inbox'] },
   { label: 'nav.group.customers', items: ['people', 'money', 'grow'] },
   { label: 'nav.group.team', items: ['crew', 'team'] },
   { label: 'nav.group.setup', items: ['details', 'powers', 'plan', 'alerts', 'learn'] },
   { label: 'nav.group.soon', items: ['tomorrow', 'rewind'], soon: true },
 ];
-const PHONE_TABS: NavKey[] = ['today', 'inbox', 'people', 'money'];
+const PHONE_TABS: NavKey[] = ['today', 'chat', 'inbox', 'money'];
 
 /**
  * The app's navigation. Laptop: a grouped sidebar (icons only on narrower
@@ -55,6 +56,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
   const go = (k: NavKey) => {
     setMore(false);
     if (k === 'inbox') return router.push('/inbox');
+    if (k === 'chat') return router.push('/chat');
     if (onSelect) onSelect(k as View);
     else router.push(k === 'today' ? '/bridge' : `/bridge?view=${k}`);
   };

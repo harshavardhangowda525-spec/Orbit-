@@ -3,7 +3,7 @@ import { SkipThrottle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
-import { AGENT_KEYS, hasBillingPeriods, YEARLY_PRICES_INR, type BillingPeriod } from '@orbit/shared';
+import { AGENT_KEYS, AGENTS, planAllowsCrewNames, type AgentKey, hasBillingPeriods, YEARLY_PRICES_INR, type BillingPeriod } from '@orbit/shared';
 import { DbService } from '../db/db.service';
 import { AuditService } from '../audit/audit.service';
 import { CurrentTenant, Public, Roles, TenantGuard } from '../auth/guards';
@@ -513,6 +513,10 @@ export class BillingController {
       const plan = await this.db.one<{ agents: string[] }>(`SELECT p.features->'agents' AS agents FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.id = $1`, [t.businessId]);
       if (plan && !(plan.agents ?? []).includes(agent)) throw badRequest('upgrade_needed', 'This Crew member is not on your plan. Upgrade to switch it on.');
     }
+    // A name of their own (not the Crew member's default name) comes with Pro and above.
+    if (b.data.displayName !== undefined && b.data.displayName !== AGENTS[agent as AgentKey].displayName && !(await this.canNameCrew(t.businessId))) {
+      throw badRequest('upgrade_needed', 'Giving your Crew their own names comes with Pro and Business. Upgrade to rename them.');
+    }
     const row = await this.db.withTenant(t.businessId, async (tx) => {
       const before = await snapshot(tx, 'agent', agent);
       const r = await tx.one(
@@ -547,9 +551,16 @@ export class BillingController {
     return { ok: true, url: b.data.url || null };
   }
 
+  private async canNameCrew(businessId: string) {
+    const p = await this.db.one<{ code: string }>(`SELECT p.code FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.id = $1`, [businessId]);
+    return planAllowsCrewNames(p?.code);
+  }
+
   @Get('crew/settings')
-  settings(@CurrentTenant() t: Tenant) {
+  async settings(@CurrentTenant() t: Tenant) {
+    const canName = await this.canNameCrew(t.businessId);
     return this.db.withTenant(t.businessId, async (tx) => ({
+      canName,
       reviewUrl: (await tx.one(`SELECT review_url FROM business_profiles WHERE business_id = app_current_business()`))?.review_url ?? null,
       crew: await tx.q(`SELECT agent_key AS agent, display_name AS name, personality, enabled, CASE WHEN jsonb_typeof(auto_approval_rules) = 'object' THEN auto_approval_rules ELSE '{}' END AS permissions FROM agents ORDER BY created_at`),
     }));

@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post, Res, UseGuards } from '@nestjs/common';
 import type { Response } from 'express';
-import { SUPPORTED_LANGUAGE_CODES } from '@orbit/shared';
+import { AGENT_KEYS, SUPPORTED_LANGUAGE_CODES } from '@orbit/shared';
 import { AssistantService, type AssistantEvent } from '../ai/assistant.service';
 import { z } from 'zod';
 import { ZodPipe } from '../common/zod.pipe';
@@ -13,6 +13,10 @@ const Command = z.object({
   text: z.string().trim().min(1).max(1000),
   history: z.array(z.object({ role: z.enum(['owner', 'orbit']), text: z.string().max(4000) })).max(20).default([]),
   language: z.string().refine((l) => SUPPORTED_LANGUAGE_CODES.includes(l)).default('en'),
+  /** The Crew member the owner chose to talk to in Chat; Orbit answers in their voice. */
+  agent: z.enum(AGENT_KEYS).optional(),
+  /** Spoken in a call: keep the reply short and easy to say aloud. */
+  spoken: z.boolean().optional(),
 });
 
 @UseGuards(TenantGuard)

@@ -1,0 +1,106 @@
+/* Chat with your Crew: the phone-first messaging screen and in-app call. */
+.chat-page{position:fixed;inset:0;background:#05040F;color:#fff;font-family:'Plus Jakarta Sans',system-ui,sans-serif;overflow:hidden}
+.chat-scroll{position:absolute;inset:0;overflow-y:auto;display:flex;flex-direction:column-reverse;overscroll-behavior:contain}
+.chat-list{width:100%;max-width:720px;margin:0 auto;box-sizing:border-box;padding:190px 16px 130px;display:flex;flex-direction:column;gap:14px}
+.chat-fade{position:absolute;left:0;right:0;top:0;height:200px;background:linear-gradient(180deg,#05040F 0%,rgba(5,4,15,.92) 45%,rgba(5,4,15,0) 100%);pointer-events:none;z-index:2}
+.chat-round{position:absolute;top:calc(env(safe-area-inset-top,0px) + 30px);z-index:4;width:52px;height:52px;border-radius:50%;border:0;background:rgba(40,38,58,.92);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.4);text-decoration:none}
+.chat-round:hover{background:#34324a}
+.chat-round.left{left:14px}.chat-round.right{right:14px}
+.chat-top{position:absolute;left:50%;top:calc(env(safe-area-inset-top,0px) + 6px);transform:translateX(-50%);z-index:5;display:flex;flex-direction:column;align-items:center}
+.buddy-btn{border:0;background:transparent;padding:0;cursor:pointer;line-height:0}
+.chat-name{margin-top:-12px;height:40px;padding:0 16px;border-radius:20px;border:0;background:rgba(40,38,58,.95);color:#fff;font:inherit;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+.chat-picker{margin-top:8px;width:270px;padding:8px;border-radius:20px;background:#1A1830;border:1px solid rgba(255,255,255,.08);box-shadow:0 20px 50px rgba(0,0,0,.6);animation:chatPop .25s both}
+.chat-picker .lbl{display:block;padding:6px 12px 4px;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#7F7BA3}
+.chat-pick{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:0;border-radius:12px;background:transparent;color:#fff;font:inherit;font-size:14.5px;text-align:left;cursor:pointer}
+.chat-pick:hover{background:rgba(255,255,255,.07)}
+.chat-pick i{width:12px;height:12px;border-radius:50%;flex:none}
+.chat-pick small{display:block;font-size:12px;color:#8F8BB3}
+.chat-picker a{display:block;margin-top:4px;padding:10px 12px;border-top:1px solid rgba(255,255,255,.07);font-size:13.5px;color:#A99BFF;font-weight:600;text-decoration:none}
+
+.bub{max-width:86%;border-radius:26px;font-size:15.5px;line-height:1.6;white-space:pre-wrap;word-wrap:break-word;animation:chatPop .4s cubic-bezier(.2,.8,.2,1) both}
+.bub.bot{align-self:flex-start;padding:16px 18px;background:#232133;color:#ECEAF8}
+.bub.me{align-self:flex-end;max-width:80%;padding:13px 18px;background:#1B2540;color:#DCE4F5}
+.bub.err{background:rgba(255,154,122,.12);color:#FFC9B8}
+.bub.call .call-head{display:flex;align-items:center;gap:10px;margin-bottom:8px;color:#A9C1F2;font-size:15px;font-weight:600}
+.bub.call .call-head span{flex:1}
+.bub.call button{border:0;background:transparent;color:#A9C1F2;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.bub-clip{position:relative;max-height:320px;overflow:hidden}
+.bub-clip.open{max-height:none}
+.bub-more{position:absolute;left:0;right:0;bottom:0;height:110px;display:flex;align-items:flex-end;background:linear-gradient(180deg,rgba(35,33,51,0),#232133 60%)}
+.bub-clip.open .bub-more{position:static;height:auto;background:none;padding-top:8px}
+.bub-more button,.thought{border:0;background:transparent;padding:0;color:#fff;font:inherit;font-size:14.5px;font-weight:700;cursor:pointer}
+.thought{display:block;padding-bottom:6px;font-size:12.5px;font-weight:500;color:#8F8BB3}
+.thought-steps{margin:0 0 10px;padding:2px 0 2px 12px;border-left:2px solid rgba(255,255,255,.1);list-style:none;display:flex;flex-direction:column;gap:5px;font-size:13px;color:#A6A2C8}
+.delivered{align-self:flex-end;margin:-6px 10px 0 0;font-size:12.5px;color:#8F8BB3}
+.think{display:flex;flex-direction:column;gap:6px}
+.think-row{display:flex;align-items:center;gap:12px}
+.think-dot{width:13px;height:13px;border-radius:50%;background:#fff;box-shadow:0 0 14px rgba(255,255,255,.6);animation:chatPulse 1.1s ease-in-out infinite;flex:none}
+.shim{font-size:15px;font-weight:600;background:linear-gradient(90deg,#6E6A92 0%,#6E6A92 35%,#fff 50%,#6E6A92 65%,#6E6A92 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:chatShimmer 1.6s linear infinite}
+.think small{padding-left:25px;font-size:13px;color:#8F8BB3}
+.tail{display:inline-block;width:11px;height:11px;margin-left:5px;vertical-align:-1px;border-radius:50%;background:#fff;animation:chatPulse .9s ease-in-out infinite}
+.bub-acts{display:flex;gap:2px;margin:-6px 0 0 6px;flex-wrap:wrap;align-items:center}
+.bub-act{min-width:32px;height:32px;padding:0 6px;border-radius:8px;border:0;background:transparent;color:#8F8BB3;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font:inherit;font-size:13px}
+.bub-act:hover{color:#fff;background:rgba(255,255,255,.06)}
+.bub-open{height:34px;padding:0 14px;border-radius:17px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#E9E7F7;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.chat-empty{flex:1;display:flex;flex-direction:column;justify-content:flex-end;gap:8px;min-height:40vh}
+.chat-empty h1{margin:0 0 8px;font-size:22px;font-weight:800;text-align:center}
+.chat-sug{display:flex;align-items:center;gap:12px;padding:13px 14px;border-radius:16px;border:1px solid rgba(255,255,255,.08);background:rgba(255,255,255,.04);color:#ECEAF8;font:inherit;font-size:14.5px;text-align:left;cursor:pointer;animation:chatRise .5s both}
+.chat-sug:hover{background:rgba(255,255,255,.08)}
+.chat-sug i{width:9px;height:9px;border-radius:50%;flex:none}
+
+.chat-compose{position:absolute;left:0;right:0;bottom:0;z-index:3;padding:30px 16px calc(env(safe-area-inset-bottom,0px) + 18px);background:linear-gradient(180deg,rgba(5,4,15,0),#05040F 40%)}
+.chat-compose form{max-width:720px;margin:0 auto;min-height:60px;border-radius:30px;background:#232133;display:flex;align-items:center;gap:4px;padding:0 8px;box-shadow:0 8px 26px rgba(0,0,0,.45)}
+.chat-compose input{flex:1;min-width:0;height:44px;border:0;outline:0;background:transparent;color:#fff;font:inherit;font-size:16.5px}
+.chat-compose input::placeholder{color:#8F8BB3}
+.chat-ci{width:44px;height:44px;border-radius:50%;border:0;background:transparent;color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;flex:none}
+.chat-ci.on{background:#fff;color:#05040F}
+.chat-ci:disabled{opacity:.5;cursor:default}
+.chat-send{width:44px;height:44px;flex:none;border-radius:50%;border:0;background:#fff;color:#05040F;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.chat-send .think-dot{background:#05040F;box-shadow:none;width:11px;height:11px}
+
+.call{position:fixed;inset:0;z-index:20;background:#000;color:#fff;display:flex;flex-direction:column;font-family:'Plus Jakarta Sans',system-ui,sans-serif;animation:chatFade .3s both}
+.call-glow{position:absolute;left:50%;top:38%;width:560px;height:560px;margin:-280px 0 0 -280px;border-radius:50%;pointer-events:none;transition:background .8s}
+.call-top{position:relative;padding:calc(env(safe-area-inset-top,0px) + 18px) 16px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.call-pill{height:36px;padding:0 14px;border-radius:999px;background:rgba(255,255,255,.08);border:0;color:#fff;font:inherit;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.call-mid{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:0 28px;text-align:center}
+.call-state{font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.call-cap{margin:0;max-width:340px;min-height:84px;font-size:20px;line-height:1.45;font-weight:600}
+.call-time{font-size:14px;color:#8F8BB3;font-variant-numeric:tabular-nums}
+.call-foot{position:relative;padding:0 0 calc(env(safe-area-inset-bottom,0px) + 40px);display:flex;justify-content:center;align-items:center;gap:26px}
+.call-b{width:64px;height:64px;border-radius:50%;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.1);color:#fff}
+.call-b.on{background:#fff;color:#000}
+.call-b.end{background:#FF5A5F}
+.call-hold{min-width:200px;height:56px;border-radius:28px;border:0;background:#fff;color:#000;font:inherit;font-size:16px;font-weight:800;cursor:pointer;touch-action:none}
+.call-ring{border:0;background:transparent;color:#A99BFF;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.call-note{font-size:13px;color:#8F8BB3;max-width:300px}
+
+/* Mascot motion */
+.buddy-float{animation:buddyFloat 4s ease-in-out infinite}
+.buddy-shadow{transform-box:fill-box;transform-origin:center;animation:buddyShadow 4s ease-in-out infinite}
+.buddy-body,.buddy-face{transform-box:view-box;transform-origin:0 0;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.buddy-eye,.buddy-mouth{transform-box:fill-box;transform-origin:center}
+.buddy-eye{animation:buddyBlink 4.2s infinite}
+.buddy-mouth{animation:buddyTalk .32s ease-in-out infinite}
+.buddy-sweep{animation:buddySweep 3.2s linear infinite}
+.buddy-listen .buddy-face{transform:translate(0,5px)}
+.buddy-think .buddy-face{animation:buddyLook 1.4s ease-in-out infinite}
+.buddy-think .buddy-body{animation:buddyWiggle 1.6s ease-in-out infinite}
+.buddy-talk .buddy-face{animation:buddyBounce .5s ease-in-out infinite}
+.buddy-think .buddy-sweep,.buddy-talk .buddy-sweep{animation-duration:.9s}
+.buddy-happy .buddy-body{animation:buddyJump .7s cubic-bezier(.3,.7,.3,1)}
+
+@keyframes buddyFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes buddyShadow{0%,100%{transform:scale(1);opacity:.55}50%{transform:scale(.82);opacity:.35}}
+@keyframes buddyBlink{0%,44%,48%,100%{transform:scaleY(1)}46%{transform:scaleY(.1)}}
+@keyframes buddyTalk{0%,100%{transform:scaleY(.45)}50%{transform:scaleY(1.1)}}
+@keyframes buddySweep{from{stroke-dashoffset:176}to{stroke-dashoffset:0}}
+@keyframes buddyLook{0%,100%{transform:translate(0,0)}30%{transform:translate(-5px,-2px)}70%{transform:translate(5px,-2px)}}
+@keyframes buddyBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
+@keyframes buddyWiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(-6deg)}75%{transform:rotate(6deg)}}
+@keyframes buddyJump{0%{transform:translateY(0) scale(1)}25%{transform:translateY(4px) scale(1.08,.9)}55%{transform:translateY(-14px) scale(.96,1.05)}80%{transform:translateY(0) scale(1.04,.96)}100%{transform:none}}
+@keyframes chatPop{from{opacity:0;transform:translateY(10px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes chatRise{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+@keyframes chatFade{from{opacity:0}to{opacity:1}}
+@keyframes chatPulse{0%,100%{transform:scale(.72);opacity:.7}50%{transform:scale(1.15);opacity:1}}
+@keyframes chatShimmer{from{background-position:120% 0}to{background-position:-120% 0}}
+@media (prefers-reduced-motion: reduce){.chat-page *,.call *{animation:none !important}}

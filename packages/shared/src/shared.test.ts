@@ -219,3 +219,13 @@ test('bill dates are read day-first, the Indian way', () => {
   assert.equal(parseIndianDate('31/02/2026'), null);
   assert.equal(parseIndianDate('no date'), null);
 });
+
+test('plans: only Pro and above can give the Crew their own names', async () => {
+  const { planAllowsCrewNames } = await import('./plans');
+  assert.equal(planAllowsCrewNames('free'), false);
+  assert.equal(planAllowsCrewNames('plus'), false);
+  assert.equal(planAllowsCrewNames('pro'), true);
+  assert.equal(planAllowsCrewNames('business'), true);
+  assert.equal(planAllowsCrewNames('enterprise'), true);
+  assert.equal(planAllowsCrewNames(null), false);
+});

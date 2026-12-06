@@ -194,7 +194,7 @@ const PERM_RULE: Record<string, string> = { reviewRequests: 'nudge.review_reques
 /** One Crew member's settings: on/off, name, tone, and what it may do on its own. */
 export function CrewSettings({ agent }: { agent: string }) {
   const { t } = useI18n();
-  const [s, setS] = useState<{ reviewUrl: string | null; crew: CrewRow[] } | null>(null);
+  const [s, setS] = useState<{ canName?: boolean; reviewUrl: string | null; crew: CrewRow[] } | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [planAgents, setPlanAgents] = useState<string[] | null>(null);
@@ -237,7 +237,7 @@ export function CrewSettings({ agent }: { agent: string }) {
         </label>
       )}
       <div className="grid2">
-        <label className="field"><span>{t('crew.name')}</span><input className="input" defaultValue={row.name} maxLength={40} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== row.name && patch({ displayName: e.target.value.trim() })} /></label>
+        <label className="field"><span>{t('crew.name')}{s?.canName === false ? ` · ${t('crew.name_pro')}` : ''}</span><input className="input" defaultValue={row.name} maxLength={40} disabled={s?.canName === false} title={s?.canName === false ? t('crew.name_locked') : undefined} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== row.name && patch({ displayName: e.target.value.trim() })} /></label>
         <label className="field"><span>{t('crew.tone')}</span>
           <select className="input" value={row.personality} onChange={(e) => patch({ personality: e.target.value })}>
             {['friendly', 'formal', 'energetic'].map((p) => <option key={p} value={p}>{t(`crew.tone.${p}`)}</option>)}
