@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit — Log in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0A64FF}a:hover{color:#0048C2}
+.fld{transition:box-shadow .25s ease,background .25s ease}.fld:focus-within{background:#fff!important;box-shadow:0 0 0 4px rgba(10,100,255,.16),inset 0 0 0 1.5px #0A64FF!important}
+.fld input{border:0;outline:0;background:none;font:inherit;color:#0B0B0F;width:100%;padding:0}
+.fld input::placeholder{color:#8A8A93}
+@keyframes in{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.in{animation:in .55s cubic-bezier(.2,1.3,.3,1) both}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{animation:spin .8s linear infinite}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+.shake{animation:shake .4s ease}
+@keyframes drawc{from{stroke-dashoffset:40}to{stroke-dashoffset:0}}
+.chk{stroke-dasharray:40;animation:drawc .6s ease .15s both}
+button{font-family:inherit}button:focus-visible,a:focus-visible{outline:2px solid #0A64FF;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F2F3F7; color: #0B0B0F; font-family: Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.4">
+<div aria-hidden="true" style="position: absolute; top: -40px; left: -60px; width: 260px; height: 260px; border-radius: 50%; background: #7FB2FF; filter: blur(50px); opacity: .6"></div>
+<div aria-hidden="true" style="position: absolute; top: 110px; right: -70px; width: 230px; height: 230px; border-radius: 50%; background: #7BE3B4; filter: blur(50px); opacity: .55"></div>
+<div aria-hidden="true" style="position: absolute; top: 330px; left: 60px; width: 200px; height: 200px; border-radius: 50%; background: #FFB27A; filter: blur(52px); opacity: .4"></div>
+
+<div style="position: absolute; top: 50px; left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: center">
+<a href="Welcome.dc.html" aria-label="Back" style="width: 40px; height: 40px; border-radius: 50%; background: rgba(255,255,255,.5); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 0.5px solid rgba(255,255,255,.9); display: grid; place-items: center; color: #0B0B0F"><svg width="10" height="16" viewBox="0 0 10 16" aria-hidden="true"><path d="M8 2 2 8l6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"></path></svg></a>
+<span style="font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 14px; background: rgba(255,255,255,.5); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 0.5px solid rgba(255,255,255,.9)">English</span>
+</div>
+
+<div style="position: absolute; top: 112px; left: 24px; right: 24px">
+<svg width="44" height="44" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="10" fill="none" stroke="#0B0B0F" stroke-width="1.2" opacity=".2"></circle><circle cx="13" cy="13" r="4.6" fill="#0A64FF"></circle><circle cx="21.6" cy="8" r="2.4" fill="#F26B1D"></circle></svg>
+<h1 style="margin: 10px 0 0; font-size: 30px; line-height: 1.12; font-weight: 800; letter-spacing: -0.03em">{{heading}}</h1>
+<p style="margin: 6px 0 0; color: #4A4A52">{{tagline}}</p>
+</div>
+
+<div style="position: absolute; left: 14px; right: 14px; top: 258px; border-radius: 32px; padding: 18px; background: rgba(255,255,255,.55); backdrop-filter: blur(26px) saturate(200%); -webkit-backdrop-filter: blur(26px) saturate(200%); border: 0.5px solid rgba(255,255,255,.95); box-shadow: inset 0 1px 1px #fff, 0 24px 50px -24px rgba(20,40,90,.35)">
+
+<sc-if value="{{isForm}}" hint-placeholder-val="{{true}}">
+<div role="tablist" aria-label="Log in or sign up" style="position: relative; display: flex; padding: 4px; border-radius: 16px; background: rgba(11,11,15,.06)">
+<span aria-hidden="true" style="position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 12px; background: #fff; box-shadow: 0 2px 10px rgba(20,40,90,.14); transform: translateX({{tabX}}%); transition: transform .5s cubic-bezier(.2,1.5,.3,1)"></span>
+<button role="tab" aria-selected="{{isLogin}}" onClick="{{toLogin}}" style="position: relative; flex: 1; height: 38px; border: 0; background: none; font-size: 14px; font-weight: 700; color: #0B0B0F">Log in</button>
+<button role="tab" aria-selected="{{isSignup}}" onClick="{{toSignup}}" style="position: relative; flex: 1; height: 38px; border: 0; background: none; font-size: 14px; font-weight: 700; color: #0B0B0F">Create account</button>
+</div>
+<button style="margin-top: 14px; width: 100%; height: 52px; border-radius: 16px; border: 0; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.06), inset 0 0 0 1px #E3E4EA; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px; font-weight: 600; color: #0B0B0F">
+<svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z"></path><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"></path><path fill="#FBBC05" d="M10.4 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.8-6.1z"></path><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z"></path></svg>
+Continue with Google</button>
+<div style="display: flex; align-items: center; gap: 10px; margin: 14px 0; font-size: 12px; color: #6C6C74"><span style="flex: 1; height: 1px; background: rgba(11,11,15,.1)"></span>or with email<span style="flex: 1; height: 1px; background: rgba(11,11,15,.1)"></span></div>
+<div class="{{shakeCls}}">
+<label class="fld" style="display: block; padding: 9px 14px; border-radius: 16px; background: rgba(255,255,255,.7); box-shadow: inset 0 0 0 1px rgba(11,11,15,.08)"><span style="display: block; font-size: 12px; font-weight: 600; color: #6C6C74">Email</span><input type="email" autocomplete="email" placeholder="you@yourshop.in" value="{{email}}" onInput="{{onEmail}}"></label>
+<label class="fld" style="display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 9px 8px 9px 14px; border-radius: 16px; background: rgba(255,255,255,.7); box-shadow: inset 0 0 0 1px rgba(11,11,15,.08)"><span style="flex: 1"><span style="display: block; font-size: 12px; font-weight: 600; color: #6C6C74">Password</span><input type="{{pwType}}" autocomplete="current-password" placeholder="••••••••" value="{{pw}}" onInput="{{onPw}}"></span><button type="button" aria-label="{{eyeLabel}}" onClick="{{toggleShow}}" style="width: 36px; height: 36px; border: 0; border-radius: 12px; background: none; color: #6C6C74; display: grid; place-items: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="{{eyeD}}"></path></svg></button></label>
+</div>
+<sc-if value="{{isSignup}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; gap: 4px; margin: 10px 4px 0"><sc-for list="{{bars}}" as="b" hint-placeholder-count="4"><span style="flex: 1; height: 4px; border-radius: 2px; background: {{b.bg}}; transition: background .3s"></span></sc-for></div>
+<div style="margin: 6px 4px 0; font-size: 12px; color: {{strengthColor}}">{{strengthText}}</div>
+</sc-if>
+<sc-if value="{{hasErr}}" hint-placeholder-val="{{false}}"><div role="alert" style="margin: 10px 4px 0; font-size: 13px; color: #C2340A; font-weight: 600">{{err}}</div></sc-if>
+<button onClick="{{submit}}" style="margin-top: 14px; width: 100%; height: 54px; border-radius: 18px; border: 0; background: #0A64FF; color: #fff; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 12px 24px -10px rgba(10,100,255,.65)">
+<sc-if value="{{busy}}" hint-placeholder-val="{{false}}"><span class="spin" aria-hidden="true" style="width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.35); border-top-color: #fff"></span></sc-if>{{submitLabel}}</button>
+<sc-if value="{{isLogin}}" hint-placeholder-val="{{true}}"><button onClick="{{toReset}}" style="display: block; margin: 12px auto 0; border: 0; background: none; color: #0A64FF; font-size: 14px; font-weight: 600">Forgot password?</button></sc-if>
+</sc-if>
+
+<sc-if value="{{isReset}}" hint-placeholder-val="{{false}}">
+<div class="in">
+<h2 style="margin: 2px 0 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em">Reset your password</h2>
+<p style="margin: 6px 0 14px; font-size: 14px; color: #4A4A52">We'll email you a link to set a new one.</p>
+<label class="fld" style="display: block; padding: 9px 14px; border-radius: 16px; background: rgba(255,255,255,.7); box-shadow: inset 0 0 0 1px rgba(11,11,15,.08)"><span style="display: block; font-size: 12px; font-weight: 600; color: #6C6C74">Email</span><input type="email" placeholder="you@yourshop.in" value="{{email}}" onInput="{{onEmail}}"></label>
+<button onClick="{{sendReset}}" style="margin-top: 14px; width: 100%; height: 54px; border-radius: 18px; border: 0; background: #0A64FF; color: #fff; font-size: 16px; font-weight: 700">Send the link</button>
+<button onClick="{{toLogin}}" style="display: block; margin: 12px auto 0; border: 0; background: none; color: #0A64FF; font-size: 14px; font-weight: 600">Back to log in</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isDone}}" hint-placeholder-val="{{false}}">
+<div class="in" style="text-align: center; padding: 10px 4px 4px">
+<svg width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#1E9E5A"></circle><path class="chk" d="M20 33l8 8 16-17" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+<h2 style="margin: 12px 0 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em">{{doneTitle}}</h2>
+<p style="margin: 6px 0 16px; font-size: 14px; color: #4A4A52">{{doneText}}</p>
+<a href="{{doneHref}}" style="display: grid; place-items: center; height: 54px; border-radius: 18px; background: #0A64FF; color: #fff; font-size: 16px; font-weight: 700; text-decoration: none">{{doneCta}}</a>
+<button onClick="{{toLogin}}" style="display: block; margin: 12px auto 0; border: 0; background: none; color: #0A64FF; font-size: 14px; font-weight: 600">Start over</button>
+</div>
+</sc-if>
+</div>
+
+<p style="position: absolute; left: 30px; right: 30px; bottom: 34px; margin: 0; text-align: center; font-size: 12px; color: #6C6C74">By continuing you agree to Orbit's <a href="#">Terms</a> and <a href="#">Privacy Policy</a>.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { mode: 'login', email: '', pw: '', show: false, busy: false, done: null, err: '', shake: 0 };
+    this.set = (s) => this.setState(s);
+    this.fail = (err) => { this.set({ err, shake: this.state.shake + 1 }); };
+    this.submit = () => {
+      const { email, pw, mode } = this.state;
+      if (!/^\S+@\S+\.\S+$/.test(email)) return this.fail('Enter a valid email address.');
+      if (pw.length < 8) return this.fail('Passwords are at least 8 characters.');
+      this.set({ busy: true, err: '' });
+      clearTimeout(this.t);
+      this.t = setTimeout(() => this.set({ busy: false, done: mode }), 1100);
+    };
+  }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const s = this.state;
+    const form = !s.done && s.mode !== 'reset';
+    const pw = s.pw;
+    const score = !pw ? 0 : Math.min(4, (pw.length >= 8 ? 1 : 0) + (/[A-Z]/.test(pw) && /[a-z]/.test(pw) ? 1 : 0) + (/\d/.test(pw) ? 1 : 0) + (/[^A-Za-z0-9]/.test(pw) || pw.length >= 12 ? 1 : 0));
+    const colors = ['#D5D6DC', '#D9480F', '#E0A100', '#1E9E5A', '#1E9E5A'];
+    const words = ['At least 8 characters.', 'Weak: add numbers or capitals.', 'Okay: a symbol would help.', 'Strong password.', 'Very strong password.'];
+    const D = {
+      login: { t: 'Welcome back', x: 'Your Crew kept things running. Opening Today.', cta: 'Open Orbit', href: 'Liquid.dc.html' },
+      signup: { t: 'Check your email', x: 'We sent a link to ' + (s.email || 'your inbox') + '. Tap it to confirm, then we’ll set up your business.', cta: 'Set up my business', href: 'Setup.dc.html' },
+      reset: { t: 'Link sent', x: 'If ' + (s.email || 'that email') + ' has an Orbit account, a reset link is on its way.', cta: 'Back to log in', href: 'Login.dc.html' },
+    };
+    const d = D[s.done] || D.login;
+    return {
+      heading: s.mode === 'signup' ? 'Create your account' : s.mode === 'reset' ? 'Locked out?' : 'Welcome to Orbit',
+      tagline: s.mode === 'reset' ? 'It happens. We\u2019ll get you back in.' : 'Your Crew is waiting.',
+      isForm: form, isReset: !s.done && s.mode === 'reset', isDone: !!s.done,
+      isLogin: s.mode === 'login', isSignup: s.mode === 'signup',
+      tabX: s.mode === 'signup' ? 100 : 0,
+      toLogin: () => this.set({ mode: 'login', done: null, err: '' }),
+      toSignup: () => this.set({ mode: 'signup', done: null, err: '' }),
+      toReset: () => this.set({ mode: 'reset', err: '' }),
+      sendReset: () => /^\S+@\S+\.\S+$/.test(s.email) ? this.set({ done: 'reset' }) : this.fail('Enter your email first.'),
+      email: s.email, pw: s.pw,
+      onEmail: (e) => this.set({ email: e.target.value, err: '' }),
+      onPw: (e) => this.set({ pw: e.target.value, err: '' }),
+      pwType: s.show ? 'text' : 'password',
+      toggleShow: () => this.set({ show: !s.show }),
+      eyeLabel: s.show ? 'Hide password' : 'Show password',
+      eyeD: s.show ? 'M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a12 12 0 0 1-2.6 3.4M6.5 7.6C4.6 8.9 3.2 10.7 2.5 12c1 2 4.5 6 9.5 6 1.6 0 3-.4 4.3-1M9.9 9.9a3 3 0 0 0 4.2 4.2' : 'M2.5 12c1-2 4.5-6 9.5-6s8.5 4 9.5 6c-1 2-4.5 6-9.5 6s-8.5-4-9.5-6ZM12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6',
+      bars: [1, 2, 3, 4].map((i) => ({ bg: score >= i ? colors[score] : 'rgba(11,11,15,.1)' })),
+      strengthText: words[score], strengthColor: score ? colors[score] : '#6C6C74',
+      hasErr: !!s.err, err: s.err, shakeCls: s.err ? (s.shake % 2 ? 'shake' : 'shake ') : '',
+      busy: s.busy, submit: this.submit,
+      submitLabel: s.busy ? (s.mode === 'signup' ? 'Creating your account…' : 'Logging in…') : s.mode === 'signup' ? 'Create account' : 'Log in',
+      doneTitle: d.t, doneText: d.x, doneCta: d.cta, doneHref: d.href,
+    };
+  }
+}
+</script>
+</body>
+</html>

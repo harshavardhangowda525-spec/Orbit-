@@ -21,3 +21,14 @@ All five share:
 
 These are design files for the canvas, not app code. Once a direction is chosen, it is rebuilt in
 `apps/web` on top of the existing APIs, auth and data.
+
+## Chosen direction: Liquid, plus onboarding and login
+
+| File | Screen |
+|------|--------|
+| `Welcome.dc.html` | Four swipeable slides explaining Orbit: the Crew, never missing a customer, money sorted, you stay in charge. EN / हि / ಕ switch. |
+| `Login.dc.html` | Log in / Create account in one glass card: Google, email + password, show/hide, strength meter, inline errors, forgot password, loading and success states. |
+| `Setup.dc.html` | Business type (all 13 `BUSINESS_TYPES`), then "Fill it in for me" from a Google Maps, Instagram or website link. |
+| `Live.dc.html` | "Your Orbit is live!": booking link with copy, counter QR, WhatsApp share, into the app. |
+
+These follow the real flows in `apps/web/app/login` and `apps/web/app/onboarding`, using the copy in the locale files.

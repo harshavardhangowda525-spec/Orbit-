@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit — Welcome</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Noto+Sans+Devanagari:wght@600;800&amp;family=Noto+Sans+Kannada:wght@600;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0A64FF}a:hover{color:#0048C2}
+.sl .pop{opacity:0;transform:translateY(16px) scale(.94);transition:opacity .45s ease,transform .75s cubic-bezier(.2,1.35,.3,1)}
+.sl.on .pop{opacity:1;transform:none}
+.sl.on .pop:nth-child(2){transition-delay:.35s}.sl.on .pop:nth-child(3){transition-delay:.75s}.sl.on .pop:nth-child(4){transition-delay:1.15s}
+@keyframes spin{to{transform:rotate(360deg)}}
+.o1{animation:spin 26s linear infinite}.o1 .c{animation:spin 26s linear infinite reverse}.o2{animation:spin 40s linear infinite reverse}.o2 .c{animation:spin 40s linear infinite}
+@keyframes scan{0%{top:8%}50%{top:86%}100%{top:8%}}
+.scan{animation:scan 2.6s ease-in-out infinite}
+@keyframes drain{from{stroke-dashoffset:0}to{stroke-dashoffset:63}}
+.sl.on .undo{animation:drain 5s linear .9s infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.fl{animation:float 4s ease-in-out infinite}
+button{font-family:inherit}button:focus-visible,a:focus-visible{outline:2px solid #0A64FF;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.sl .pop{opacity:1;transform:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F2F3F7; color: #0B0B0F; font-family: Inter, 'Noto Sans Devanagari', 'Noto Sans Kannada', system-ui, sans-serif; font-size: 15px; line-height: 1.4">
+<div aria-hidden="true" style="position: absolute; top: 60px; left: -70px; width: 260px; height: 260px; border-radius: 50%; background: #7FB2FF; filter: blur(50px); opacity: .55; transform: translateX({{blobA}}px); transition: transform .9s cubic-bezier(.2,1,.3,1)"></div>
+<div aria-hidden="true" style="position: absolute; top: 200px; right: -80px; width: 240px; height: 240px; border-radius: 50%; background: {{blobColor}}; filter: blur(52px); opacity: .55; transition: background .8s ease"></div>
+
+<div style="position: absolute; top: 50px; left: 20px; right: 20px; display: flex; justify-content: space-between; align-items: center; z-index: 3">
+<span style="display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 17px; letter-spacing: -0.02em"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="10" fill="none" stroke="#0B0B0F" stroke-width="1.6" opacity=".25"></circle><circle cx="13" cy="13" r="4.4" fill="#0A64FF"></circle><circle cx="21.6" cy="8" r="2.4" fill="#F26B1D"></circle></svg>Orbit</span>
+<div role="group" aria-label="Language" style="position: relative; display: flex; padding: 3px; border-radius: 16px; background: rgba(255,255,255,.5); backdrop-filter: blur(16px) saturate(200%); -webkit-backdrop-filter: blur(16px) saturate(200%); border: 0.5px solid rgba(255,255,255,.85); box-shadow: inset 0 1px 1px #fff">
+<span aria-hidden="true" style="position: absolute; top: 3px; bottom: 3px; left: 3px; width: 40px; border-radius: 13px; background: #fff; box-shadow: 0 2px 8px rgba(20,40,90,.15); transform: translateX({{langX}}px); transition: transform .5s cubic-bezier(.2,1.5,.3,1)"></span>
+<sc-for list="{{langs}}" as="l" hint-placeholder-count="3"><button aria-pressed="{{l.on}}" onClick="{{l.pick}}" style="position: relative; width: 40px; height: 28px; border: 0; background: none; font-size: 13px; font-weight: 700; color: #0B0B0F">{{l.label}}</button></sc-for>
+</div>
+</div>
+
+<div onPointerDown="{{onDown}}" style="position: absolute; top: 0; left: 0; height: 100%; width: 400%; display: flex; transform: translateX({{trackX}}%); transition: {{trackTr}}; touch-action: pan-y; user-select: none; cursor: grab">
+
+<section class="sl {{s0}}" aria-label="Meet your crew" style="width: 25%; height: 100%; position: relative">
+<div style="position: absolute; top: 120px; left: 0; right: 0; height: 380px">
+<div class="pop" style="position: absolute; left: 45px; top: 30px; width: 300px; height: 300px">
+<svg width="300" height="300" viewBox="0 0 300 300" aria-hidden="true" style="position: absolute; inset: 0"><circle cx="150" cy="150" r="140" fill="none" stroke="rgba(11,11,15,.1)" stroke-dasharray="2 6"></circle><circle cx="150" cy="150" r="92" fill="none" stroke="rgba(11,11,15,.1)"></circle></svg>
+<div class="o2" style="position: absolute; inset: 0">
+<span class="c" style="position: absolute; left: 136px; top: -14px; width: 30px; height: 30px; border-radius: 50%; background: #F26B1D; color: #fff; font-weight: 800; font-size: 13px; display: grid; place-items: center; box-shadow: 0 6px 14px rgba(242,107,29,.4)">N</span>
+<span class="c" style="position: absolute; left: 271px; top: 160px; width: 30px; height: 30px; border-radius: 50%; background: #6B3FD9; color: #fff; font-weight: 800; font-size: 13px; display: grid; place-items: center; box-shadow: 0 6px 14px rgba(107,63,217,.4)">V</span>
+<span class="c" style="position: absolute; left: 20px; top: 222px; width: 30px; height: 30px; border-radius: 50%; background: #E0A100; color: #fff; font-weight: 800; font-size: 13px; display: grid; place-items: center; box-shadow: 0 6px 14px rgba(224,161,0,.4)">S</span>
+</div>
+<div class="o1" style="position: absolute; inset: 48px">
+<span class="c" style="position: absolute; left: 88px; top: -16px; width: 34px; height: 34px; border-radius: 50%; background: #0A64FF; color: #fff; font-weight: 800; display: grid; place-items: center; box-shadow: 0 6px 14px rgba(10,100,255,.45)">A</span>
+<span class="c" style="position: absolute; left: 4px; top: 150px; width: 34px; height: 34px; border-radius: 50%; background: #1E9E5A; color: #fff; font-weight: 800; display: grid; place-items: center; box-shadow: 0 6px 14px rgba(30,158,90,.45)">L</span>
+<span class="c" style="position: absolute; left: 168px; top: 150px; width: 34px; height: 34px; border-radius: 50%; background: #0B0B0F; color: #fff; font-weight: 800; display: grid; place-items: center; box-shadow: 0 6px 14px rgba(0,0,0,.35)">K</span>
+</div>
+<div class="fl" style="position: absolute; left: 100px; top: 100px; width: 100px; height: 100px; border-radius: 50%; background: rgba(255,255,255,.55); backdrop-filter: blur(18px) saturate(200%); -webkit-backdrop-filter: blur(18px) saturate(200%); border: 0.5px solid rgba(255,255,255,.95); box-shadow: inset 0 1px 1px #fff, 0 20px 40px -12px rgba(20,40,90,.35); display: grid; place-items: center"><svg width="46" height="46" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="5.5" fill="#0A64FF"></circle><circle cx="21.2" cy="7.6" r="2.6" fill="#F26B1D"></circle></svg></div>
+</div>
+</div>
+</section>
+
+<section class="sl {{s1}}" aria-label="Never miss a customer" style="width: 25%; height: 100%; position: relative">
+<div style="position: absolute; top: 140px; left: 28px; right: 28px; display: flex; flex-direction: column; gap: 10px">
+<div class="pop" style="align-self: flex-start; max-width: 78%; background: #fff; border-radius: 6px 20px 20px 20px; padding: 10px 14px; box-shadow: 0 6px 18px -8px rgba(20,40,90,.25)"><div style="font-size: 11px; font-weight: 700; color: #1E9E5A">WHATSAPP · KIRAN</div>Hi, do you have a slot around 6 today?</div>
+<div class="pop" style="align-self: flex-end; max-width: 80%; background: #0A64FF; color: #fff; border-radius: 20px 6px 20px 20px; padding: 10px 14px; box-shadow: 0 10px 22px -10px rgba(10,100,255,.6)"><div style="font-size: 11px; font-weight: 700; opacity: .8">ARIA</div>Yes! 6:30 with Ravi for a beard trim. Shall I book it?</div>
+<div class="pop" style="align-self: center; display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: 18px; background: rgba(255,255,255,.6); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 0.5px solid rgba(255,255,255,.95); font-weight: 600"><span style="width: 22px; height: 22px; border-radius: 50%; background: #1E9E5A; color: #fff; display: grid; place-items: center; font-size: 13px">✓</span>Booked · Kiran Gowda · 6:30 pm</div>
+<div class="pop" style="align-self: flex-start; margin-top: 8px; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-radius: 22px; background: #fff; box-shadow: 0 6px 18px -8px rgba(20,40,90,.25)"><span style="width: 34px; height: 34px; border-radius: 50%; background: #6B3FD9; color: #fff; display: grid; place-items: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"></path></svg></span><span><b style="font-weight: 700">Vox picked up a call</b><span style="display: block; font-size: 13px; color: #6C6C74">Booked a haircut for 7:00 pm</span></span></div>
+</div>
+</section>
+
+<section class="sl {{s2}}" aria-label="Money sorted" style="width: 25%; height: 100%; position: relative">
+<div style="position: absolute; top: 130px; left: 0; right: 0; height: 380px">
+<div class="pop" style="position: absolute; left: 70px; top: 10px; width: 210px; transform: rotate(-4deg)"><div style="position: relative; background: #fff; border-radius: 8px; padding: 18px 16px; box-shadow: 0 20px 40px -16px rgba(20,40,90,.35); overflow: hidden; font-size: 12px; color: #3C3C43">
+<b style="display: block; font-size: 14px; color: #0B0B0F">Sharma Beauty Supplies</b><span>GSTIN 29ABCDE1234F1Z5</span>
+<div style="margin-top: 12px; display: grid; grid-template-columns: 1fr auto; row-gap: 5px"><span>Supplies</span><span>₹5,000</span><span>CGST</span><span>₹450</span><span>SGST</span><span>₹450</span><b style="color: #0B0B0F; border-top: 1px dashed #D5D6DC; padding-top: 6px">Total</b><b style="color: #0B0B0F; border-top: 1px dashed #D5D6DC; padding-top: 6px">₹5,900</b></div>
+<span class="scan" style="position: absolute; left: 0; right: 0; height: 2px; background: #0A64FF; box-shadow: 0 0 14px 3px rgba(10,100,255,.45)"></span>
+</div></div>
+<div class="pop" style="position: absolute; right: 24px; top: 200px; padding: 12px 14px; border-radius: 20px; background: rgba(255,255,255,.6); backdrop-filter: blur(18px) saturate(200%); -webkit-backdrop-filter: blur(18px) saturate(200%); border: 0.5px solid rgba(255,255,255,.95); box-shadow: 0 14px 30px -14px rgba(20,40,90,.35)"><div style="font-size: 11px; font-weight: 700; color: #0B0B0F">KHATA</div><div style="font-weight: 600">Filed under Supplies · Dec</div><div style="font-size: 13px; color: #1E9E5A; font-weight: 600">GST ₹900 noted</div></div>
+<div class="pop" style="position: absolute; left: 24px; top: 290px; padding: 12px 14px; border-radius: 20px; background: #1E9E5A; color: #fff; box-shadow: 0 14px 30px -14px rgba(30,158,90,.6)"><div style="font-size: 11px; font-weight: 700; opacity: .85">LEDGER</div><div style="font-weight: 600">₹2,400 collected from 3 customers</div></div>
+</div>
+</section>
+
+<section class="sl {{s3}}" aria-label="You stay in charge" style="width: 25%; height: 100%; position: relative">
+<div style="position: absolute; top: 140px; left: 28px; right: 28px; display: flex; flex-direction: column; gap: 12px">
+<div class="pop" style="background: #fff; border-radius: 24px; padding: 16px; box-shadow: 0 16px 34px -16px rgba(20,40,90,.3)"><div style="font-size: 11px; font-weight: 700; color: #D9480F">NEEDS YOU</div><div style="font-weight: 700; font-size: 17px; margin-top: 2px">Priya asks for a discount</div><div style="font-size: 13px; color: #6C6C74">For booking her sister too</div><div style="display: flex; gap: 8px; margin-top: 12px"><span style="flex: 1; height: 38px; border-radius: 13px; background: #0A64FF; color: #fff; font-weight: 600; display: grid; place-items: center; font-size: 14px">Allow</span><span style="flex: 1; height: 38px; border-radius: 13px; background: #F2F3F7; font-weight: 600; display: grid; place-items: center; font-size: 14px">Decline</span></div></div>
+<div class="pop" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 20px; background: rgba(11,11,15,.86); color: #fff; backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px)"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="10" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="3"></circle><circle class="undo" cx="13" cy="13" r="10" fill="none" stroke="#fff" stroke-width="3" stroke-dasharray="63" transform="rotate(-90 13 13)"></circle></svg><span style="flex: 1; font-size: 14px">Reminders to 7 people</span><b style="color: #7FB2FF">Undo</b></div>
+<div class="pop" style="align-self: flex-start; display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 16px; background: rgba(255,255,255,.6); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border: 0.5px solid rgba(255,255,255,.95); font-size: 14px; font-weight: 600"><span style="width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid #0A64FF; color: #0A64FF; display: grid; place-items: center; font-size: 12px">?</span>Why did you do that?</div>
+</div>
+</section>
+</div>
+
+<div style="position: absolute; left: 24px; right: 24px; bottom: 150px; pointer-events: none">
+<h1 style="margin: 0; font-size: 31px; line-height: 1.12; font-weight: 800; letter-spacing: -0.03em; min-height: 70px">{{title}}</h1>
+<p style="margin: 10px 0 0; font-size: 16px; color: #4A4A52; min-height: 66px">{{sub}}</p>
+</div>
+
+<div style="position: absolute; left: 24px; right: 24px; bottom: 34px; display: flex; flex-direction: column; gap: 14px; align-items: stretch">
+<div style="display: flex; justify-content: center; gap: 6px; height: 8px">
+<sc-for list="{{dots}}" as="d" hint-placeholder-count="4"><button aria-label="{{d.label}}" onClick="{{d.pick}}" style="width: {{d.w}}px; height: 8px; padding: 0; border: 0; border-radius: 4px; background: {{d.bg}}; transition: width .35s cubic-bezier(.2,1.4,.3,1), background .3s"></button></sc-for>
+</div>
+<sc-if value="{{notLast}}" hint-placeholder-val="{{true}}">
+<button onClick="{{next}}" style="height: 56px; border-radius: 20px; border: 0; background: #0A64FF; color: #fff; font-size: 17px; font-weight: 700; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 12px 24px -10px rgba(10,100,255,.65)">{{cta}}</button>
+</sc-if>
+<sc-if value="{{last}}" hint-placeholder-val="{{false}}">
+<a href="Login.dc.html" style="height: 56px; border-radius: 20px; background: #0A64FF; color: #fff; font-size: 17px; font-weight: 700; display: grid; place-items: center; text-decoration: none; box-shadow: inset 0 1px 0 rgba(255,255,255,.35), 0 12px 24px -10px rgba(10,100,255,.65)">{{start}}</a>
+</sc-if>
+<a href="Login.dc.html" style="align-self: center; font-size: 15px; font-weight: 600; text-decoration: none; padding: 4px 8px">{{have}}</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { i: 0, pos: null, lang: 'en' };
+    this.g = null;
+    const c = (v) => Math.max(0, Math.min(3, v));
+    this.listen = (on) => {
+      const f = on ? 'addEventListener' : 'removeEventListener';
+      window[f]('pointermove', this.onMove, true); window[f]('pointerup', this.onUp, true); window[f]('pointercancel', this.onUp, true);
+    };
+    this.onDown = (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (e.target.closest && e.target.closest('button,a')) return;
+      this.g = { x0: e.clientX, y0: e.clientY, w: e.currentTarget.getBoundingClientRect().width / 4, x: e.clientX, t: performance.now(), v: 0, axis: null, start: this.state.i };
+      this.listen(true);
+    };
+    this.onMove = (e) => {
+      const g = this.g;
+      if (!g) return;
+      const now = performance.now();
+      g.v = (e.clientX - g.x) / Math.max(1, now - g.t); g.x = e.clientX; g.t = now;
+      const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+      if (!g.axis) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; g.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'; }
+      if (g.axis !== 'x') return;
+      let p = g.start - dx / g.w;
+      if (p < 0) p /= 3;
+      if (p > 3) p = 3 + (p - 3) / 3;
+      this.setState({ pos: p });
+    };
+    this.onUp = () => {
+      const g = this.g;
+      this.g = null;
+      this.listen(false);
+      if (!g || this.state.pos == null) return;
+      let t = Math.round(this.state.pos);
+      if (g.v < -0.3) t = g.start + 1; else if (g.v > 0.3) t = g.start - 1;
+      this.setState({ i: c(t), pos: null });
+    };
+    this.go = (i) => this.setState({ i: c(i), pos: null });
+  }
+  componentWillUnmount() { this.listen(false); }
+  renderVals() {
+    const L = {
+      en: { t: ['Your business, on autopilot', 'Never miss a customer', 'Your money, sorted', 'You stay in charge'], next: 'Continue', start: 'Get started', have: 'I already have an account' },
+      hi: { t: ['आपका बिज़नेस, अपने आप चलता हुआ', 'कोई ग्राहक न छूटे', 'पैसों का हिसाब, तैयार', 'फ़ैसला हमेशा आपका'], next: 'आगे बढ़ें', start: 'शुरू करें', have: 'मेरा अकाउंट पहले से है' },
+      kn: { t: ['ನಿಮ್ಮ ವ್ಯಾಪಾರ, ತಾನಾಗಿಯೇ ನಡೆಯುತ್ತದೆ', 'ಯಾವ ಗ್ರಾಹಕರೂ ತಪ್ಪಿಹೋಗುವುದಿಲ್ಲ', 'ಹಣದ ಲೆಕ್ಕ, ಸಿದ್ಧ', 'ನಿರ್ಧಾರ ಯಾವಾಗಲೂ ನಿಮ್ಮದೇ'], next: 'ಮುಂದುವರಿಸಿ', start: 'ಪ್ರಾರಂಭಿಸಿ', have: 'ನನಗೆ ಈಗಾಗಲೇ ಖಾತೆ ಇದೆ' },
+    };
+    const SUB = [
+      'Orbit is a crew of AI helpers that answers customers, takes bookings and keeps your books, while you do the work you love.',
+      'Aria replies on WhatsApp, Instagram and your website. Vox picks up the phone. Day and night.',
+      'Snap a bill and Khata files it with the GST. Ledger sends invoices and payment links, and follows up.',
+      'Big decisions come to you. Undo anything in the first few seconds, and ask “why?” whenever you like.',
+    ];
+    const live = this.state.pos != null;
+    const p = live ? this.state.pos : this.state.i;
+    const pc = Math.max(0, Math.min(3, p));
+    const near = Math.round(pc);
+    const lang = L[this.state.lang];
+    const keys = ['en', 'hi', 'kn'];
+    return {
+      trackX: -(p * 25),
+      trackTr: live ? 'none' : 'transform .65s cubic-bezier(.2,1.15,.32,1)',
+      s0: near === 0 ? 'on' : '', s1: near === 1 ? 'on' : '', s2: near === 2 ? 'on' : '', s3: near === 3 ? 'on' : '',
+      blobA: Math.round(pc * 40),
+      blobColor: ['#7BE3B4', '#C5B0FF', '#7BE3B4', '#FFB27A'][near],
+      title: lang.t[near], sub: SUB[near],
+      dots: [0, 1, 2, 3].map((i) => { const k = Math.max(0, 1 - Math.abs(i - pc)); return { w: Math.round(8 + 20 * k), bg: k > 0.5 ? '#0A64FF' : 'rgba(11,11,15,.18)', label: 'Slide ' + (i + 1), pick: () => this.go(i) }; }),
+      notLast: near < 3, last: near === 3,
+      next: () => this.go(this.state.i + 1),
+      cta: lang.next, start: lang.start, have: lang.have,
+      langX: keys.indexOf(this.state.lang) * 40,
+      langs: [['en', 'EN'], ['hi', 'हि'], ['kn', 'ಕ']].map(([k, label]) => ({ label, on: this.state.lang === k, pick: () => this.setState({ lang: k }) })),
+      onDown: this.onDown,
+    };
+  }
+}
+</script>
+</body>
+</html>
