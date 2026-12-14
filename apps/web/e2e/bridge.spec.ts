@@ -16,7 +16,8 @@ test('The Bridge renders seeded data on a mid-range phone in under 2 seconds', a
   console.log(`The Bridge rendered with data in ${elapsed} ms (4x CPU slowdown, 4G)`);
   expect(elapsed).toBeLessThan(2000);
 
-  await expect(page.getByTestId('greeting')).toContainText('Meera');
+  await expect(page.getByTestId('greeting')).toBeVisible();
+  await expect(page.getByTestId('me-button').first()).toHaveAttribute('aria-label', /Meera/);
   await expect(page.getByTestId('pulse-score')).toContainText(/\d+/);
   await expect(page.getByTestId('needs-count')).toHaveText('2 decisions');
   await expect(page.locator('[data-card-type="discount"]')).toContainText('Priya asked for a discount. Offer 10%?');
@@ -35,8 +36,8 @@ test('The Bridge renders seeded data on a mid-range phone in under 2 seconds', a
   await expect(page.locator('.tiles.phone [data-testid="tile-need-you"]')).toContainText('1');
 
   // Language switch re-renders everything.
-  // On a phone the language picker lives in the "More" sheet of the tab bar.
-  await page.getByTestId('tab-bar').locator('[data-nav="more"]').click();
+  // On a phone the language picker lives in the sheet behind the owner's avatar.
+  await page.getByTestId('me-button').first().click();
   const sheet = page.locator('.more-sheet');
   await sheet.getByLabel('Language').selectOption('kn');
   await expect(page.getByText('ನಿಮ್ಮ ಅಗತ್ಯವಿದೆ')).toBeVisible();
@@ -105,6 +106,8 @@ test('desktop: key numbers on top, three columns, Ask Orbit docked at the bottom
 
 test('asking Orbit shows each step, opens the screen, and answers', async ({ page }) => {
   await signIn(page, SEED.salon);
+  // On a phone, Ask Orbit opens from the round button beside the tab bar.
+  await page.getByTestId('ask-orbit').click();
   const bar = page.locator('[data-testid="command-bar"]:visible');
   await bar.getByRole('textbox').fill('show my customers');
   await bar.getByRole('button', { name: 'Send' }).click();

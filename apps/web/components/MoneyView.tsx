@@ -24,10 +24,11 @@ export function MoneyView() {
   const [tab, setTab] = useState<'books' | 'invoices'>(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'invoices' ? 'invoices' : 'books'));
   return (
     <section className="stack">
-      <nav className="seg money-tabs" aria-label={t('view.money')}>
-        <button className="chip" aria-current={tab === 'books'} onClick={() => setTab('books')} data-testid="tab-books">{t('khata.tab.books')}</button>
-        <button className="chip" aria-current={tab === 'invoices'} onClick={() => setTab('invoices')} data-testid="tab-invoices">{t('khata.tab.invoices')}</button>
-      </nav>
+      <div className="lq-seg money-tabs rv" role="tablist" aria-label={t('view.money')} style={{ ['--n' as any]: 2 }}>
+        <span className="lq-seg-pill" aria-hidden style={{ transform: `translateX(${tab === 'books' ? 0 : 100}%)` }} />
+        <button role="tab" aria-selected={tab === 'books'} onClick={() => setTab('books')} data-testid="tab-books">{t('khata.tab.books')}</button>
+        <button role="tab" aria-selected={tab === 'invoices'} onClick={() => setTab('invoices')} data-testid="tab-invoices">{t('khata.tab.invoices')}</button>
+      </div>
       {tab === 'books' ? <Books /> : <Invoices />}
     </section>
   );

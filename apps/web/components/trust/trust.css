@@ -2,9 +2,11 @@
 
 /* ---- Undo bar: just above Ask Orbit ---- */
 .undo-stack {
-  position: fixed; z-index: 44; left: 12px; right: 12px; bottom: calc(84px + 74px + env(safe-area-inset-bottom));
+  position: fixed; z-index: 44; left: 12px; right: 12px; bottom: calc(98px + env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 8px; pointer-events: none;
 }
+/* Above the dock; when Ask Orbit is open, above that too. */
+.asking .undo-stack { bottom: calc(170px + env(safe-area-inset-bottom)); }
 @media (min-width: 1024px) {
   .undo-stack { left: calc(50% + var(--side-w, 0px) / 2); right: auto; transform: translateX(-50%); width: min(760px, calc(100vw - var(--side-w, 0px) - 96px)); bottom: calc(18px + 78px + env(safe-area-inset-bottom)); }
 }

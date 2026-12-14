@@ -1,6 +1,7 @@
 'use client';
 
 import '@/components/growth/growth.css';
+import './onboarding.css';
 
 import { SnapPriceList } from '@/components/snap/SnapPriceList';
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -9,14 +10,32 @@ import { BUSINESS_TYPES, WEEKDAYS, type WeeklyHours, type Weekday } from '@orbit
 import { api, ApiError, session } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { LanguagePicker } from '@/components/LanguagePicker';
-import { LiveLinks, Checklist } from '@/components/LiveLinks';
+import { Checklist } from '@/components/LiveLinks';
+import Link from 'next/link';
 import { SpaceBackdrop } from '@/components/SpaceBackdrop';
 import { useSky } from '@/lib/sky';
 
 type Step = 'type' | 'import' | 'name' | 'services' | 'hours' | 'staff' | 'calendar' | 'live';
 const STEPS: Step[] = ['type', 'import', 'name', 'services', 'hours', 'staff', 'calendar', 'live'];
 const SUB_KEY = 'orbit.ob.sub';
+
+/** Line icons for the business-type tiles (24px, 1.8 stroke). */
+const TYPE_ICON: Record<string, string> = {
+  clinic: 'M12 5v14M5 12h14',
+  dental_clinic: 'M7 4C5 4 4 6 4 8c0 3 2 5 2.5 8S7.5 20 8.5 20s1.5-3 3.5-3 2.5 3 3.5 3 1.5-1 2-4 2.5-5 2.5-8c0-2-1-4-3-4s-3 1-5 1-3-1-5-1z',
+  salon: 'M8.5 6.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M8.5 17.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M8 8l12 9M8 16l12-9',
+  spa: 'M12 20c-5 0-8-4-8-8 4 0 8 3 8 8Zm0 0c5 0 8-4 8-8-4 0-8 3-8 8Zm0 0c-3-4-2-9 0-12 2 3 3 8 0 12',
+  gym: 'M3 9v6M6.5 6.5v11M17.5 6.5v11M21 9v6M6.5 12h11',
+  yoga_studio: 'M13.5 4.5a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0M5 10h14M12 10v4l-4 6M12 14l4 6',
+  coaching_centre: 'M3 5h18v11H3zM8 20l4-4 4 4',
+  tuition: 'M4 5h6a2 2 0 0 1 2 2v12a2 2 0 0 0-2-2H4zM20 5h-6a2 2 0 0 0-2 2v12a2 2 0 0 1 2-2h6z',
+  restaurant: 'M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 21V3c-2 0-3 3-3 7h3',
+  retail: 'M5 8h14l-1 12H6zM9 8V6a3 3 0 0 1 6 0v2',
+  repair: 'M14.5 4.5a4 4 0 0 0 5 5L11 18a2.1 2.1 0 0 1-3-3Z',
+  real_estate: 'M3 11l9-7 9 7M5 10v10h14V10M10 20v-5h4v5',
+  other: 'M6 12h.01M12 12h.01M18 12h.01',
+};
+const CHECK = <svg width="10" height="10" viewBox="0 0 12 12" aria-hidden><path d="M2.5 6.2l2.3 2.3 4.7-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 interface Svc { id?: string; name: string; durationMin: number; price: number | null }
 interface Draft {
@@ -35,6 +54,7 @@ export default function Onboarding() {
   const { me, loading, business, refresh, chooseBusiness } = useSession();
   const router = useRouter();
   const [step, setStep] = useState<Step | null>(null);
+  const [picked, setPicked] = useState<string | null>(null);
   const [state, setState] = useState<any>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
@@ -128,46 +148,57 @@ export default function Onboarding() {
   }
 
   return (
-    <main className={`page space-theme ${sky}`}>
-      <SpaceBackdrop variant="app" />
-      <div className="ob-top">
-        {back ? (
-          <button className="icon-btn" aria-label={t('common.back')} onClick={back}>
-            ←
-          </button>
-        ) : (
-          <span style={{ width: 40 }} />
-        )}
-        <div className="grow small muted">{t('ob.step_of', { n: Math.min(idx + 1, STEPS.length), total: STEPS.length })}</div>
-        <LanguagePicker compact />
-      </div>
-      <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(((idx + 1) / STEPS.length) * 100)}>
-        <div style={{ width: `${((idx + 1) / STEPS.length) * 100}%` }} />
-      </div>
+    <main className={`page ob space-theme ${sky}`}>
+      <i className="ob-blob a" aria-hidden /><i className="ob-blob b" aria-hidden />
+      {step !== 'live' && (
+        <div className="ob-head">
+          {back ? (
+            <button className="ob-round" aria-label={t('common.back')} onClick={back}>
+              <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden><path d="M8 2 2 8l6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+          ) : (
+            <span className="ob-round ghost" aria-hidden />
+          )}
+          <div className="ob-prog">
+            <div className="ob-step">{t('ob.step_of', { n: Math.min(idx + 1, STEPS.length), total: STEPS.length })}</div>
+            <div className="ob-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(((idx + 1) / STEPS.length) * 100)}>
+              <div style={{ width: `${((idx + 1) / STEPS.length) * 100}%` }} />
+            </div>
+          </div>
+        </div>
+      )}
 
-      {step === 'type' && (
-        <section className="stack">
-          <h1>{t('ob.type.title')}</h1>
-          <div className="type-grid">
-            {(types.length ? types : BUSINESS_TYPES.map((x) => ({ type: x, icon: '•' }))).map((ty) => (
+      {step === 'type' && (() => {
+        const chosen = picked ?? state?.business?.type ?? null;
+        const list = types.length ? types.map((x) => x.type) : [...BUSINESS_TYPES];
+        return (
+          <section className="ob-step-in">
+            <h1 className="ob-h1">{t('ob.type.title')}</h1>
+            <p className="ob-sub">{t('ob.type.sub')}</p>
+            <div className="ob-types">
+              {list.map((ty, i) => (
+                <button key={ty} className="ob-tile" aria-pressed={chosen === ty} disabled={busy} data-type={ty} style={{ animationDelay: `${(0.03 * i).toFixed(2)}s` }} onClick={() => setPicked(ty)} aria-label={t(`type.${ty}`)}>
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={TYPE_ICON[ty] ?? TYPE_ICON.other} /></svg>
+                  <span aria-hidden>{t(`type_short.${ty}`)}</span>
+                  {chosen === ty && <i className="ob-tick" aria-hidden>{CHECK}</i>}
+                </button>
+              ))}
+            </div>
+            <div className="ob-foot">
               <button
-                key={ty.type}
-                className="type-btn"
-                aria-pressed={state?.business?.type === ty.type}
-                disabled={busy}
-                data-type={ty.type}
+                className="ob-btn" data-testid="type-continue" disabled={busy || !chosen}
                 onClick={() =>
-                  run(async () => {
+                  chosen && run(async () => {
                     if (!business) {
                       let referralCode: string | undefined;
                       try { referralCode = localStorage.getItem('orbit.ref') ?? undefined; } catch { /* private mode */ }
-                      const r = await api<{ businessId: string }>('/onboarding/business', { body: { type: ty.type, language: lang, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(referralCode ? { referralCode } : {}) }, business: false });
+                      const r = await api<{ businessId: string }>('/onboarding/business', { body: { type: chosen, language: lang, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, ...(referralCode ? { referralCode } : {}) }, business: false });
                       try { localStorage.removeItem('orbit.ref'); } catch { /* private mode */ }
                       session.setBusinessId(r.businessId);
                       chooseBusiness(r.businessId);
                       await refresh();
-                    } else if (state?.business?.type !== ty.type) {
-                      await api('/onboarding/type', { method: 'PUT', body: { type: ty.type } });
+                    } else if (state?.business?.type !== chosen) {
+                      await api('/onboarding/type', { method: 'PUT', body: { type: chosen } });
                       setDraft(null);
                     }
                     await load();
@@ -175,13 +206,12 @@ export default function Onboarding() {
                   })
                 }
               >
-                <span className="emoji" aria-hidden>{ty.icon}</span>
-                {t(`type.${ty.type}`)}
+                {chosen ? t('ob.type.continue_as', { type: t(`type_short.${chosen}`).toLowerCase() }) : t('ob.type.pick')}
               </button>
-            ))}
-          </div>
-        </section>
-      )}
+            </div>
+          </section>
+        );
+      })()}
 
       {step === 'import' && <ImportStep busy={busy} run={run} onDone={async (fields) => {
         await api('/onboarding/import', { method: 'PUT', body: { fields } });
@@ -353,27 +383,43 @@ function LinkImport({ busy, run, onDone }: { busy: boolean; run: (fn: () => Prom
   const { t } = useI18n();
   const [input, setInput] = useState('');
   const [result, setResult] = useState<any>(null);
+  const [finding, setFinding] = useState(false);
+  const keys = ['name', 'phone', 'address', 'description', ...(['instagram', 'website'].filter((k) => result?.fields?.[k]))];
+  const find = () => run(async () => {
+    setFinding(true);
+    try { setResult(await api('/onboarding/import/preview', { body: { input } })); } finally { setFinding(false); }
+  });
+  const found = !!result?.ok && keys.some((k) => result.fields[k]);
   return (
-    <section className="stack">
-      <h1>{t('ob.import.title')}</h1>
-      <p className="muted">{t('ob.import.sub')}</p>
-      <form className="stack" onSubmit={(e) => { e.preventDefault(); run(async () => setResult(await api('/onboarding/import/preview', { body: { input } }))); }}>
-        <input className="input" aria-label={t('ob.import.title')} value={input} onChange={(e) => setInput(e.target.value)} placeholder={t('ob.import.placeholder')} />
-        <button className="btn block" disabled={busy || input.trim().length < 2}>{busy ? t('common.wait') : t('ob.import.find')}</button>
+    <section className="ob-step-in">
+      <h1 className="ob-h1">{t('ob.import.title')}</h1>
+      <p className="ob-sub">{t('ob.import.sub')}</p>
+      <form className="ob-find" onSubmit={(e) => { e.preventDefault(); if (input.trim().length >= 2) find(); }}>
+        <input aria-label={t('ob.import.title')} value={input} onChange={(e) => { setInput(e.target.value); setResult(null); }} placeholder={t('ob.import.placeholder')} />
+        <button disabled={busy || input.trim().length < 2}>{t('ob.import.find')}</button>
       </form>
-      {result && (
-        <div className="card stack">
-          <p className={result.ok ? '' : 'muted'}>{t(result.messageKey)}</p>
-          {Object.entries(result.fields).filter(([k, v]) => k !== 'photos' && v).map(([k, v]) => (
-            <div key={k} className="small"><b>{t(`ob.import.field.${k}`)}:</b> {String(v)}</div>
-          ))}
-          {result.fields.photos?.length > 0 && <div className="small muted">{t('ob.import.photos', { count: result.fields.photos.length })}</div>}
-          <button className="btn primary block" disabled={busy} onClick={() => run(() => onDone(result.fields))}>{t('ob.import.use')}</button>
-        </div>
-      )}
-      <button className={`btn ${result ? 'ghost' : 'primary'} big block`} disabled={busy} onClick={() => run(() => onDone(null))}>
-        {t('ob.import.skip')}
-      </button>
+      <div className="ob-fields" data-testid="import-fields">
+        {keys.map((k, i) => {
+          const v = result?.fields?.[k];
+          return (
+            <div key={k} className="ob-frow">
+              <span className="ob-fl">{t(`ob.import.field.${k}`)}</span>
+              {finding ? <span className="ob-sh" /> : v ? (
+                <>
+                  <span className="ob-fv" style={{ animationDelay: `${(0.18 * i).toFixed(2)}s` }}>{String(v)}</span>
+                  <span className="ob-ok" style={{ animationDelay: `${(0.18 * i).toFixed(2)}s` }}>{CHECK}</span>
+                </>
+              ) : <span className="ob-fv none">—</span>}
+            </div>
+          );
+        })}
+      </div>
+      {result && !found && <p className="ob-note">{t(result.messageKey)}</p>}
+      {result?.fields?.photos?.length > 0 && <p className="ob-note">{t('ob.import.photos', { count: result.fields.photos.length })}</p>}
+      <div className="ob-foot">
+        {found && <button className="ob-btn ob-pop" disabled={busy} onClick={() => run(() => onDone(result.fields))}>{t('ob.import.use')}</button>}
+        <button className="ob-link" disabled={busy} onClick={() => run(() => onDone(null))}>{t('ob.import.skip')}</button>
+      </div>
     </section>
   );
 }
@@ -484,25 +530,78 @@ function StaffStep({ draft, setDraft, busy, onNext }: { draft: Draft; setDraft: 
   );
 }
 
+const CONFETTI = Array.from({ length: 16 }, (_, i) => {
+  const a = (i / 16) * Math.PI * 2;
+  const d = 110 + (i % 3) * 40;
+  return { x: Math.round(Math.cos(a) * d), y: Math.round(Math.sin(a) * d * 0.8 - 10), r: (i * 67) % 360, c: ['#0A64FF', '#F26B1D', '#1E9E5A', '#6B3FD9', '#E0A100', '#FF5A8A'][i % 6], d: (0.3 + (i % 4) * 0.04).toFixed(2) };
+});
+
 function LiveScreen({ state, busy, relaunch }: { state: any; busy: boolean; relaunch: () => void }) {
   const { t } = useI18n();
-  const router = useRouter();
+  const [copied, setCopied] = useState(false);
   if (!state.links) {
     return (
-      <section className="stack">
-        <h1>{t('ob.live.almost')}</h1>
-        <button className="btn primary big block" disabled={busy} onClick={relaunch}>{t('ob.live.go_live')}</button>
+      <section className="ob-step-in">
+        <h1 className="ob-h1">{t('ob.live.almost')}</h1>
+        <div className="ob-foot"><button className="ob-btn" disabled={busy} onClick={relaunch}>{t('ob.live.go_live')}</button></div>
       </section>
     );
   }
+  const links = state.links;
+  const name = state.business.name;
+  const share = `https://wa.me/?text=${encodeURIComponent(t('ob.live.share_text', { business: name, url: links.publicUrl }))}`;
+  const copy = async () => {
+    try { await navigator.clipboard.writeText(links.publicUrl); } catch { /* not allowed */ }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+  const print = () => {
+    const w = window.open('', '_blank');
+    if (!w) return;
+    w.document.write(`<title>${name}</title><div style="text-align:center;font-family:sans-serif;padding:40px"><h1>${name}</h1><div style="width:320px;margin:0 auto">${links.qrSvg}</div><p style="font-size:20px">${t('ob.live.qr_print')}</p></div>`);
+    w.document.close();
+    w.print();
+  };
   return (
-    <section className="stack">
-      <div style={{ fontSize: '3rem', textAlign: 'center' }}>🎉</div>
-      <h1 style={{ textAlign: 'center' }}>{t('ob.live.title')}</h1>
-      <p className="muted" style={{ textAlign: 'center' }}>{t('ob.live.sub', { business: state.business.name })}</p>
-      <LiveLinks links={state.links} businessName={state.business.name} />
-      <button className="btn primary big block" onClick={() => router.push('/bridge')}>{t('ob.live.to_bridge')}</button>
-      {state.checklist && <Checklist items={state.checklist} />}
+    <section className="ob-live">
+      <div className="ob-burst" aria-hidden>
+        <span className="ob-ring" />
+        <svg width="80" height="80" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#1E9E5A" /><path className="ob-chk" d="M20 33l8 8 16-17" fill="none" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        {CONFETTI.map((b, i) => <span key={i} className="ob-cf" style={{ ['--x' as any]: `${b.x}px`, ['--y' as any]: `${b.y}px`, ['--r' as any]: `${b.r}deg`, background: b.c, animationDelay: `${b.d}s` }} />)}
+      </div>
+      <div className="ob-in" style={{ animationDelay: '.2s' }}>
+        <h1 className="ob-live-h">{t('ob.live.title')}</h1>
+        <p className="ob-live-p">{t('ob.live.sub', { business: name })}</p>
+      </div>
+      <div className="ob-live-card ob-in" style={{ animationDelay: '.35s' }}>
+        <div className="ob-cap">{t('ob.live.link')}</div>
+        <div className="ob-url">
+          <a href={links.publicUrl} target="_blank" rel="noreferrer" data-testid="public-link">{links.publicUrl.replace(/^https?:\/\//, '')}</a>
+          <button className={copied ? 'done' : ''} onClick={copy}>{copied ? t('ob.live.copied') : t('common.copy')}</button>
+        </div>
+        <div className="ob-qr-row">
+          <div className="qr ob-qr" role="img" aria-label={t('ob.live.qr')} dangerouslySetInnerHTML={{ __html: links.qrSvg }} />
+          <div>
+            <b>{t('ob.live.qr')}</b>
+            <p>{t('ob.live.qr_sub')}</p>
+            <button className="ob-dark" onClick={print}>{t('ob.live.print')}</button>
+          </div>
+        </div>
+        <a className="ob-wa" href={share} target="_blank" rel="noreferrer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M4 20l1.3-3.9A8 8 0 1 1 8 18.8Z" /></svg>
+          {t('ob.live.share_whatsapp')}
+        </a>
+      </div>
+      <div className="ob-live-foot ob-in" style={{ animationDelay: '.5s' }}>
+        <Link className="ob-btn" href="/bridge">{t('ob.live.meet')}</Link>
+        <a className="ob-link" href={links.testChatUrl} target="_blank" rel="noreferrer">{t('ob.live.test')}</a>
+      </div>
+      <details className="ob-more card">
+        <summary><b>{t('ob.live.widget')}</b></summary>
+        <p className="small muted" style={{ marginTop: 8 }}>{t('ob.live.widget_sub')}</p>
+        <div className="code-box">{links.widgetCode}</div>
+      </details>
+      {state.checklist && <div className="ob-more"><Checklist items={state.checklist} /></div>}
     </section>
   );
 }

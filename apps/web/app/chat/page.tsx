@@ -1,21 +1,25 @@
 'use client';
 
 import './chat.css';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type { Sentence } from '@orbit/shared';
 import { api, apiStream, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import type { BridgeData } from '@/lib/bridge-types';
-import { OrbitBuddy, type BuddyMood } from '@/components/chat/OrbitBuddy';
 import { CallScreen, type CallSummary, type CallTurn } from '@/components/chat/CallScreen';
+import { ChatsList } from '@/components/chat/ChatsList';
+import { AppNav } from '@/components/AppNav';
+import { ScanBill } from '@/components/khata/ScanBill';
+import { useVoiceInput } from '@/lib/voice';
+import type { Decision } from '@/components/bridge/NeedsYou';
+import '@/components/khata/khata.css';
 
 /** Each Crew member's colour: the moon around the mascot and their dot. */
 const COLOR: Record<string, string> = { orbit: '#0B0B0F', aria: '#0A64FF', nudge: '#F26B1D', khata: '#3C3C43', vox: '#6B3FD9', ledger: '#1E9E5A', spark: '#E8467C' };
 const moonOf = (agent: string) => (agent === 'orbit' ? '#1E9E5A' : COLOR[agent] ?? '#1E9E5A');
-const SUG_DOTS = ['#F26B1D', '#1E9E5A', '#0A64FF', '#6B3FD9'];
 const LONG = 450;
 const WORD_MS = 38;
 
@@ -162,7 +166,44 @@ function CrewStrip({ crew, agent, disabled, onPick }: { crew: { agent: string; n
  * themselves out, and a call button for talking hands-free.
  */
 export default function ChatPage() {
+  return (
+    <Suspense fallback={<main className="chat-page" />}>
+      <ChatRoute />
+    </Suspense>
+  );
+}
+
+/** /chat lists your Crew; /chat?agent=aria opens the conversation with Aria. */
+function ChatRoute() {
+  const params = useSearchParams();
+  const agent = params.get('agent');
+  return agent ? <Conversation key="conv" initialAgent={agent} /> : <ChatsHome />;
+}
+
+function ChatsHome() {
+  const { business, me, loading } = useSession();
+  const router = useRouter();
+  useEffect(() => {
+    if (!loading && !me) router.replace('/login');
+  }, [loading, me, router]);
+  const bizId = business?.id ?? me?.impersonation?.businessId ?? null;
+  const [data, setData] = useState<BridgeData | null>(null);
+  useEffect(() => {
+    if (bizId) api<BridgeData>('/bridge').then(setData).catch(() => undefined);
+  }, [bizId]);
+  return (
+    <main className="chats-page has-nav">
+      <div className="chats-blob b1" aria-hidden />
+      <div className="chats-blob b2" aria-hidden />
+      <ChatsList data={data} bizId={bizId} owner={data?.owner.firstName ?? me?.user.name ?? null} />
+      <AppNav active="chat" badges={{ inbox: data?.pulse.numbers.peopleWaiting ?? 0 }} whiteLabel={!!data?.experience?.plan.whiteLabel} />
+    </main>
+  );
+}
+
+function Conversation({ initialAgent }: { initialAgent: string }) {
   const { t, ts, lang } = useI18n();
+  const params = useSearchParams();
   const { business, me, loading } = useSession();
   const router = useRouter();
   useEffect(() => {
@@ -171,7 +212,12 @@ export default function ChatPage() {
   const bizId = business?.id ?? me?.impersonation?.businessId ?? null;
 
   const [data, setData] = useState<BridgeData | null>(null);
-  const [agent, setAgent] = useState('orbit');
+  const [agent, setAgent] = useState(initialAgent);
+  useEffect(() => {
+    const a = params.get('agent');
+    if (a) setAgent(a);
+  }, [params]);
+  const [scan, setScan] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -186,11 +232,8 @@ export default function ChatPage() {
   useEffect(() => {
     if (!bizId) return;
     api<BridgeData>('/bridge').then(setData).catch(() => undefined);
-    try {
-      const last = localStorage.getItem(`orbit.chat.v1.${bizId}.agent`);
-      if (last) setAgent(last);
-    } catch { /* fine */ }
   }, [bizId]);
+  const reloadData = useCallback(() => api<BridgeData>('/bridge').then(setData).catch(() => undefined), []);
   useEffect(() => {
     if (!bizId) return;
     setMsgs(loadMsgs(bizId, agent));
@@ -206,14 +249,15 @@ export default function ChatPage() {
   const name = current.agent === 'orbit' ? orbitName : current.name;
   const moon = moonOf(current.agent);
   const pickAgent = useCallback((a: string) => {
-    if (!busy) setAgent(a);
+    if (busy) return;
+    setAgent(a);
+    window.history.replaceState(null, '', `/chat?agent=${a}`);
   }, [busy]);
 
   const happy = () => {
     setHappyUntil(Date.now() + 1300);
     setTimeout(() => tick((x) => x + 1), 1350);
   };
-  const mood: BuddyMood = Date.now() < happyUntil ? 'happy' : busy ? 'think' : revealing ? 'talk' : draft.trim() ? 'listen' : 'idle';
 
   const send = useCallback(async (value: string) => {
     const q = value.trim();
@@ -266,6 +310,36 @@ export default function ChatPage() {
     setMsgs((x) => [...x, { id: `c${Date.now()}`, role: 'call', text: '', seconds: s.seconds, turns: s.turns.slice(-8) }]);
   };
 
+  // Hold the mic to talk: what you say is written into the message and sent when you let go.
+  const heard = useRef('');
+  const voice = useVoiceInput(lang, (v) => { heard.current = v; setDraft(v); });
+  const holding = voice.state === 'listening';
+  const micDown = (e: React.PointerEvent) => { e.preventDefault(); heard.current = ''; voice.start(); };
+  const micUp = () => {
+    if (voice.state === 'idle') return;
+    voice.stop();
+    setTimeout(() => { if (heard.current.trim()) send(heard.current); }, 350);
+  };
+  // Decisions waiting on this agent appear in the thread, ready to approve.
+  const cards: Decision[] = (data?.needsYou ?? []).filter((d) => (current.agent === 'orbit' ? true : d.agent === current.agent));
+  const [deciding, setDeciding] = useState<string | null>(null);
+  const [decided, setDecided] = useState<Record<string, string>>({});
+  const decide = async (c: Decision, key: string, label: string) => {
+    setDeciding(c.id);
+    try {
+      const r = await api<{ open?: string | null }>(`/bridge/cards/${c.id}/decide`, { body: { option: key } });
+      setDecided((d) => ({ ...d, [c.id]: label }));
+      setTimeout(reloadData, 1400);
+      if (r.open) router.push(r.open);
+    } catch (e) {
+      setDecided((d) => ({ ...d, [c.id]: (e as ApiError).message }));
+    } finally {
+      setDeciding(null);
+    }
+  };
+  const chips = (data?.suggestions ?? []).map((s) => t(s));
+  const startedAt = new Intl.DateTimeFormat(lang === 'en' ? 'en-IN' : `${lang}-IN`, { hour: 'numeric', minute: '2-digit' }).format(new Date());
+
   const lastMe = [...msgs].reverse().find((m) => m.role === 'me');
   const owner = data?.owner.firstName ?? me?.user.name?.split(' ')[0] ?? '';
 
@@ -273,17 +347,11 @@ export default function ChatPage() {
     <main className="chat-page" data-testid="chat-page">
       <div className="chat-scroll">
         <div className="chat-list" aria-live="polite">
+          <div className="chat-stamp">{t('chats.today_at', { time: startedAt })}</div>
           {!msgs.length && (
-            <div className="chat-empty">
-              <button className="buddy-btn" onClick={happy} aria-label={t('crewchat.say_hi', { name })}>
-                <OrbitBuddy mood={mood} moon={moon} size={132} label={name} />
-              </button>
-              <h1>{owner ? t('crewchat.hello', { name: owner }) : t('crewchat.hello_plain')}</h1>
-              {(data?.suggestions ?? []).map((s, i) => (
-                <button key={s} className="chat-sug" style={{ animationDelay: `${0.1 + i * 0.07}s` }} onClick={() => send(t(s))}>
-                  <i style={{ background: SUG_DOTS[i % SUG_DOTS.length] }} />{t(s)}
-                </button>
-              ))}
+            <div className="bot-row">
+              <span className="bot-av" style={{ background: COLOR[current.agent] ?? '#0A64FF' }} aria-hidden>{name[0]?.toUpperCase()}</span>
+              <div className="bub bot hello" data-testid="chat-hello">{t('chats.hello', { owner: owner || '', name, role: t(`agent.${current.agent}.role`) }).replace(/^(Hi|नमस्ते|ನಮಸ್ಕಾರ) !/, '$1!')}</div>
             </div>
           )}
           {msgs.map((m) => {
@@ -329,7 +397,9 @@ export default function ChatPage() {
               </>
             );
             return (
-              <div key={m.id} style={{ display: 'contents' }}>
+              <div key={m.id} className="bot-row">
+                <span className="bot-av" style={{ background: COLOR[current.agent] ?? '#0A64FF' }} aria-hidden>{name[0]?.toUpperCase()}</span>
+                <div className="bot-col">
                 <div className={`bub bot ${m.error ? 'err' : ''}`}>
                   {long && !animate ? (
                     <div className={`bub-clip ${open[m.id] ? 'open' : ''}`}>
@@ -346,9 +416,34 @@ export default function ChatPage() {
                     <button className="bub-act" aria-label={t('crewchat.read_aloud')} title={t('crewchat.read_aloud')} onClick={() => readAloud(m.text)}>
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M11 5L6 9H3v6h3l5 4zM16 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12" /></svg>
                     </button>
-                    {(m.opens ?? []).map((o, i) => <button key={i} className="bub-open" onClick={() => goTo(o)}>{t('crewchat.open', { screen: screenName(o.screen) })}</button>)}
+                    {(m.opens ?? []).map((o, i) => <button key={i} className="bub-open" onClick={() => goTo(o)}>{t('crewchat.open', { screen: screenName(o.screen) })} →</button>)}
                   </div>
                 )}
+                </div>
+              </div>
+            );
+          })}
+          {cards.map((c) => {
+            const preview = c.context?.suggestedReply ?? c.context?.draft ?? c.context?.sample ?? null;
+            return (
+              <div key={c.id} className="bot-row" data-card-type={c.type}>
+                <span className="bot-av" style={{ background: COLOR[c.agent] ?? '#0A64FF' }} aria-hidden>{(c.agentName || c.agent)[0]?.toUpperCase()}</span>
+                <div className="bot-col">
+                  <div className="bub bot">{ts(c.title)}</div>
+                  <div className="ok-card" data-testid="chat-card">
+                    <div className="ok-label">{t('chats.needs_ok')}{c.channel ? ` · ${t(`channel.${c.channel}`)}` : ''}</div>
+                    {preview && <div className="ok-text">“{preview}”</div>}
+                    {decided[c.id] ? (
+                      <div className="ok-done">✓ {decided[c.id]}</div>
+                    ) : (
+                      <div className="ok-acts">
+                        {c.options.map((o) => (
+                          <button key={o.key} className={o.style === 'primary' ? 'go' : ''} disabled={deciding === c.id} onClick={() => decide(c, o.key, t(o.label))}>{t(o.label)}</button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
               </div>
             );
           })}
@@ -357,7 +452,7 @@ export default function ChatPage() {
 
       <header className="chat-head">
         <div className="chat-bar">
-          <Link className="chat-round" href="/bridge" aria-label={t('crewchat.home')}>
+          <Link className="chat-round" href="/chat" aria-label={t('chats.all')}>
             <svg width="11" height="18" viewBox="0 0 10 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M8 2 2 8l6 6" /></svg>
           </Link>
           <button className="chat-name" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-haspopup="menu">
@@ -388,21 +483,47 @@ export default function ChatPage() {
       </header>
 
       <div className="chat-compose">
-        <form onSubmit={(e) => { e.preventDefault(); send(draft); }}>
-          <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t('crewchat.placeholder', { name })} aria-label={t('crewchat.placeholder', { name })} maxLength={1000} />
+        {!busy && !holding && !draft && chips.length > 0 && (
+          <div className="chat-chips" data-noswipe>
+            {chips.map((c) => <button key={c} className="chat-chip" onClick={() => send(c)}>{c}</button>)}
+          </div>
+        )}
+        {holding && <div className="chat-holding" role="status"><span className="wv" aria-hidden><i /><i /><i /><i /><i /></span>{t('chats.listening')}</div>}
+        <div className="chat-row">
+          <form onSubmit={(e) => { e.preventDefault(); send(draft); }}>
+            <button type="button" className="chat-cam" onClick={() => setScan(true)} aria-label={t('chats.snap')}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 8h3l2-2.5h6L17 8h3v11H4zM12 10.5a3 3 0 1 0 0 6 3 3 0 1 0 0-6" /></svg>
+            </button>
+            <input value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={t('crewchat.placeholder', { name })} aria-label={t('crewchat.placeholder', { name })} maxLength={1000} />
+          </form>
           {busy ? (
             <span className="chat-send" aria-label={t('crewchat.thinking')}><span className="think-dot" /></span>
-          ) : draft.trim() ? (
-            <button className="chat-send" aria-label={t('cmd.send')}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M5 12l7-7 7 7" /></svg>
+          ) : draft.trim() && !holding ? (
+            <button className="chat-send" aria-label={t('cmd.send')} onClick={() => send(draft)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M6 11l6-6 6 6" /></svg>
             </button>
           ) : (
-            <button type="button" className="chat-ci" onClick={() => setCalling(true)} aria-label={t('crewchat.call.title', { name })}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+            <button
+              type="button"
+              className={`chat-mic ${holding ? 'on' : ''}`}
+              aria-label={t('chats.hold')}
+              onPointerDown={micDown}
+              onPointerUp={micUp}
+              onPointerLeave={micUp}
+              onPointerCancel={micUp}
+              onClick={() => { if (!voice.supported) setCalling(true); }}
+              disabled={voice.state === 'transcribing'}
+            >
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M12 3.5a3 3 0 0 0-3 3V12a3 3 0 0 0 6 0V6.5a3 3 0 0 0-3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" /></svg>
             </button>
           )}
-        </form>
+        </div>
       </div>
+      {scan && (
+        <div className="khata-sheet" role="dialog" aria-modal="true" aria-label={t('khata.scan.title')} onClick={(e) => e.target === e.currentTarget && setScan(false)}>
+          <ScanBill onDone={(m) => { setScan(false); if (m) router.push(`/bridge?view=money&month=${m}`); }} currency={data?.business.currency} />
+        </div>
+      )}
 
       {calling && <CallScreen agent={current.agent} name={name} moon={moon} ownerPhone={me?.user.phone ?? null} onEnd={endCall} />}
     </main>

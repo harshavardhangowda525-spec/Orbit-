@@ -29,9 +29,22 @@ const subscribe = (l: () => void) => {
 };
 const useChat = () => useSyncExternalStore(subscribe, () => chat, () => chat);
 
+/**
+ * On a phone, Ask Orbit opens above the dock from its round mic button
+ * (on a laptop it is always docked at the bottom).
+ */
+let askOpen = false;
+const askSubs = new Set<() => void>();
+const setAsk = (v: boolean) => { askOpen = v; askSubs.forEach((f) => f()); };
+export const openAsk = () => setAsk(true);
+export const closeAsk = () => setAsk(false);
+export const toggleAsk = () => setAsk(!askOpen);
+export const useAskOpen = () => useSyncExternalStore((f) => { askSubs.add(f); return () => void askSubs.delete(f); }, () => askOpen, () => false);
+
 /** Put text in Ask Orbit for the owner to edit (e.g. "Edit and send again" after Undo). */
 const prefills = new Set<(text: string) => void>();
 export function prefillCommand(text: string) {
+  setAsk(true);
   prefills.forEach((f) => f(text));
 }
 
@@ -84,11 +97,22 @@ export function CommandBar({ suggestions, onDone, onOpen, running = true, whiteL
 
   // Press "/" anywhere (outside a text field) to start typing to Orbit.
   const box = useRef<HTMLDivElement>(null);
+  const open = useAskOpen();
+  useEffect(() => {
+    if (!open) return;
+    // Focus the field as the sheet opens (not on laptops, where the bar is always there).
+    if (window.matchMedia('(max-width: 1023px)').matches) setTimeout(() => box.current?.querySelector('input')?.focus(), 60);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setAsk(false);
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [open]);
+  useEffect(() => () => setAsk(false), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement | null;
       if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || el?.closest('input, textarea, select, [contenteditable="true"]')) return;
       e.preventDefault();
+      setAsk(true);
       box.current?.querySelector('input')?.focus();
     };
     window.addEventListener('keydown', onKey);
@@ -96,7 +120,7 @@ export function CommandBar({ suggestions, onDone, onOpen, running = true, whiteL
   }, []);
 
   return (
-    <div className="cmd" data-testid="command-bar" ref={box}>
+    <div className={`cmd ${open ? 'open' : ''}`} data-testid="command-bar" ref={box}>
       {asked && (
         <div className="reply" role="status" aria-live="polite" data-testid="orbit-reply">
           <div className="grow">
@@ -113,7 +137,7 @@ export function CommandBar({ suggestions, onDone, onOpen, running = true, whiteL
             {teachId && <TeachCard key={teachId} id={teachId} onDone={onDone} />}
             {error && <div className="answer">{typeof error === 'string' ? error : ts(error)}</div>}
           </div>
-          <button className="link-btn" style={{ minHeight: 24, padding: 0 }} aria-label={t('common.close')} onClick={() => setChat({ asked: null, reply: null, error: null, steps: [], teachId: null })}>×</button>
+          <button className="link-btn" style={{ minHeight: 24, padding: 0 }} aria-label={t('common.close')} onClick={() => { setChat({ asked: null, reply: null, error: null, steps: [], teachId: null }); setAsk(false); }}>×</button>
         </div>
       )}
       <form onSubmit={(e) => { e.preventDefault(); send(text); }}>

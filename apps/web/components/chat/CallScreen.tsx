@@ -5,7 +5,6 @@ import type { Sentence } from '@orbit/shared';
 import { api, apiStream, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useVoiceInput } from '@/lib/voice';
-import type { BuddyMood } from './OrbitBuddy';
 
 const SPEECH_LANG: Record<string, string> = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' };
 const CALL_LANGS = ['en', 'hi', 'kn'] as const;
@@ -26,6 +25,7 @@ export function CallScreen({ agent, name, moon, ownerPhone, onEnd }: { agent: st
   const [lang, setLang] = useState<string>(CALL_LANGS.includes(appLang as any) ? appLang : 'en');
   const [phase, setPhase] = useState<Phase>('idle');
   const [caption, setCaption] = useState('');
+  const [lines, setLines] = useState<{ who: 'me' | 'bot'; t: string }[]>([]);
   const [muted, setMuted] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [note, setNote] = useState<string | null>(null);
@@ -92,12 +92,13 @@ export function CallScreen({ agent, name, moon, ownerPhone, onEnd }: { agent: st
 
   async function ask(text: string) {
     setPhase('think');
-    setCaption(text);
+    setCaption('');
+    setLines((l) => [...l, { who: 'me' as const, t: text }].slice(-2));
     turns.current.push({ role: 'owner', text });
     let reply = '';
     try {
       await apiStream('/bridge/commands', { text, history: turns.current.slice(-11, -1), language: live.current.lang, agent, spoken: true }, (e) => {
-        if (e.type === 'step') setCaption(ts(e.label as Sentence));
+        if (e.type === 'step') setCaption(ts(e.label as Sentence)); // shown as the status while thinking
         else if (e.type === 'reply') reply = e.text;
         else if (e.type === 'error') reply = ts(e.message as Sentence);
       });
@@ -111,7 +112,8 @@ export function CallScreen({ agent, name, moon, ownerPhone, onEnd }: { agent: st
 
   function speak(text: string) {
     setPhase('speak');
-    setCaption(text);
+    setCaption('');
+    setLines((l) => [...l, { who: 'bot' as const, t: text }].slice(-2));
     const next = () => {
       if (live.current.ended) return;
       if (SR) listen();
@@ -155,30 +157,40 @@ export function CallScreen({ agent, name, moon, ownerPhone, onEnd }: { agent: st
     }
   }
 
-  const mood: BuddyMood = phase === 'speak' ? 'talk' : phase === 'think' ? 'think' : phase === 'listen' ? 'listen' : 'idle';
-  const stateLabel = muted ? t('crewchat.call.muted') : phase === 'listen' ? t('crewchat.call.listening') : phase === 'think' ? t('crewchat.call.thinking') : phase === 'speak' ? name : SR ? t('crewchat.call.connecting') : t('crewchat.call.hold_hint');
-  const glow = phase === 'speak' || phase === 'think' ? `radial-gradient(circle, ${moon}2e, transparent 60%)` : 'radial-gradient(circle, rgba(10,100,255,.12), transparent 60%)';
   const mm = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  const label = phase === 'listen' ? t('crewchat.call.listening') : phase === 'think' ? `${t('crewchat.call.thinking')}…` : phase === 'speak' ? t('crewchat.call.speaking') : SR ? `${t('crewchat.call.connecting')}…` : t('crewchat.call.hold_hint');
+  const status = !SR || phase !== 'idle' || muted ? `${mm} · ${muted ? t('crewchat.call.muted_short') : label}` : label;
+  const isLive = phase === 'listen' || phase === 'speak';
+  const speed = phase === 'think' ? 2 : phase === 'speak' ? 3.5 : 7;
+  // The live words being heard show as the owner's bubble until they are sent.
+  const shown = phase === 'listen' && caption ? [...lines, { who: 'me' as const, t: caption }].slice(-2) : lines;
 
   return (
-    <div className="call" role="dialog" aria-label={t('crewchat.call.title', { name })} data-testid="call-screen">
-      <div className="call-glow" style={{ background: glow }} aria-hidden />
+    <div className="call" role="dialog" aria-label={t('crewchat.call.title', { name })} data-testid="call-screen" style={{ ['--moon' as any]: moon }}>
+      <i className="call-blob b1" aria-hidden /><i className="call-blob b2" aria-hidden />
       <div className="call-top">
-        <span className="call-pill"><i style={{ width: 9, height: 9, borderRadius: '50%', background: moon, boxShadow: `0 0 10px ${moon}` }} />{name}</span>
-        <button className="call-pill" style={{ cursor: 'pointer' }} aria-label={t('crewchat.call.language')} onClick={() => setLang(CALL_LANGS[(CALL_LANGS.indexOf(lang as any) + 1) % CALL_LANGS.length])}>
-          {LANG_LABEL[lang]} ⌄
-        </button>
+        <div className="call-status" data-testid="call-status">{status}</div>
+        <div className="call-name">{name}</div>
+        <div className="call-role">
+          {t(`agent.${agent}.role`)} ·{' '}
+          <button className="call-lang" aria-label={t('crewchat.call.language')} onClick={() => setLang(CALL_LANGS[(CALL_LANGS.indexOf(lang as any) + 1) % CALL_LANGS.length])}>{LANG_LABEL[lang]}</button>
+        </div>
       </div>
-      <div className="call-mid">
-        {/* A glass orb in the agent's colour: breathes while listening, swirls while thinking, swells while speaking. */}
-        <div className={`call-orb ${mood}`} role="img" aria-label={`${name}: ${stateLabel}`} style={{ ['--moon' as any]: moon }}>
-          <i /><i /><i /><span />
+      <div className="call-orbw" style={{ transform: `scale(${phase === 'speak' ? 1.06 : phase === 'think' ? 0.94 : 1})` }} role="img" aria-label={`${name}: ${label}`}>
+        <div className="call-halo" aria-hidden style={{ transform: `scale(${isLive ? 1.12 : 0.9})`, opacity: isLive ? 1 : 0 }} />
+        <div className="call-orb" aria-hidden>
+          {[0, 1, 2].map((i) => <i key={i} style={{ animationDuration: `${speed}s` }} />)}
+          <span />
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }} aria-live="polite">
-          <span className="call-state" style={{ color: phase === 'speak' || phase === 'listen' ? moon : '#6C6C74' }}>{stateLabel}</span>
-          <p className="call-cap">{caption}</p>
-          <span className="call-time">{mm}</span>
-        </div>
+      </div>
+      <div className="call-wave" aria-hidden style={{ opacity: isLive && !muted ? 1 : 0.15 }}>
+        {[10, 18, 28, 22, 34, 26, 36, 24, 30, 20, 14, 8].map((h, i) => (
+          <i key={i} style={{ height: h, background: phase === 'speak' ? '#0A64FF' : '#1E9E5A', animationDelay: `${(i * 97) % 600}ms` }} />
+        ))}
+      </div>
+      <div className="call-lines" aria-live="polite">
+        {phase === 'think' && caption && <span className="call-step">{caption}</span>}
+        {shown.map((l, i) => <div key={`${shown.length - i}-${l.t}`} className={`call-line ${l.who}`}>{l.t}</div>)}
         {!SR && (
           <button className="call-hold" onPointerDown={hold.start} onPointerUp={hold.stop} onPointerLeave={hold.stop} disabled={!hold.supported || phase === 'think' || phase === 'speak' || hold.state === 'transcribing'}>
             {hold.state === 'listening' ? t('cmd.listening') : hold.state === 'transcribing' ? t('voice.transcribing') : t('cmd.hold')}
@@ -188,17 +200,24 @@ export function CallScreen({ agent, name, moon, ownerPhone, onEnd }: { agent: st
         {note && <span className="call-note" role="status">{note}</span>}
       </div>
       <div className="call-foot">
-        {SR && (
-          <button className={`call-b ${muted ? 'on' : ''}`} onClick={toggleMute} aria-label={muted ? t('crewchat.call.unmute') : t('crewchat.call.mute')} aria-pressed={muted}>
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" />{muted && <path d="M4 4l16 16" />}</svg>
+        <div className="call-ctl">
+          <button className={`call-b ${muted ? 'on' : ''}`} onClick={toggleMute} disabled={!SR} aria-label={muted ? t('crewchat.call.unmute') : t('crewchat.call.mute')} aria-pressed={muted}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><path d="M12 3.5a3 3 0 0 0-3 3V12a3 3 0 0 0 6 0V6.5a3 3 0 0 0-3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" />{muted && <path d="M4 4l16 16" />}</svg>
           </button>
-        )}
-        <button className="call-b" onClick={end} aria-label={t('crewchat.call.type_instead')}>
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><rect x="3" y="6" width="18" height="12" rx="2" /><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8" /></svg>
-        </button>
-        <button className="call-b end" onClick={end} aria-label={t('crewchat.call.end')}>
-          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden><path d="M6 6l12 12M18 6L6 18" /></svg>
-        </button>
+          <span aria-hidden>{muted ? t('crewchat.call.unmute') : t('crewchat.call.mute')}</span>
+        </div>
+        <div className="call-ctl">
+          <button className="call-b end" onClick={end} aria-label={t('crewchat.call.end')}>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M12 9c-3.6 0-7 1.2-9 3.2-.4.4-.4 1 0 1.4l2 2c.4.4 1 .4 1.4.1l2.3-1.6c.3-.2.4-.5.4-.8V11c1-.3 1.9-.4 2.9-.4s1.9.1 2.9.4v2.3c0 .3.1.6.4.8l2.3 1.6c.4.3 1 .3 1.4-.1l2-2c.4-.4.4-1 0-1.4C19 10.2 15.6 9 12 9z" /></svg>
+          </button>
+          <span aria-hidden>{t('crewchat.call.end_short')}</span>
+        </div>
+        <div className="call-ctl">
+          <button className="call-b" onClick={end} aria-label={t('crewchat.call.type_instead')}>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="6" width="18" height="12" rx="2.5" /><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8" /></svg>
+          </button>
+          <span aria-hidden>{t('crewchat.call.type_instead')}</span>
+        </div>
       </div>
     </div>
   );

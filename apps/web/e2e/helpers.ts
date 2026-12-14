@@ -20,7 +20,7 @@ export const TEST_PASSWORD = 'test-password-123';
 export async function signIn(page: Page, email: string) {
   const known = Object.values(SEED).includes(email);
   await page.goto('/login');
-  if (!known) await page.getByRole('tab', { name: 'Sign up' }).click();
+  if (!known) await page.getByRole('tab', { name: 'Create account' }).click();
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password').fill(known ? SEED_PASSWORD : TEST_PASSWORD);
   await page.getByRole('button', { name: known ? 'Log in' : 'Create account', exact: true }).click();

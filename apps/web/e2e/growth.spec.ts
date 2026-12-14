@@ -105,7 +105,7 @@ test('Team: the owner makes a WhatsApp invite link; the person joins and gets th
   await staff.goto(new URL(link).pathname);
   await expect(staff.getByTestId('join-page')).toContainText('Join Glow Studio on Orbit');
   await staff.getByTestId('join-signin').click();
-  await staff.getByRole('tab', { name: 'Sign up' }).click();
+  await staff.getByRole('tab', { name: 'Create account' }).click();
   await staff.getByLabel('Email address').fill(`staff-${Date.now()}@example.com`);
   await staff.getByLabel('Password').fill('test-password-123');
   await staff.getByRole('button', { name: 'Create account', exact: true }).click();

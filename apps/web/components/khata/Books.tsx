@@ -26,14 +26,29 @@ const shift = (m: string, by: number) => {
   return d.toISOString().slice(0, 7);
 };
 
-function Big({ label, value, currency, tone, animate }: { label: string; value: number; currency: string; tone: string; animate: boolean }) {
+function Big({ value, currency, tone, animate }: { value: number; currency: string; tone: string; animate: boolean }) {
   const { money } = useI18n();
   const shown = useCountUp(value, animate);
+  return <div className="lq-profit-big" data-testid={`books-${tone}`}>{money(Math.round(shown), currency)}</div>;
+}
+
+const DONUT = ['#0A64FF', '#F26B1D', '#1E9E5A'];
+/** Where the money went, as a ring (largest first). */
+function Donut({ slices }: { slices: { key: string; amount: number; color: string }[] }) {
+  const C = 2 * Math.PI * 52;
+  const total = slices.reduce((n, x) => n + x.amount, 0) || 1;
+  let at = 0;
   return (
-    <div className={`books-big ${tone}`}>
-      <span>{label}</span>
-      <b data-testid={`books-${tone}`}>{money(Math.round(shown), currency)}</b>
-    </div>
+    <svg width="112" height="112" viewBox="0 0 120 120" aria-hidden className="lq-donut">
+      <g transform="rotate(-90 60 60)" fill="none" strokeWidth="14">
+        {slices.map((x) => {
+          const len = Math.max(0, (x.amount / total) * C - 2);
+          const el = <circle key={x.key} cx="60" cy="60" r="52" stroke={x.color} strokeDasharray={`${len} ${C - len}`} strokeDashoffset={-at} />;
+          at += (x.amount / total) * C;
+          return el;
+        })}
+      </g>
+    </svg>
   );
 }
 
@@ -94,34 +109,62 @@ export function Books() {
   const close = (savedMonth?: string) => { setPanel('none'); if (savedMonth && savedMonth !== month) setMonth(savedMonth); else load(); };
 
   const actions = (
-    <div className="books-actions">
-      <button className="btn primary" onClick={() => setPanel('scan')} data-testid="books-scan">{t('khata.scan.button')}</button>
-      <button className="btn" onClick={() => setPanel('sale')} data-testid="books-sale">{t('khata.sale.button')}</button>
-      <button className="btn ghost" onClick={() => setPanel('type')}>{t('khata.scan.type')}</button>
+    <div className="lq-money-actions rv">
+      <button className="lq-big primary" onClick={() => setPanel('scan')} data-testid="books-scan">{t('khata.scan.button')}</button>
+      <button className="lq-big" onClick={() => setPanel('sale')} data-testid="books-sale">{t('khata.sale.button')}</button>
     </div>
   );
+  const cats = s ? [...s.expenses.byCategory].sort((a, b) => b.amount - a.amount) : [];
+  const top = cats.slice(0, 3);
+  const rest = cats.slice(3).reduce((n, c) => n + c.amount, 0);
+  const slices = [...top.map((c, i) => ({ key: c.category, label: t(`khata.cat.${c.category}`), amount: c.amount, color: DONUT[i] })), ...(rest > 0 ? [{ key: 'other', label: t('khata.other'), amount: rest, color: '#B5B6BE' }] : [])];
 
   return (
     <section className="stack books" data-testid="books">
+      {hidden && <p className="note small">{t('khata.staff_note')}</p>}
+      {error && <p className="error small">{error}</p>}
+      {s && (
+        <div className="lq-profit rv">
+          <div className="lq-profit-top">
+            <span>{t('khata.profit')} · {monthName(s.month)}</span>
+            <span className="lq-month-nav">
+              <button aria-label={t('khata.prev')} onClick={() => setMonth(shift(s.month, -1))}>‹</button>
+              <button aria-label={t('khata.next')} onClick={() => setMonth(shift(s.month, 1))} disabled={s.month >= new Date().toISOString().slice(0, 7)}>›</button>
+            </span>
+          </div>
+          <Big value={s.profit} currency={cur} tone="profit" animate />
+          <div className="lq-inout">
+            <span><span className="lq-muted">{t('khata.in')}</span> <b data-testid="books-revenue">{money(s.revenue.total, cur)}</b></span>
+            <span><span className="lq-muted">{t('khata.out')}</span> <b data-testid="books-expenses">{money(s.expenses.total, cur)}</b></span>
+          </div>
+        </div>
+      )}
+      {s && (
+        <div className="lq-donut-card rv">
+          {s.locked.includes('breakdown') ? (
+            <p className="lq-muted" style={{ margin: 0 }}>{t('khata.locked.breakdown')}</p>
+          ) : slices.length === 0 ? (
+            <p className="lq-muted" style={{ margin: 0 }}>{t('khata.no_bills')}</p>
+          ) : (
+            <>
+              <Donut slices={slices} />
+              <div className="lq-legend">
+                {slices.map((x) => (
+                  <span key={x.key}><span><i style={{ background: x.color }} />{x.label}</span><b>{money(x.amount, cur)}</b></span>
+                ))}
+              </div>
+            </>
+          )}
+        </div>
+      )}
       {actions}
+      <button className="lq-type-bill" onClick={() => setPanel('type')}>{t('khata.scan.type')}</button>
       {panel === 'scan' && <ScanBill onDone={close} currency={cur} month={s?.month} />}
       {panel === 'type' && <ScanBill onDone={close} manual currency={cur} month={s?.month} />}
       {panel === 'sale' && <AddSale onDone={() => close()} currency={cur} />}
-      {hidden && <p className="note small">{t('khata.staff_note')}</p>}
-      {error && <p className="error small">{error}</p>}
 
       {s && (
         <>
-          <div className="row between books-month">
-            <button className="icon-btn" aria-label={t('khata.prev')} onClick={() => setMonth(shift(s.month, -1))}>‹</button>
-            <h2 style={{ margin: 0 }}>{monthName(s.month)}</h2>
-            <button className="icon-btn" aria-label={t('khata.next')} onClick={() => setMonth(shift(s.month, 1))} disabled={s.month >= new Date().toISOString().slice(0, 7)}>›</button>
-          </div>
-          <div className="books-tiles">
-            <Big label={t('khata.revenue')} value={s.revenue.total} currency={cur} tone="revenue" animate />
-            <Big label={t('khata.expenses')} value={s.expenses.total} currency={cur} tone="expenses" animate />
-            <Big label={t('khata.profit')} value={s.profit} currency={cur} tone="profit" animate />
-          </div>
           {s.compare && <p className="books-compare">{ts(s.compare)}</p>}
           <p className="small muted" style={{ margin: 0 }}>{ts(s.note)}</p>
 

@@ -65,6 +65,8 @@ export interface BridgeData {
   pulse: { score: number; mood: string; sentence: Sentence; numbers: { moneyToday: number; bookingsToday: number; needYou: number; peopleWaiting: number } };
   briefing: Sentence[];
   needsYou: Decision[];
+  /** The next bookings still to come today. */
+  upNext?: { id: string; startAt: string; customer: string | null; service: string | null; staff: string | null }[];
   feed: FeedGroup[];
   ticker: TickerItem[];
   earnings: { total: number; minutesSaved: number; byAgent: { agent: string; name: string; value: number; minutes: number }[] };
@@ -75,5 +77,5 @@ export interface BridgeData {
   experience?: ExperienceData;
 }
 
-export const VIEWS = ['today', 'crew', 'people', 'money', 'grow', 'team', 'rewind', 'tomorrow', 'powers', 'details', 'plan', 'alerts', 'learn'] as const;
+export const VIEWS = ['today', 'inbox', 'crew', 'people', 'money', 'grow', 'team', 'rewind', 'tomorrow', 'powers', 'details', 'plan', 'alerts', 'learn'] as const;
 export type View = (typeof VIEWS)[number];

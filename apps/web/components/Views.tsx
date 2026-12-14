@@ -14,6 +14,8 @@ import { ServicesCard } from './snap/ServicesCard';
 import { TeachPanel } from './teach/TeachPanel';
 import { AppearancePanel } from './experience/AppearancePanel';
 import { FeatureLockSheet } from './experience/FeatureLockSheet';
+import Link from 'next/link';
+import { CrewTiles, MessageAgent, PageHead } from './bridge/Liquid';
 
 function useLoad<T>(path: string) {
   const [data, setData] = useState<T | null>(null);
@@ -28,7 +30,7 @@ function useLoad<T>(path: string) {
 }
 
 /** Crew: each agent as a card — status, today's work, and its recent tasks. */
-export function CrewView({ data, selected, onSelect, highlight, onUpgrade }: { data: BridgeData; selected: string | null; onSelect: (a: string) => void; highlight?: string | null; onUpgrade?: () => void }) {
+export function CrewView({ data, selected, onSelect, highlight, onUpgrade, owner }: { data: BridgeData; selected: string | null; onSelect: (a: string) => void; highlight?: string | null; onUpgrade?: () => void; owner?: string | null }) {
   const { t, ts } = useI18n();
   const [previewAgent, setPreviewAgent] = useState<string | null>(null);
   const avatarStyle = data.experience?.appearance.effectiveAvatar ?? 'initials';
@@ -48,30 +50,27 @@ export function CrewView({ data, selected, onSelect, highlight, onUpgrade }: { d
   const doneToday = (agent: string) => data.feed.filter((g) => g.agent === agent && g.at.slice(0, 10) === today).reduce((n, g) => n + g.items.length, 0);
   const sel = selected ?? 'aria';
   const crew = data.crew.filter((c) => c.agent !== 'orbit');
+  const hours = Math.round((data.earnings.minutesSaved / 60) * 10) / 10;
   return (
     <section className="stack">
-      <div>
-        <h2>{t('view.crew')}</h2>
-        <p className="muted small">{t('crew.sub')}</p>
-      </div>
-      <div className="crew-grid2">
-        {crew.map((a) => (
-          <button key={a.agent} className={`crew-card2 ${sel === a.agent ? 'sel' : ''}`} data-agent={a.agent} onClick={() => onSelect(a.agent)} style={{ textAlign: 'left', cursor: 'pointer', color: 'var(--ink)' }}>
-            <AgentDot agent={a.agent} size="lg" avatarStyle={avatarStyle} />
-            <b>{a.name}</b>
-            <span className="small muted">{t(`agent.${a.agent}.role`)}</span>
-            <span className={`status-pill ${a.working ? 'working' : ''}`}>
-              <i />
-              {a.enabled ? (a.working ? t('crew.status.working') : t('crew.status.idle')) : t('crew.off')}
-            </span>
-            {a.enabled ? (
-              <span className="small">{t('crew.done_today', { count: doneToday(a.agent) })}</span>
-            ) : (
-              <span className="lock-pill">🔒 {['vox', 'spark'].includes(a.agent) ? 'Pro' : 'Plus'}</span>
-            )}
-          </button>
-        ))}
-      </div>
+      <PageHead title={t('view.crew')} owner={owner} sub={hours >= 0.5 ? t('crew.saved_hours', { count: hours }) : t('crew.sub')}>
+        <Link className="lq-chats-link" href="/chat" data-testid="chats-link">{t('nav.chat')}</Link>
+      </PageHead>
+      <CrewTiles
+        crew={crew}
+        selected={sel}
+        onSelect={onSelect}
+        doing={(agent) => {
+          const live = data.ticker.find((x) => x.agent === agent && x.live);
+          if (live) return ts(live.sentence);
+          const n = doneToday(agent);
+          if (n > 0) return t('crew.done_today', { count: n });
+          return t(`agent.${agent}.role`);
+        }}
+        isLive={(agent) => data.ticker.some((x) => x.agent === agent && x.live)}
+        locked={(agent) => t('crew.unlock_on', { plan: ['vox', 'spark'].includes(agent) ? 'Pro' : 'Plus' })}
+        onUnlock={(agent) => (['vox', 'spark', 'nudge', 'ledger'].includes(agent) ? setPreviewAgent(agent) : onUpgrade?.())}
+      />
       <div className="card">
         <div className="row between" style={{ marginBottom: 8 }}>
           <div className="row">
@@ -93,6 +92,7 @@ export function CrewView({ data, selected, onSelect, highlight, onUpgrade }: { d
           ))}
         </ul>
         {!data.feed.some((g) => g.agent === sel) && <p className="muted small">{t('crew.nothing_yet')}</p>}
+        {data.crew.find((c) => c.agent === sel)?.enabled && <MessageAgent agent={sel} name={data.crew.find((c) => c.agent === sel)?.name ?? sel} />}
         <CrewSettings key={sel} agent={sel} />
       </div>
       <SafetyPanel highlight={highlight} />

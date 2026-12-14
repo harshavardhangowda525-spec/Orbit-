@@ -1,9 +1,14 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '@/lib/i18n';
 import { LanguagePicker } from '@/components/LanguagePicker';
+import { api } from '@/lib/api';
+import { useSession } from '@/lib/session';
+import { useLive, ownerLiveQuery } from '@/lib/live';
+import { timeAgo } from '@/components/bridge/Feed';
+import type { Sentence } from '@orbit/shared';
 import './app-nav.css';
 import type { View } from '@/lib/bridge-types';
 
@@ -14,8 +19,8 @@ const ICONS: Record<NavKey, React.ReactNode> = {
   chat: <><path d="M4.5 18.5V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v6.5a3 3 0 0 1-3 3H9z" /><circle cx="9.5" cy="10.3" r=".9" fill="currentColor" /><circle cx="14.5" cy="10.3" r=".9" fill="currentColor" /></>,
   inbox: <path d="M4 13.5 6.5 5h11L20 13.5M4 13.5V19h16v-5.5M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20" />,
   people: <><circle cx="9" cy="9" r="3.2" /><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5" /><circle cx="17" cy="9.5" r="2.4" /><path d="M16 14.6c2.3.1 3.9 1.5 4.5 4.4" /></>,
-  money: <><rect x="3" y="6" width="18" height="12" rx="2.5" /><circle cx="12" cy="12" r="2.6" /><path d="M6.5 9.5v5M17.5 9.5v5" /></>,
-  crew: <><circle cx="12" cy="12" r="2.6" /><circle cx="12" cy="12" r="8" strokeDasharray="2.5 3" /><circle cx="19.5" cy="9" r="1.6" fill="currentColor" /><circle cx="5.5" cy="15.5" r="1.6" fill="currentColor" /></>,
+  money: <path d="M3 6.5h18v11H3zM12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 1 0 0-5.2M6.5 9.5v5M17.5 9.5v5" />,
+  crew: <path d="M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 1 0 0-4.8M3.5 12a8.5 8.5 0 0 1 14.6-5.9M20.5 12a8.5 8.5 0 0 1-14.6 5.9M19.5 5.5h.01M4.5 18.5h.01" />,
   details: <><path d="M4 20V9l8-5 8 5v11" /><path d="M9 20v-6h6v6" /></>,
   powers: <path d="M13 3 5 13.5h6L10 21l8-10.5h-6L13 3Z" />,
   plan: <><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M3.5 9.5h17M7 15h4" /></>,
@@ -27,9 +32,9 @@ const ICONS: Record<NavKey, React.ReactNode> = {
   learn: <><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" /></>,
 };
 
-function Icon({ k }: { k: NavKey }) {
+export function Icon({ k, size = 22 }: { k: NavKey; size?: number }) {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={size === 24 ? 1.9 : 1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       {ICONS[k]}
     </svg>
   );
@@ -42,36 +47,76 @@ const GROUPS: { label: string; items: NavKey[]; soon?: boolean }[] = [
   { label: 'nav.group.setup', items: ['details', 'powers', 'plan', 'alerts', 'learn'] },
   { label: 'nav.group.soon', items: ['tomorrow', 'rewind'], soon: true },
 ];
-const PHONE_TABS: NavKey[] = ['today', 'chat', 'inbox', 'money'];
+export const PHONE_TABS = ['today', 'inbox', 'money', 'crew'] as const;
+export type TabKey = (typeof PHONE_TABS)[number];
+const isTab = (k: NavKey): k is TabKey => (PHONE_TABS as readonly string[]).includes(k);
+
+/* The "me" sheet (everything that is not one of the four tabs) opens from the avatar on each screen. */
+let sheetOpen = false;
+const sheetSubs = new Set<() => void>();
+const setSheet = (v: boolean) => { sheetOpen = v; sheetSubs.forEach((f) => f()); };
+export const openMoreSheet = () => setSheet(true);
+const useSheet = () => useSyncExternalStore((f) => { sheetSubs.add(f); return () => void sheetSubs.delete(f); }, () => sheetOpen, () => false);
+
+type Notes = { unread: number; items: { id: string; title: Sentence; link: string | null; at: string; readAt: string | null }[] };
+/** In-app notifications, kept fresh over the live socket. */
+export function useNotes(ready: boolean) {
+  const [notes, setNotes] = useState<Notes | null>(null);
+  const load = useCallback(() => api<Notes>('/notifications').then(setNotes).catch(() => undefined), []);
+  useEffect(() => { if (ready) load(); }, [ready, load]);
+  useLive(ready ? ownerLiveQuery() : null, (e) => e.type === 'notification.new' && load());
+  return { notes, reload: load };
+}
+
+/** The owner's round avatar (top right of each screen): opens the sheet; a red dot when notifications are unread. */
+export function MeButton({ name, size = 40 }: { name?: string | null; size?: number }) {
+  const { t } = useI18n();
+  const { me, business } = useSession();
+  const { notes } = useNotes(!!(me && (business || me.impersonation)));
+  const who = name || me?.user.name || business?.name || '';
+  return (
+    <button type="button" className="me-btn" style={{ width: size, height: size }} onClick={openMoreSheet} aria-label={who ? `${who} · ${t('nav.more')}` : t('nav.more')} data-testid="me-button">
+      {(who.trim()[0] ?? '•').toUpperCase()}
+      {!!notes?.unread && <span className="me-dot" data-testid="bell-dot" aria-label={t('bridge.notifications', { count: notes.unread })} />}
+    </button>
+  );
+}
 
 /**
  * The app's navigation. Laptop: a grouped sidebar (icons only on narrower
- * laptops). Phone and tablet: a floating glass tab bar with the four everyday
- * places and "More" for the rest. Tap a tab, or press anywhere on the bar and
- * slide: the glass bubble follows the finger (stretching with speed, the icon
- * under it growing) and springs onto the tab where you let go.
- * The Inbox and Today show what is waiting.
+ * laptops). Phone and tablet: the dock — a floating glass tab bar with the four
+ * everyday places (Today, Inbox, Money, Crew) and, beside it, a round glass
+ * "Ask Orbit" button. Tap a tab, or press anywhere on the bar and slide: the
+ * glass bubble follows the finger (stretching with speed, the icon under it
+ * growing) and springs onto the tab where you let go. While sliding, the pages
+ * behind move with it (onLive); a page swipe drives the bubble the same way (live).
  */
-export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = false }: { active: NavKey; onSelect?: (v: View) => void; business?: string; badges?: Partial<Record<NavKey, number>>; whiteLabel?: boolean }) {
-  const { t } = useI18n();
+export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = false, live = null, onLive, onAsk, asking = false }: {
+  active: NavKey; onSelect?: (v: View) => void; business?: string; badges?: Partial<Record<NavKey, number>>; whiteLabel?: boolean;
+  live?: number | null; onLive?: (pos: number | null) => void; onAsk?: () => void; asking?: boolean;
+}) {
+  const { t, ts } = useI18n();
   const router = useRouter();
-  const [more, setMore] = useState(false);
+  const { me, business: biz, signOut } = useSession();
+  const more = useSheet();
+  const setMore = setSheet;
   const go = (k: NavKey) => {
     setMore(false);
-    if (k === 'inbox') return router.push('/inbox');
     if (k === 'chat') return router.push('/chat');
-    if (onSelect) onSelect(k as View);
-    else router.push(k === 'today' ? '/bridge' : `/bridge?view=${k}`);
+    if (onSelect) return onSelect(k as View);
+    if (k === 'inbox') return router.push('/inbox');
+    router.push(k === 'today' ? '/bridge' : `/bridge?view=${k}`);
   };
+  const ask = () => (onAsk ? onAsk() : router.push('/bridge?ask=1'));
   useEffect(() => {
     if (!more) return;
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMore(false);
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [more]);
-  // Sliding the tab bar. Slots: the four tabs, then More.
-  const slots = PHONE_TABS.length + 1;
-  const activeSlot = PHONE_TABS.includes(active) ? PHONE_TABS.indexOf(active) : PHONE_TABS.length;
+  useEffect(() => () => setSheet(false), []);
+  const slots = PHONE_TABS.length;
+  const activeSlot = isTab(active) ? PHONE_TABS.indexOf(active) : -1;
   const barRef = useRef<HTMLElement>(null);
   const press = useRef<{ x0: number; moved: boolean; pos: number; at: number } | null>(null);
   const justDragged = useRef(false);
@@ -81,6 +126,8 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
     const inner = r.width - 12; // 6px padding each side
     return Math.max(0, Math.min(slots - 1, ((x - r.left - 6) / inner) * slots - 0.5));
   };
+  const liveRef = useRef(onLive);
+  liveRef.current = onLive;
   useEffect(() => {
     const move = (e: PointerEvent) => {
       const p = press.current;
@@ -93,6 +140,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
       p.pos = pos;
       p.at = now;
       setDrag({ pos, speed });
+      liveRef.current?.(pos);
     };
     const up = () => {
       const p = press.current;
@@ -101,9 +149,9 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
       justDragged.current = true;
       setTimeout(() => (justDragged.current = false), 0);
       setDrag(null);
+      liveRef.current?.(null);
       const i = Math.round(p.pos);
-      if (i >= PHONE_TABS.length) setMore(true);
-      else if (PHONE_TABS[i] !== active) go(PHONE_TABS[i]);
+      if (PHONE_TABS[i] !== active) go(PHONE_TABS[i]);
     };
     window.addEventListener('pointermove', move, true);
     window.addEventListener('pointerup', up, true);
@@ -117,11 +165,15 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
   }, [active]);
   const onBarDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
-    press.current = { x0: e.clientX, moved: false, pos: activeSlot, at: performance.now() };
+    press.current = { x0: e.clientX, moved: false, pos: Math.max(0, activeSlot), at: performance.now() };
   };
-  const pillPos = drag ? drag.pos : activeSlot;
-  const near = drag ? Math.round(drag.pos) : activeSlot;
-  const mag = (i: number) => (drag ? 1 + 0.24 * Math.max(0, 1 - Math.abs(i - drag.pos)) : 1);
+  // The bubble follows the bar drag, else a page swipe, else the current tab.
+  const pos = drag ? drag.pos : live;
+  const lifted = pos != null;
+  const pc = lifted ? Math.max(0, Math.min(slots - 1, pos!)) : activeSlot;
+  const near = Math.round(pc);
+  const mag = (i: number) => (lifted ? 1 + 0.24 * Math.max(0, 1 - Math.abs(i - pc)) : 1);
+  const stretch = drag ? Math.min(drag.speed * 0.3, 0.38) : 0;
   const tap = (fn: () => void) => () => {
     if (!justDragged.current) fn();
   };
@@ -129,7 +181,13 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
   // White-label businesses never see the Orbit name.
   const label = (k: NavKey) => (whiteLabel && k === 'learn' ? t('nav.learn_wl') : t(`nav.${k}`));
   const badge = (k: NavKey) => (badges[k] ? <span className="nav-badge" aria-label={t('nav.waiting', { count: badges[k]! })}>{badges[k]! > 99 ? '99+' : badges[k]}</span> : null);
-  const moreItems = GROUPS.flatMap((g) => g.items.map((k) => ({ k, soon: !!g.soon }))).filter((x) => !PHONE_TABS.includes(x.k));
+  const moreItems = GROUPS.flatMap((g) => g.items.map((k) => ({ k, soon: !!g.soon }))).filter((x) => !isTab(x.k));
+  const { notes, reload: reloadNotes } = useNotes(more && !!(me && (biz || me.impersonation)));
+  useEffect(() => {
+    if (more && notes?.unread) api('/notifications/read', { body: {} }).then(reloadNotes).catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [more, notes?.unread]);
+  const who = me?.user.name || '';
 
   return (
     <>
@@ -162,30 +220,40 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
         <div className="side-foot"><LanguagePicker compact /></div>
       </aside>
 
-      <nav ref={barRef} className={`tabbar ${drag ? 'dragging' : ''}`} aria-label={t('nav.label')} data-testid="tab-bar" onPointerDown={onBarDown}>
-        <span
-          className="tab-pill"
-          aria-hidden
-          style={{ transform: `translateX(${pillPos * 100}%) scale(${drag ? 1 + Math.min(drag.speed * 0.3, 0.38) : 1}, ${drag ? 1.1 : 1})` }}
-        />
-        {PHONE_TABS.map((k, i) => (
-          <button key={k} className={`tab ${near === i ? 'near' : ''}`} aria-current={active === k ? 'page' : undefined} onClick={tap(() => go(k))} data-nav={k}>
-            <span className="tab-icon" style={{ transform: `scale(${mag(i)})` }}><Icon k={k} />{badge(k)}</span>
-            <span>{label(k)}</span>
-          </button>
-        ))}
-        <button className={`tab ${near === PHONE_TABS.length ? 'near' : ''}`} aria-expanded={more} aria-current={!PHONE_TABS.includes(active) ? 'page' : undefined} onClick={tap(() => setMore(!more))} data-nav="more">
-          <span className="tab-icon" style={{ transform: `scale(${mag(PHONE_TABS.length)})` }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
+      <div className="dock">
+        <nav ref={barRef} className={`tabbar ${drag ? 'dragging' : ''} ${lifted ? 'lifted' : ''}`} aria-label={t('nav.label')} data-testid="tab-bar" onPointerDown={onBarDown}>
+          <span className="tab-pill-track" aria-hidden>
+            <span
+              className="tab-pill"
+              style={{
+                opacity: pc < 0 ? 0 : 1,
+                transform: `translateX(${Math.max(0, pc) * 100}%) scale(${1 + stretch + (lifted ? 0.06 : 0)}, ${lifted ? 1.1 : 1})`,
+                transition: lifted ? 'transform .14s ease-out, background .2s' : undefined,
+              }}
+            />
           </span>
-          <span>{t('nav.more')}</span>
+          {PHONE_TABS.map((k, i) => (
+            <button key={k} className={`tab ${near === i ? 'near' : ''}`} aria-current={active === k ? 'page' : undefined} onClick={tap(() => go(k))} data-nav={k}>
+              <span className="tab-icon" style={{ transform: `scale(${mag(i)})` }}><Icon k={k} size={24} /></span>
+              <span>{label(k)}</span>
+              {badge(k)}
+            </button>
+          ))}
+        </nav>
+        <button type="button" className={`ask-btn ${asking ? 'on' : ''}`} aria-label={t('nav.ask')} aria-expanded={asking} onClick={ask} data-testid="ask-orbit">
+          <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden><path d="M12 3.5a3 3 0 0 0-3 3V12a3 3 0 0 0 6 0V6.5a3 3 0 0 0-3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" /></svg>
         </button>
-      </nav>
+      </div>
 
       {more && (
-        <div className="more-sheet" role="dialog" aria-label={t('nav.more')} onClick={(e) => e.target === e.currentTarget && setMore(false)}>
+        <div className="more-sheet" role="dialog" aria-modal="true" aria-label={t('nav.more')} onClick={(e) => e.target === e.currentTarget && setMore(false)}>
           <div className="more-card">
             <div className="more-grab" aria-hidden />
+            <div className="more-me">
+              <span className="me-btn" aria-hidden style={{ width: 44, height: 44 }}>{(who.trim()[0] ?? '•').toUpperCase()}</span>
+              <span className="more-who"><b>{who}</b><span>{biz?.name ?? business}</span></span>
+              <button className="more-out" onClick={signOut}>{t('bridge.sign_out')}</button>
+            </div>
             <div className="more-grid">
               {moreItems.map(({ k, soon }) => (
                 <button key={k} className={`more-item ${soon ? 'soon' : ''}`} aria-current={active === k ? 'page' : undefined} onClick={() => go(k)} data-nav={k}>
@@ -195,7 +263,18 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
                 </button>
               ))}
             </div>
-            <div className="more-foot"><span className="small muted">{t('common.language')}</span><LanguagePicker compact /></div>
+            <div className="more-notes" data-testid="notes">
+              <div className="more-h">{t('bridge.notifications_title')}</div>
+              {me?.user.isPlatformAdmin && !me.impersonation && <a className="more-row" href="/admin">{t('bridge.admin')}</a>}
+              {!notes?.items.length && <p className="more-empty">{t('bridge.no_notifications')}</p>}
+              {notes?.items.slice(0, 6).map((n) => (
+                <a key={n.id} href={n.link ?? '#'} className={`more-row ${n.readAt ? '' : 'unread'}`}>
+                  <span>{ts(n.title)}</span>
+                  <small>{timeAgo(n.at, t)}</small>
+                </a>
+              ))}
+            </div>
+            <div className="more-foot"><span>{t('common.language')}</span><LanguagePicker compact /></div>
           </div>
         </div>
       )}

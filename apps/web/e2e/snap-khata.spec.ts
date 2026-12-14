@@ -27,7 +27,8 @@ test('Snap your price list: review shows what was read, nothing is saved until A
 
 test('Scan a bill from The Bridge: one review card, Save, Undo; then it is in the books', async ({ page }) => {
   await signIn(page, SEED.salon);
-  await page.getByTestId('scan-fab').click();
+  await page.goto('/bridge?view=money');
+  await page.getByTestId('books-scan').click();
   await page.getByTestId('snap-input-file').setInputFiles(PHOTO);
   await expect(page.getByTestId('bill-vendor')).toHaveValue('BESCOM');
   await expect(page.getByTestId('bill-total')).toHaveValue('3450');

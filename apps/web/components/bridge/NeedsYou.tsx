@@ -26,8 +26,8 @@ export interface Decision {
  * One decision at a time, a lavender card peeking behind when more wait.
  * Tap a button, or swipe: right = primary action, left = later.
  */
-export function NeedsYou({ cards, onDecided, onOpen, dayName }: { cards: Decision[]; onDecided: () => void; onOpen: (href: string) => void; dayName: string }) {
-  const { t } = useI18n();
+export function NeedsYou({ cards, onDecided, onOpen, dayName, variant = 'card' }: { cards: Decision[]; onDecided: () => void; onOpen: (href: string) => void; dayName: string; variant?: 'card' | 'list' }) {
+  const { t, ts } = useI18n();
   const [order, setOrder] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -79,6 +79,71 @@ export function NeedsYou({ cards, onDecided, onOpen, dayName }: { cards: Decisio
     else if (dx < -110 && list.length > 1) later(card);
     setDx(0);
   };
+
+  const [openId, setOpenId] = useState<string | null>(null);
+  if (variant === 'list') {
+    // Liquid: a grouped list. The top decision is open with its buttons; tap any other row to open it.
+    const current = list.find((c) => c.id === openId) ?? list[0];
+    return (
+      <section className="lq-group rv" aria-labelledby="needs-h" data-testid="needs-you">
+        <div className="lq-group-head">
+          <h2 id="needs-h">{t('zone.needs_you')}</h2>
+          <span className="lq-count" data-testid="needs-count">{countLabel}</span>
+        </div>
+        {!card ? (
+          <div className="lq-list lq-clear" data-testid="needs-empty">
+            <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden><circle cx="32" cy="32" r="30" fill="#1E9E5A" /><path d="M20 33l8 8 16-17" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <span className="lq-grow"><b>{t('needs.nothing')}</b><span className="lq-muted">{t('needs.handled', { day: dayName })}</span></span>
+          </div>
+        ) : (
+          <div className="lq-list">
+            {list.map((c) => {
+              const isOpen = c.id === current?.id;
+              const ctx = c.context ?? {};
+              const p = (c.title as { params?: Record<string, unknown> }).params ?? {};
+              const who = (typeof p.customer === 'string' && !p.customer.startsWith('~') ? p.customer : typeof ctx.customerName === 'string' ? ctx.customerName : undefined) as string | undefined;
+              const [bg, fg] = c.type === 'review_reply' ? ['#FFE8DA', '#D9480F'] : who ? ['#E1ECFF', '#0A64FF'] : ['#E4E5EB', '#3C3C43'];
+              const mark = c.type === 'review_reply' ? '★' : (who?.trim()[0] ?? c.agentName[0] ?? '•').toUpperCase();
+              const sub = (ctx.suggestion as string | undefined) ?? (c.type === 'handover' ? t('needs.suggest.handover') : c.type === 'review_reply' ? t('needs.suggest.review') : c.type === 'discount' ? t('needs.suggest.discount') : c.agentName);
+              return (
+                <article key={c.id} className={`lq-need ${isOpen ? 'decision open' : ''}`} data-card-type={c.type}>
+                  <button type="button" className="lq-need-row" aria-expanded={isOpen} onClick={() => setOpenId(isOpen ? null : c.id)}>
+                    <span className="lq-ico" style={{ background: bg, color: fg }} aria-hidden>{mark}</span>
+                    <span className="lq-grow">
+                      <b>{ts(c.title)}</b>
+                      <span className="lq-muted">{sub} · {timeAgo(c.createdAt, t)}</span>
+                    </span>
+                    <svg className="lq-chev" width="8" height="14" viewBox="0 0 8 14" aria-hidden><path d="M1 1l6 6-6 6" fill="none" stroke="#B5B6BE" strokeWidth="2" strokeLinecap="round" /></svg>
+                  </button>
+                  {isOpen && (
+                    <div className="lq-need-body">
+                      <div className="lq-need-meta">
+                        <span>{c.agentName}{c.channel ? ` · ${t(`channel.${c.channel}`)}` : ''}</span>
+                        <button className="why-link" onClick={() => openWhy(c.traceId ?? null)} data-testid="card-why">{t('why.link')}</button>
+                      </div>
+                      <Situation card={c} />
+                      {c.type === 'cash_checkin' && (
+                        <label className="bill-amount" style={{ fontSize: 22 }}>
+                          <span>₹</span>
+                          <input className="input" inputMode="decimal" placeholder="8,500" value={value} onChange={(e) => setValue(e.target.value)} aria-label={t('khata.checkin.amount')} data-testid="checkin-amount" />
+                        </label>
+                      )}
+                      <div className="lq-actions">
+                        {c.options.map((o) => (
+                          <button key={o.key} className={`lq-btn ${o.style === 'primary' ? 'primary' : ''}`} disabled={busy} onClick={() => decide(c, o.key)}>{t(o.label)}</button>
+                        ))}
+                      </div>
+                      {error && <p className="error small">{error}</p>}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section aria-labelledby="needs-h" data-testid="needs-you">

@@ -25,7 +25,7 @@ export class InboxController {
     return this.db.withTenant(t.businessId, (tx) =>
       tx.q(
         `SELECT cv.id, cv.channel, cv.status, cv.handled_by AS "handledBy", cv.last_message_at AS "lastMessageAt", cv.language,
-                c.id AS "customerId", c.name AS customer, c.phone,
+                c.id AS "customerId", c.name AS customer, c.phone, (COALESCE(c.visit_count, 0) = 0) AS "isLead",
                 (SELECT body FROM messages m WHERE m.conversation_id = cv.id ORDER BY created_at DESC LIMIT 1) AS preview,
                 (SELECT count(*)::int FROM messages m WHERE m.conversation_id = cv.id) AS "messageCount"
          FROM conversations cv LEFT JOIN customers c ON c.id = cv.customer_id

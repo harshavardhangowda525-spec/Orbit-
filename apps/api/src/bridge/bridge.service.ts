@@ -125,6 +125,18 @@ export class BridgeService {
         .filter((r) => r.value > 0 || r.minutes > 0)
         .sort((a, b) => b.value - a.value);
 
+      // The next few bookings still to come today (Today's "Up next").
+      const upNext = (
+        await tx.q(
+          `SELECT bk.id, bk.start_at AS "startAt", c.name AS customer, sv.name AS service, st.name AS staff
+           FROM bookings bk LEFT JOIN customers c ON c.id = bk.customer_id LEFT JOIN services sv ON sv.id = bk.service_id LEFT JOIN staff st ON st.id = bk.staff_id
+           WHERE bk.deleted_at IS NULL AND bk.status IN ('pending', 'confirmed') AND bk.start_at > $1::timestamptz
+             AND (bk.start_at AT TIME ZONE $2)::date = ($1::timestamptz AT TIME ZONE $2)::date
+           ORDER BY bk.start_at LIMIT 3`,
+          [now.toISOString(), tz],
+        )
+      ).map((r) => ({ id: r.id, startAt: new Date(r.startAt).toISOString(), customer: r.customer ?? null, service: r.service ?? null, staff: r.staff ?? null }));
+
       const cur = biz.currency;
       const money = (n: number) => `~m:${cur}:${n}`;
       const briefing: Sentence[] =
@@ -167,6 +179,7 @@ export class BridgeService {
         pulse: { ...pulse, numbers: { moneyToday: num(s.money_today), bookingsToday: num(s.bookings_today), needYou: cards.length, peopleWaiting: num(s.people_waiting) } },
         briefing,
         needsYou: cards,
+        upNext,
         feed: groupFeed(feedItems, names).map((g) => ({ ...g, channel: (g.items[0] as any).channel ?? null, traceId: g.items.length === 1 ? (g.items[0].traceId ?? null) : null })),
         held: await this.hold.list(tx),
         ticker,

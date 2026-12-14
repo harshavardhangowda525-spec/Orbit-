@@ -9,6 +9,7 @@ test('a new owner sets up Orbit on a phone in under 2 minutes', async ({ page })
   await signIn(page, email);
   await expect(page.getByRole('heading', { name: 'What kind of business do you run?' })).toBeVisible();
   await page.locator('[data-type="salon"]').click();
+  await page.getByTestId('type-continue').click();
 
   await expect(page.getByRole('heading', { name: /Google Maps link, Instagram or website/ })).toBeVisible();
   await page.getByRole('button', { name: 'Skip, I will type it' }).click();
@@ -44,7 +45,7 @@ test('a new owner sets up Orbit on a phone in under 2 minutes', async ({ page })
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Your Orbit is live!' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Go to The Bridge' }).click();
+  await page.getByRole('link', { name: 'Meet your Crew' }).click();
   await expect(page.getByTestId('pulse')).toBeVisible();
   await expect(page.getByTestId('needs-empty')).toHaveText(/Nothing needs you/);
   await expect(page.getByTestId('feed')).toContainText('Sunrise Salon is live on Orbit');
@@ -58,6 +59,7 @@ test('resume works mid-way through onboarding', async ({ page }) => {
   const email = `resume${Date.now()}@example.com`;
   await signIn(page, email);
   await page.locator('[data-type="gym"]').click();
+  await page.getByTestId('type-continue').click();
   await page.getByRole('button', { name: 'Skip, I will type it' }).click();
   await page.getByLabel('Business name').fill('Peak Fitness');
   await page.getByRole('button', { name: 'Continue' }).click();
