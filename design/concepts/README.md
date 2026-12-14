@@ -32,3 +32,11 @@ These are design files for the canvas, not app code. Once a direction is chosen,
 | `Live.dc.html` | "Your Orbit is live!": booking link with copy, counter QR, WhatsApp share, into the app. |
 
 These follow the real flows in `apps/web/app/login` and `apps/web/app/onboarding`, using the copy in the locale files.
+
+## Chat with your Crew (Liquid)
+
+- `Chats.dc.html` (E): every Crew member as a conversation, with live and typing status, unread counts, a "Needs you" filter, an Ask Orbit entry, and a Chat tab in the dock.
+- `Chat.dc.html` (F): one thread per agent. Drag the glass pill across the Crew strip to switch agents. Replies show "Thinking", tick off their steps, then stream in word by word with "Open …" buttons. It also has an inline approve-and-send card and hold-to-talk.
+- `Call.dc.html` (G): hands-free call. The glass orb reacts to listening, thinking and speaking, with live captions, mute, end and "type instead".
+
+Every one of these maps to what `/chat` already does (steps, opens, voice, CallScreen).
