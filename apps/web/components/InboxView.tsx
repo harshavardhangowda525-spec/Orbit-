@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
@@ -119,15 +121,16 @@ function SwipeRow({ row: c, onOpen, onDone }: { row: Row; onOpen: () => void; on
         <button className="done" onClick={() => { setOpen(false); onDone(); }} tabIndex={open ? 0 : -1}>{t('inbox.swipe.done')}</button>
         <button className="reply" onClick={onOpen} tabIndex={open ? 0 : -1}>{t('inbox.swipe.reply')}</button>
       </div>
-      <button
-        type="button"
+      <Link
+        href={`/inbox/${c.id}`}
+        draggable={false}
         className="lq-conv-front rowbtn"
         style={{ transform: `translateX(${x}px)`, transition: g.current?.axis === 'x' ? 'none' : undefined }}
         onPointerDown={onDown}
         onPointerMove={onMove}
         onPointerUp={onUp}
         onPointerCancel={onUp}
-        onClick={() => { if (moved.current) return; if (open) setOpen(false); else onOpen(); }}
+        onClick={(e) => { if (moved.current || open) { e.preventDefault(); if (!moved.current) setOpen(false); } }}
       >
         <span className="lq-av" style={{ background: bg, color: fg }} aria-hidden>{initials(c.customer)}</span>
         <span className="lq-grow">
@@ -138,7 +141,7 @@ function SwipeRow({ row: c, onOpen, onDone }: { row: Row; onOpen: () => void; on
           <span className="lq-conv-msg">{c.preview ?? ''}</span>
           <span className="lq-conv-meta">{t(`channel.${c.channel}`)} · {c.handledBy === 'aria' ? 'Aria' : t('inbox.you')}{waiting ? ` · ${t('conv.waiting_staff')}` : ''}</span>
         </span>
-      </button>
+      </Link>
     </li>
   );
 }

@@ -273,3 +273,4 @@
 .lq-date { display: flex; min-width: 0; }
 .lq-date .lq-dt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .lq-date .plan-badge { flex: none; white-space: pre !important; }
+.space-theme a.lq-conv-front { color: inherit !important; text-decoration: none; -webkit-user-drag: none; }
