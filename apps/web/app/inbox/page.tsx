@@ -11,11 +11,13 @@ import { useLive, ownerLiveQuery } from '@/lib/live';
 import { useSession } from '@/lib/session';
 import { useRouter } from 'next/navigation';
 import { timeAgo } from '@/components/bridge/Feed';
+import { useSky } from '@/lib/sky';
 
 const FILTERS = ['all', 'needs_me', 'aria', 'human', 'closed'] as const;
 
 /** Unified inbox: every channel in one list. */
 export default function Inbox() {
+  const sky = useSky();
   const { t } = useI18n();
   const { business, me, loading } = useSession();
   const router = useRouter();
@@ -36,7 +38,7 @@ export default function Inbox() {
   }, [load]);
   useLive(ready ? ownerLiveQuery() : null, (e) => (e.type === 'message.new' || e.type === 'conversation.updated') && load());
   return (
-    <main className="page has-nav space-theme">
+    <main className={`page has-nav space-theme ${sky}`}>
       <SpaceBackdrop variant="app" />
       <AppNav active="inbox" />
       <div className="topbar">

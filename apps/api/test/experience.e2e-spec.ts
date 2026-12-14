@@ -25,7 +25,7 @@ describe('Phase 6: premium experience by plan', () => {
     const res = await biz.api.get('/experience').expect(200);
     expect(res.body.plan.code).toBe('free');
     expect(res.body.plan.experience.badge).toBe('none');
-    expect(res.body.appearance.effectiveTheme).toBe('space');
+    expect(res.body.appearance.effectiveTheme).toBe('liquid');
     expect(res.body.wins).toBeNull();
     expect(res.body.morningStory).toBeNull();
 
@@ -54,7 +54,7 @@ describe('Phase 6: premium experience by plan', () => {
     await biz.api.post(`/trust/changes/${appChange.id}/undo`, {}).expect(201);
 
     const after = await biz.api.get('/experience').expect(200);
-    expect(after.body.appearance.theme).toBe('space');
+    expect(after.body.appearance.theme).toBe('liquid');
   });
 
   it('Upgrading Free → Pro records plan_change via trigger, shows celebration once, unlocks Pro themes & Morning Story', async () => {
@@ -98,7 +98,7 @@ describe('Phase 6: premium experience by plan', () => {
     const exp = (await biz.api.get('/experience').expect(200)).body;
     expect(exp.plan.code).toBe('free');
     expect(exp.appearance.theme).toBe('sunrise'); // stored choice kept
-    expect(exp.appearance.effectiveTheme).toBe('space'); // falls back cleanly
+    expect(exp.appearance.effectiveTheme).toBe('liquid'); // falls back cleanly
     expect(exp.appearance.effectiveAvatar).toBe('initials');
     expect(exp.planChange.direction).toBe('down');
     expect(exp.planChange.seenAt).toBeNull();

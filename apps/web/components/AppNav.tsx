@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '@/lib/i18n';
 import { LanguagePicker } from '@/components/LanguagePicker';
@@ -46,8 +46,11 @@ const PHONE_TABS: NavKey[] = ['today', 'chat', 'inbox', 'money'];
 
 /**
  * The app's navigation. Laptop: a grouped sidebar (icons only on narrower
- * laptops). Phone and tablet: a bottom tab bar with the four everyday places
- * and "More" for the rest. The Inbox and Today show what is waiting.
+ * laptops). Phone and tablet: a floating glass tab bar with the four everyday
+ * places and "More" for the rest. Tap a tab, or press anywhere on the bar and
+ * slide: the glass bubble follows the finger (stretching with speed, the icon
+ * under it growing) and springs onto the tab where you let go.
+ * The Inbox and Today show what is waiting.
  */
 export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = false }: { active: NavKey; onSelect?: (v: View) => void; business?: string; badges?: Partial<Record<NavKey, number>>; whiteLabel?: boolean }) {
   const { t } = useI18n();
@@ -66,6 +69,63 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
   }, [more]);
+  // Sliding the tab bar. Slots: the four tabs, then More.
+  const slots = PHONE_TABS.length + 1;
+  const activeSlot = PHONE_TABS.includes(active) ? PHONE_TABS.indexOf(active) : PHONE_TABS.length;
+  const barRef = useRef<HTMLElement>(null);
+  const press = useRef<{ x0: number; moved: boolean; pos: number; at: number } | null>(null);
+  const justDragged = useRef(false);
+  const [drag, setDrag] = useState<{ pos: number; speed: number } | null>(null);
+  const slotAt = (x: number) => {
+    const r = barRef.current!.getBoundingClientRect();
+    const inner = r.width - 12; // 6px padding each side
+    return Math.max(0, Math.min(slots - 1, ((x - r.left - 6) / inner) * slots - 0.5));
+  };
+  useEffect(() => {
+    const move = (e: PointerEvent) => {
+      const p = press.current;
+      if (!p) return;
+      if (!p.moved && Math.abs(e.clientX - p.x0) < 8) return;
+      p.moved = true;
+      const pos = slotAt(e.clientX);
+      const now = performance.now();
+      const speed = Math.abs(pos - p.pos) / Math.max(8, now - p.at) * 100;
+      p.pos = pos;
+      p.at = now;
+      setDrag({ pos, speed });
+    };
+    const up = () => {
+      const p = press.current;
+      press.current = null;
+      if (!p?.moved) return;
+      justDragged.current = true;
+      setTimeout(() => (justDragged.current = false), 0);
+      setDrag(null);
+      const i = Math.round(p.pos);
+      if (i >= PHONE_TABS.length) setMore(true);
+      else if (PHONE_TABS[i] !== active) go(PHONE_TABS[i]);
+    };
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+    return () => {
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active]);
+  const onBarDown = (e: React.PointerEvent) => {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    press.current = { x0: e.clientX, moved: false, pos: activeSlot, at: performance.now() };
+  };
+  const pillPos = drag ? drag.pos : activeSlot;
+  const near = drag ? Math.round(drag.pos) : activeSlot;
+  const mag = (i: number) => (drag ? 1 + 0.24 * Math.max(0, 1 - Math.abs(i - drag.pos)) : 1);
+  const tap = (fn: () => void) => () => {
+    if (!justDragged.current) fn();
+  };
+
   // White-label businesses never see the Orbit name.
   const label = (k: NavKey) => (whiteLabel && k === 'learn' ? t('nav.learn_wl') : t(`nav.${k}`));
   const badge = (k: NavKey) => (badges[k] ? <span className="nav-badge" aria-label={t('nav.waiting', { count: badges[k]! })}>{badges[k]! > 99 ? '99+' : badges[k]}</span> : null);
@@ -102,15 +162,20 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
         <div className="side-foot"><LanguagePicker compact /></div>
       </aside>
 
-      <nav className="tabbar" aria-label={t('nav.label')} data-testid="tab-bar">
-        {PHONE_TABS.map((k) => (
-          <button key={k} className="tab" aria-current={active === k ? 'page' : undefined} onClick={() => go(k)} data-nav={k}>
-            <span className="tab-icon"><Icon k={k} />{badge(k)}</span>
+      <nav ref={barRef} className={`tabbar ${drag ? 'dragging' : ''}`} aria-label={t('nav.label')} data-testid="tab-bar" onPointerDown={onBarDown}>
+        <span
+          className="tab-pill"
+          aria-hidden
+          style={{ transform: `translateX(${pillPos * 100}%) scale(${drag ? 1 + Math.min(drag.speed * 0.3, 0.38) : 1}, ${drag ? 1.1 : 1})` }}
+        />
+        {PHONE_TABS.map((k, i) => (
+          <button key={k} className={`tab ${near === i ? 'near' : ''}`} aria-current={active === k ? 'page' : undefined} onClick={tap(() => go(k))} data-nav={k}>
+            <span className="tab-icon" style={{ transform: `scale(${mag(i)})` }}><Icon k={k} />{badge(k)}</span>
             <span>{label(k)}</span>
           </button>
         ))}
-        <button className="tab" aria-expanded={more} aria-current={!PHONE_TABS.includes(active) ? 'page' : undefined} onClick={() => setMore(!more)} data-nav="more">
-          <span className="tab-icon">
+        <button className={`tab ${near === PHONE_TABS.length ? 'near' : ''}`} aria-expanded={more} aria-current={!PHONE_TABS.includes(active) ? 'page' : undefined} onClick={tap(() => setMore(!more))} data-nav="more">
+          <span className="tab-icon" style={{ transform: `scale(${mag(PHONE_TABS.length)})` }}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden><circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" /></svg>
           </span>
           <span>{t('nav.more')}</span>

@@ -1,0 +1,106 @@
+/*
+ * Sign-in, in Liquid: one glass card over soft colour (the .liquid-sky blobs from
+ * SpaceBackdrop). Sliding Log in / Sign up switch, show/hide password, a
+ * strength meter on sign-up. Only transform/opacity animate.
+ */
+
+.space-page {
+  position: relative; min-height: 100dvh; overflow: hidden; color: #0b0b0f;
+  background: #f2f3f7;
+  display: flex; flex-direction: column;
+  padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+  color-scheme: light;
+}
+.space-page .top { position: relative; z-index: 2; display: flex; justify-content: space-between; align-items: center; max-width: 480px; width: 100%; margin: 0 auto; }
+.space-page .brand { font-weight: 800; letter-spacing: -0.03em; font-size: 22px; display: flex; align-items: center; gap: 10px; }
+
+/* ---------- Glass card ---------- */
+.glass-wrap { position: relative; z-index: 2; flex: 1; display: flex; align-items: center; justify-content: center; padding: 24px 0; }
+.glass {
+  position: relative; width: 100%; max-width: 420px; padding: 26px 22px 22px; border-radius: 32px; overflow: hidden; isolation: isolate;
+  background: rgba(255, 255, 255, 0.5);
+  -webkit-backdrop-filter: blur(26px) saturate(200%);
+  backdrop-filter: blur(26px) saturate(200%);
+  border: 0.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px 1px #fff, 0 30px 60px -24px rgba(20, 40, 90, 0.4);
+  animation: glass-in 0.8s cubic-bezier(0.2, 1.2, 0.3, 1) both;
+}
+@keyframes glass-in { from { opacity: 0; transform: translateY(18px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+.glass h1 { font-size: 30px; font-weight: 800; letter-spacing: -0.03em; margin: 14px 0 6px; color: #0b0b0f; }
+.glass .sub { color: #4a4a52; margin: 0 0 20px; font-size: 15px; }
+.glass label { display: block; font-size: 13px; font-weight: 700; color: #3c3c43; margin-bottom: 8px; }
+.glass-input {
+  width: 100%; min-height: 52px; padding: 12px 16px; border-radius: 16px; font-size: 16px; color: #0b0b0f;
+  background: rgba(255, 255, 255, 0.85); border: 0.5px solid rgba(60, 60, 67, 0.18);
+  outline: none; transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+}
+.glass-input::placeholder { color: #8a8a93; }
+.glass-input:focus { border-color: #0a64ff; background: #fff; box-shadow: 0 0 0 4px rgba(10, 100, 255, 0.15); }
+.glass-input.code { letter-spacing: 0.55em; text-align: center; font-size: 24px; font-weight: 800; }
+.glass-btn {
+  width: 100%; min-height: 52px; margin-top: 16px; border-radius: 16px; border: none; cursor: pointer; font-weight: 700; font-size: 16px; color: #fff;
+  background: #0a64ff;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 12px 24px -12px rgba(10, 100, 255, 0.75);
+  transition: transform 0.3s cubic-bezier(0.2, 1.5, 0.3, 1), box-shadow 0.2s, opacity 0.2s;
+}
+.glass-btn:active { transform: scale(0.96); }
+.glass-btn:disabled { opacity: 0.45; cursor: default; box-shadow: none; }
+.glass-btn.ghost { background: #fff; color: #0b0b0f; border: 0.5px solid rgba(60, 60, 67, 0.16); box-shadow: 0 8px 20px -14px rgba(20, 40, 90, 0.45); display: flex; align-items: center; justify-content: center; gap: 10px; }
+.glass .or { display: flex; align-items: center; gap: 12px; margin: 18px 0 2px; color: #8a8a93; font-size: 13px; }
+.glass .or::before, .glass .or::after { content: ''; flex: 1; height: 0.5px; background: rgba(60, 60, 67, 0.25); }
+.glass .msg { margin-top: 14px; padding: 10px 14px; border-radius: 14px; font-size: 14px; background: #ffece4; color: #b23c0c; animation: shake 0.4s; }
+.glass .info { margin-top: 12px; padding: 10px 14px; border-radius: 14px; font-size: 14px; background: #e3f6ec; color: #13633b; }
+.glass .link { background: none; border: none; color: #0a64ff; font-weight: 700; padding: 12px 0 0; min-height: 44px; cursor: pointer; }
+.glass .terms { color: #8a8a93; font-size: 12px; margin: 18px 0 0; text-align: center; }
+@keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+.lang-glass {
+  color: #0b0b0f; background: rgba(255, 255, 255, 0.6); border: 0.5px solid rgba(255, 255, 255, 0.9); border-radius: 999px; min-height: 40px; padding: 6px 14px; font-weight: 700;
+  -webkit-backdrop-filter: blur(16px) saturate(200%); backdrop-filter: blur(16px) saturate(200%); box-shadow: inset 0 1px 1px #fff, 0 8px 20px -12px rgba(20, 40, 90, 0.35);
+}
+
+/* Log in / Sign up: a white bubble glides between the two. */
+.glass .tabs { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; margin: 0 0 18px; border-radius: 14px; background: rgba(118, 118, 128, 0.12); }
+.glass .tab-glide {
+  position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 11px; background: #fff;
+  box-shadow: 0 3px 10px -2px rgba(20, 40, 90, 0.25); transition: transform 0.5s cubic-bezier(0.2, 1.45, 0.3, 1);
+}
+.glass .tabs button { position: relative; min-height: 38px; border: none; border-radius: 11px; background: transparent; color: #3c3c43; font-weight: 600; font-size: 14.5px; cursor: pointer; transition: color 0.2s; }
+.glass .tabs button[aria-selected='true'] { color: #0b0b0f; }
+.glass label.gap { margin-top: 14px; }
+.glass .hint { margin: 8px 0 0; font-size: 13px; color: #6c6c74; }
+.glass .link.small { display: block; margin: 6px auto 0; font-weight: 600; font-size: 14px; }
+
+/* Password with a Show / Hide switch inside the field. */
+.pw { position: relative; }
+.pw .glass-input { padding-right: 78px; }
+.pw-eye { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); height: 36px; padding: 0 12px; border-radius: 12px; border: 0; background: rgba(118, 118, 128, 0.12); color: #0a64ff; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+
+/* Strength: three bars fill in, colour follows. */
+.strength { display: flex; align-items: center; gap: 4px; margin-top: 10px; font-size: 12px; font-weight: 700; color: #6c6c74; }
+.strength i { flex: 1; height: 4px; border-radius: 2px; background: rgba(118, 118, 128, 0.2); transition: background 0.3s; }
+.strength span { margin-left: 8px; min-width: 52px; text-align: right; }
+.strength.s1 i:nth-child(1) { background: #ff3b30; }
+.strength.s2 i:nth-child(-n + 2) { background: #f26b1d; }
+.strength.s3 i { background: #1e9e5a; }
+.strength.s1 span { color: #d92d20; }
+.strength.s3 span { color: #13633b; }
+
+/* Orbit's mark: a dark core, a ring, one green moon going round. */
+.mark { width: 56px; height: 56px; position: relative; border-radius: 18px; background: #fff; box-shadow: 0 10px 24px -12px rgba(20, 40, 90, 0.4); animation: mark-in 0.6s cubic-bezier(0.2, 1.5, 0.3, 1) both; }
+.mark .core { position: absolute; inset: 20px; border-radius: 999px; background: #0b0b0f; }
+.mark .ring { position: absolute; inset: 11px; border-radius: 999px; border: 1.5px solid rgba(10, 100, 255, 0.4); }
+.mark .spin { position: absolute; inset: 7px; animation: spin 6s linear infinite; }
+.mark .spin i { position: absolute; top: 0; left: 50%; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 999px; background: #1e9e5a; }
+@keyframes mark-in { from { transform: scale(0.6) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Browsers without backdrop blur: keep the card readable. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass { background: rgba(255, 255, 255, 0.95); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .liquid-sky i, .glass, .mark, .mark .spin, .glass .msg { animation: none !important; }
+  .glass .tab-glide { transition: none; }
+}
+.space-page.paused *, .space-page.paused *::before, .space-page.paused *::after { animation-play-state: paused !important; }

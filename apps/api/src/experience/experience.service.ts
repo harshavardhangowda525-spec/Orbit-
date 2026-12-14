@@ -114,7 +114,7 @@ export class ExperienceService {
     const hasPerk = (p: Perk) => exp.perks.includes(p);
     const whiteLabel = hasPerk('whiteLabel') || !!planRow?.features?.whiteLabel;
 
-    // Appearance (with safe fallback to 'space' if downgraded below the stored theme).
+    // Appearance (with safe fallback to the default look if downgraded below the stored theme).
     const prof = await tx.one<{ appearance: Partial<Appearance> | null }>(`SELECT appearance FROM business_profiles LIMIT 1`);
     const stored = normalizeAppearance(prof?.appearance);
     const themeAllowed = exp.themes.includes(stored.theme);
@@ -163,7 +163,7 @@ export class ExperienceService {
         effectiveTheme,
         effectiveAvatar,
         effectiveBrandColor,
-        themeReset: !themeAllowed && stored.theme !== 'space',
+        themeReset: !themeAllowed && stored.theme !== DEFAULT_APPEARANCE.theme,
         activeFestival,
       },
       locations,
@@ -213,7 +213,7 @@ export class ExperienceService {
     const checklist: { key: string; label: Sentence; done: boolean; action: 'details' | 'crew' | 'story' | 'report' | 'wins' }[] = [];
     if (pc.direction === 'up') {
       if (toExp.themes.length > 2) {
-        checklist.push({ key: 'try_theme', label: { key: 'exp.whatsnew.try_theme' }, done: ticks.includes('try_theme') || appearance.theme !== 'space', action: 'details' });
+        checklist.push({ key: 'try_theme', label: { key: 'exp.whatsnew.try_theme' }, done: ticks.includes('try_theme') || appearance.theme !== DEFAULT_APPEARANCE.theme, action: 'details' });
       }
       if (newAgents.length) {
         checklist.push({ key: 'try_crew', label: { key: 'exp.whatsnew.try_crew' }, done: ticks.includes('try_crew'), action: 'crew' });
@@ -244,7 +244,7 @@ export class ExperienceService {
       createdAt: pc.created_at,
       newAgents,
       pausedAgents,
-      themeReset: pc.direction === 'down' && !themeAllowed && appearance.theme !== 'space',
+      themeReset: pc.direction === 'down' && !themeAllowed && appearance.theme !== DEFAULT_APPEARANCE.theme,
       highlights: highlights.slice(0, 3),
       checklist: checklist.slice(0, 4),
     };
@@ -368,7 +368,7 @@ export class ExperienceService {
       });
       // Auto-tick upgrade checklist items if applicable.
       const autoTicks: string[] = [];
-      if (d.theme && d.theme !== 'space') autoTicks.push('try_theme');
+      if (d.theme && d.theme !== DEFAULT_APPEARANCE.theme) autoTicks.push('try_theme');
       if (d.brandColor) autoTicks.push('try_brand');
       if (d.avatarStyle && d.avatarStyle !== 'initials') autoTicks.push('try_avatar');
       if (autoTicks.length) {

@@ -11,9 +11,11 @@ import { SpaceBackdrop } from '@/components/SpaceBackdrop';
 import { useSession } from '@/lib/session';
 import { useRouter } from 'next/navigation';
 import { useLive, ownerLiveQuery } from '@/lib/live';
+import { useSky } from '@/lib/sky';
 
 /** One conversation: full history across channels, customer card, take over / hand back to Aria. */
 export default function Conversation() {
+  const sky = useSky();
   const { id } = useParams<{ id: string }>();
   const { t, money, lang } = useI18n();
   const { me, business, loading } = useSession();
@@ -55,7 +57,7 @@ export default function Conversation() {
   const fmt = (iso: string) => new Intl.DateTimeFormat(lang, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).format(new Date(iso));
 
   return (
-    <main className="page has-nav space-theme" style={{ paddingBottom: 120 }}>
+    <main className={`page has-nav space-theme ${sky}`} style={{ paddingBottom: 120 }}>
       <SpaceBackdrop variant="app" />
       <AppNav active="inbox" />
       <div className="topbar">

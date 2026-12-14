@@ -1,6 +1,6 @@
 'use client';
 
-import './space.css';
+import './login.css';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, ApiError, session } from '@/lib/api';
@@ -36,6 +36,20 @@ function rememberNextAndRef() {
   } catch { /* private mode */ }
 }
 
+/** Three bars that fill as the password gets longer and more varied (a nudge, not a rule). */
+function Strength({ password }: { password: string }) {
+  const { t } = useI18n();
+  const variety = [/[a-z]/, /[A-Z]/, /\d/, /[^A-Za-z0-9]/].filter((re) => re.test(password)).length;
+  const level = password.length < PASSWORD_MIN ? 1 : password.length >= 12 && variety >= 3 ? 3 : variety >= 2 ? 2 : 1;
+  const word = ['weak', 'good', 'strong'][level - 1];
+  return (
+    <div className={`strength s${level}`} aria-live="polite">
+      <i /><i /><i />
+      <span>{t(`login.strength.${word}`)}</span>
+    </div>
+  );
+}
+
 export default function Login() {
   const { t, lang, setLang, languages } = useI18n();
   const { signIn, me, loading } = useSession();
@@ -45,6 +59,7 @@ export default function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
+  const [reveal, setReveal] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [sb, setSb] = useState<ReturnType<typeof getSupabase>>(null);
@@ -65,6 +80,7 @@ export default function Login() {
     const q = new URLSearchParams(window.location.search);
     const h = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     if (q.get('reset') === '1') setMode('reset');
+    else if (q.get('mode') === 'signup') setMode('signup'); // from the Welcome slides' "Get started"
     if (q.get('error') || h.get('error')) setError(t('login.link_expired'));
     else if (q.get('expired')) setError(t('login.session_expired'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -180,7 +196,7 @@ export default function Login() {
   }
 
   return (
-    <main className={`space-page ${visible ? '' : 'paused'}`}>
+    <main className={`space-page space-theme ${visible ? '' : 'paused'}`}>
       <SpaceBackdrop />
       <div className="top">
         <div className="brand">Orbit</div>
@@ -193,7 +209,7 @@ export default function Login() {
 
       <div className="glass-wrap">
         <section className="glass">
-          <div className="mark" aria-hidden>
+          <div className="mark" aria-hidden key={mode}>
             <div className="ring" />
             <div className="core" />
             <div className="spin"><i /></div>
@@ -214,6 +230,7 @@ export default function Login() {
               <h1>{mode === 'signup' ? t('login.signup_title') : t('login.welcome')}</h1>
               <p className="sub">{t('login.tagline')}</p>
               <div className="tabs" role="tablist">
+                <span className="tab-glide" aria-hidden style={{ transform: mode === 'signup' ? 'translateX(100%)' : 'none' }} />
                 <button role="tab" aria-selected={mode === 'login'} onClick={() => switchTo('login')}>{t('login.tab_login')}</button>
                 <button role="tab" aria-selected={mode === 'signup'} onClick={() => switchTo('signup')}>{t('login.tab_signup')}</button>
               </div>
@@ -224,11 +241,19 @@ export default function Login() {
                   placeholder="you@yourbusiness.com" value={email} onChange={(e) => setEmail(e.target.value)} required
                 />
                 <label htmlFor="password" className="gap">{t('login.password')}</label>
-                <input
-                  id="password" className="glass-input" type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                  value={password} onChange={(e) => setPassword(e.target.value)} required
-                />
-                {mode === 'signup' && <p className="hint">{t('login.password_hint')}</p>}
+                <div className="pw">
+                  <input
+                    id="password" className="glass-input" type={reveal ? 'text' : 'password'} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                    value={password} onChange={(e) => setPassword(e.target.value)} required
+                  />
+                  <button type="button" className="pw-eye" onClick={() => setReveal(!reveal)} aria-pressed={reveal}>{reveal ? t('login.hide') : t('login.show')}</button>
+                </div>
+                {mode === 'signup' && (
+                  <>
+                    {!!password && <Strength password={password} />}
+                    <p className="hint">{t('login.password_hint')}</p>
+                  </>
+                )}
                 <button className="glass-btn" disabled={busy || !email.includes('@') || !password}>
                   {busy ? t('common.wait') : mode === 'signup' ? t('login.create_account') : t('login.log_in')}
                 </button>

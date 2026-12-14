@@ -4,8 +4,10 @@ import type { PlanCode } from './plans';
  * How each plan looks and feels (Phase 6). Stored on the plan (features.experience)
  * so admins can move perks between plans without code changes; these are the defaults.
  */
-export const THEMES = ['space', 'light', 'midnight', 'sunrise', 'forest', 'festive', 'brand'] as const;
+export const THEMES = ['liquid', 'space', 'light', 'midnight', 'sunrise', 'forest', 'festive', 'brand'] as const;
 export type ThemeKey = (typeof THEMES)[number];
+/** Themes drawn on the dark sky (the rest are light glass). */
+export const DARK_THEMES: readonly ThemeKey[] = ['space', 'midnight', 'sunrise', 'forest', 'festive'];
 export const AVATAR_STYLES = ['initials', 'characters', 'photos'] as const;
 export type AvatarStyle = (typeof AVATAR_STYLES)[number];
 
@@ -24,18 +26,18 @@ export interface PlanExperience {
 }
 
 export const DEFAULT_EXPERIENCE: Record<PlanCode, PlanExperience> = {
-  free: { label: 'Orbit', accent: '#5B4CE0', accent2: '#7A68FF', badge: 'none', themes: ['space', 'light'], perks: [] },
-  plus: { label: 'Orbit Plus', accent: '#5EE0B5', accent2: '#9AF0D2', badge: 'plain', themes: ['space', 'light', 'midnight'], perks: ['winsCard', 'milestones'] },
+  free: { label: 'Orbit', accent: '#5B4CE0', accent2: '#7A68FF', badge: 'none', themes: ['liquid', 'space', 'light'], perks: [] },
+  plus: { label: 'Orbit Plus', accent: '#5EE0B5', accent2: '#9AF0D2', badge: 'plain', themes: ['liquid', 'space', 'light', 'midnight'], perks: ['winsCard', 'milestones'] },
   pro: {
-    label: 'Orbit Pro', accent: '#5B4CE0', accent2: '#A99BFF', badge: 'shine', themes: ['space', 'light', 'midnight', 'sunrise', 'forest', 'festive'],
+    label: 'Orbit Pro', accent: '#5B4CE0', accent2: '#A99BFF', badge: 'shine', themes: ['liquid', 'space', 'light', 'midnight', 'sunrise', 'forest', 'festive'],
     perks: ['winsCard', 'milestones', 'heroTrails', 'morningStory', 'avatarStyles'],
   },
   business: {
-    label: 'Orbit Business', accent: '#FFC857', accent2: '#5B4CE0', badge: 'metal', themes: ['space', 'light', 'midnight', 'sunrise', 'forest', 'festive', 'brand'],
+    label: 'Orbit Business', accent: '#FFC857', accent2: '#5B4CE0', badge: 'metal', themes: ['liquid', 'space', 'light', 'midnight', 'sunrise', 'forest', 'festive', 'brand'],
     perks: ['winsCard', 'milestones', 'heroTrails', 'morningStory', 'avatarStyles', 'constellation', 'morningGreeting', 'magazineReport', 'brandColor', 'successManager'],
   },
   enterprise: {
-    label: 'Orbit Enterprise', accent: '#FFC857', accent2: '#5B4CE0', badge: 'metal', themes: ['space', 'light', 'midnight', 'sunrise', 'forest', 'festive', 'brand'],
+    label: 'Orbit Enterprise', accent: '#FFC857', accent2: '#5B4CE0', badge: 'metal', themes: ['liquid', 'space', 'light', 'midnight', 'sunrise', 'forest', 'festive', 'brand'],
     perks: ['winsCard', 'milestones', 'heroTrails', 'morningStory', 'avatarStyles', 'constellation', 'morningGreeting', 'magazineReport', 'brandColor', 'successManager', 'whiteLabel'],
   },
 };
@@ -43,7 +45,9 @@ export const DEFAULT_EXPERIENCE: Record<PlanCode, PlanExperience> = {
 /** The plan's experience: what the admin set on the plan, filled in from the defaults. */
 export function experienceOf(code: string, stored?: Partial<PlanExperience> | null): PlanExperience {
   const base = DEFAULT_EXPERIENCE[(code in DEFAULT_EXPERIENCE ? code : 'free') as PlanCode];
-  return { ...base, ...(stored ?? {}), themes: stored?.themes ?? base.themes, perks: stored?.perks ?? base.perks };
+  const themes = stored?.themes ?? base.themes;
+  // Liquid is the base look on every plan, even when an admin stored an older theme list.
+  return { ...base, ...(stored ?? {}), themes: themes.includes('liquid') ? themes : ['liquid', ...themes], perks: stored?.perks ?? base.perks };
 }
 
 /** The cheapest plan (by sort order) whose experience has this theme or perk: for "Pro" lock labels. */
@@ -60,7 +64,7 @@ export interface Appearance {
   /** Festivals for the Festive theme (it turns on by itself around them). */
   festivals: FestivalKey[];
 }
-export const DEFAULT_APPEARANCE: Appearance = { theme: 'space', brandColor: null, avatarStyle: 'initials', festivals: ['diwali', 'christmas'] };
+export const DEFAULT_APPEARANCE: Appearance = { theme: 'liquid', brandColor: null, avatarStyle: 'initials', festivals: ['diwali', 'christmas'] };
 
 export const FESTIVALS = ['diwali', 'eid', 'christmas', 'pongal', 'holi', 'onam', 'ugadi', 'navratri'] as const;
 export type FestivalKey = (typeof FESTIVALS)[number];

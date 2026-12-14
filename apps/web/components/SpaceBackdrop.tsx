@@ -3,7 +3,8 @@
 import './space-backdrop.css';
 
 /**
- * Deep-space scene for the sign-in screen: nebula glow, twinkling stars, a
+ * Backdrop for the app. Liquid pages show three soft colour blobs; dark skies
+ * (Space and friends) show the deep-space scene: nebula glow, twinkling stars, a
  * planet with rings and the Crew orbiting it, and the odd shooting star.
  * CSS + one inline SVG only (light on cheap phones); motion stops with
  * "reduce motion" and when the page is hidden (see space.css).
@@ -27,6 +28,9 @@ const MOONS = [
 
 export function SpaceBackdrop({ variant = 'login' }: { variant?: 'login' | 'app' }) {
   return (
+    <>
+    {/* Liquid (the default look): soft colour behind the glass. Hidden on dark skies. */}
+    <div className="liquid-sky" aria-hidden><i className="b1" /><i className="b2" /><i className="b3" /></div>
     <div className={`space ${variant === 'app' ? 'fixed dim' : ''}`} aria-hidden>
       <div className="nebula n1" />
       <div className="nebula n2" />
@@ -51,5 +55,6 @@ export function SpaceBackdrop({ variant = 'login' }: { variant?: 'login' | 'app'
         ))}
       </div>
     </div>
+    </>
   );
 }

@@ -35,10 +35,12 @@ import { TeamView } from '@/components/growth/Team';
 import { MyDay } from '@/components/growth/MyDay';
 import { GrowView } from '@/components/growth/Grow';
 import { BRIDGE_TOUR, GUIDES, LearnView, Tour, WelcomeOverlay, useGuides, type TourStep } from '@/components/growth/Welcome';
+import { useSky } from '@/lib/sky';
 
 export default function BridgePage() {
+  const sky = useSky();
   return (
-    <Suspense fallback={<main className="br space-theme"><SpaceBackdrop variant="app" /><Skeleton /></main>}>
+    <Suspense fallback={<main className={`br space-theme ${sky}`}><SpaceBackdrop variant="app" /><Skeleton /></main>}>
       <BridgeForRole />
     </Suspense>
   );
@@ -54,11 +56,12 @@ function StaffBridge() {
   const { t } = useI18n();
   const { me, loading, business, signOut } = useSession();
   const router = useRouter();
+  const sky = useSky();
   useEffect(() => {
     if (!loading && !me) router.replace('/login');
   }, [loading, me, router]);
   return (
-    <main className="br space-theme staff-home" data-testid="staff-home" style={{ maxWidth: 560, margin: '0 auto' }}>
+    <main className={`br space-theme staff-home ${sky}`} data-testid="staff-home" style={{ maxWidth: 560, margin: '0 auto' }}>
       <SpaceBackdrop variant="app" />
       <header className="row between" style={{ padding: '4px 0 8px' }}>
         <span className="small muted">{business?.name}</span>
@@ -142,7 +145,7 @@ function Bridge() {
     if (!s) return;
     const dx = e.changedTouches[0].clientX - s.x;
     const dy = e.changedTouches[0].clientY - s.y;
-    if (Math.abs(dx) > 90 && Math.abs(dy) < 50 && !(e.target as HTMLElement).closest('.decision, .switcher, input, textarea, .orbit')) {
+    if (Math.abs(dx) > 90 && Math.abs(dy) < 50 && !(e.target as HTMLElement).closest('.decision, .switcher, input, textarea, .orbit, .tabbar')) {
       const i = VIEWS.indexOf(view) + (dx < 0 ? 1 : -1);
       if (i >= 0 && i < VIEWS.length) setView(VIEWS[i]);
     }
@@ -179,7 +182,8 @@ function Bridge() {
   const [morningGreet, setMorningGreet] = useState(false);
   const exp = data?.experience;
   const whiteLabel = !!exp?.plan.whiteLabel;
-  const effectiveTheme = exp?.appearance.effectiveTheme ?? 'space';
+  const effectiveTheme = exp?.appearance.effectiveTheme;
+  const sky = useSky(effectiveTheme);
   const brandColor = exp?.appearance.effectiveBrandColor ?? null;
 
   // Business+: animated morning greeting on first open each local day.
@@ -210,8 +214,8 @@ function Bridge() {
 
   return (
     <main
-      className={`br has-nav space-theme ${view === 'today' && data ? 'fit' : ''} ${intro ? 'intro' : ''} ${morningGreet ? 'morning-greet' : ''} ${visible ? '' : 'paused'}`}
-      data-theme={effectiveTheme}
+      className={`br has-nav space-theme ${sky} ${view === 'today' && data ? 'fit' : ''} ${intro ? 'intro' : ''} ${morningGreet ? 'morning-greet' : ''} ${visible ? '' : 'paused'}`}
+      data-theme={effectiveTheme ?? 'liquid'}
       data-plan={exp?.plan.code ?? 'free'}
       data-brand={brandColor ? 'true' : undefined}
       data-whitelabel={whiteLabel ? 'true' : 'false'}

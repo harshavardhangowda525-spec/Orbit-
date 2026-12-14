@@ -12,6 +12,7 @@ import { useSession } from '@/lib/session';
 import { LanguagePicker } from '@/components/LanguagePicker';
 import { LiveLinks, Checklist } from '@/components/LiveLinks';
 import { SpaceBackdrop } from '@/components/SpaceBackdrop';
+import { useSky } from '@/lib/sky';
 
 type Step = 'type' | 'import' | 'name' | 'services' | 'hours' | 'staff' | 'calendar' | 'live';
 const STEPS: Step[] = ['type', 'import', 'name', 'services', 'hours', 'staff', 'calendar', 'live'];
@@ -29,6 +30,7 @@ interface Draft {
 }
 
 export default function Onboarding() {
+  const sky = useSky();
   const { t, lang } = useI18n();
   const { me, loading, business, refresh, chooseBusiness } = useSession();
   const router = useRouter();
@@ -118,7 +120,7 @@ export default function Onboarding() {
 
   if (!step) {
     return (
-      <main className="page center space-theme">
+      <main className={`page center space-theme ${sky}`}>
         <SpaceBackdrop variant="app" />
         <p className="muted">{error ?? t('common.loading')}</p>
       </main>
@@ -126,7 +128,7 @@ export default function Onboarding() {
   }
 
   return (
-    <main className="page space-theme">
+    <main className={`page space-theme ${sky}`}>
       <SpaceBackdrop variant="app" />
       <div className="ob-top">
         {back ? (

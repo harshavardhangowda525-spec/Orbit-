@@ -149,8 +149,8 @@
 
 /* ---------- Themes (data-theme on .space-theme) ---------- */
 
-/* 1. Light (Free+) */
-.space-theme[data-theme='light'] {
+/* 1. Light (Free+). These also lay the light base under Liquid (any page without .sky-dark). */
+.space-theme:not(.sky-dark) {
   --bg: #f5f4fb;
   --surface: #ffffff;
   --ink: #181633;
@@ -172,62 +172,62 @@
   color-scheme: light;
   background: #f5f4fb;
 }
-body:has(.space-theme[data-theme='light']) { background: #f5f4fb; }
-.space-theme[data-theme='light'] > .space { opacity: 0; pointer-events: none; }
-.space-theme[data-theme='light'] .card,
-.space-theme[data-theme='light'] .decision,
-.space-theme[data-theme='light'] .briefing,
-.space-theme[data-theme='light'] .crew-card2,
-.space-theme[data-theme='light'] .switcher,
-.space-theme[data-theme='light'] .notes {
+body:has(.space-theme:not(.sky-dark)) { background: #f5f4fb; }
+.space-theme:not(.sky-dark) > .SPACEKEEP { opacity: 0; pointer-events: none; }
+.space-theme:not(.sky-dark) .card,
+.space-theme:not(.sky-dark) .decision,
+.space-theme:not(.sky-dark) .briefing,
+.space-theme:not(.sky-dark) .crew-card2,
+.space-theme:not(.sky-dark) .switcher,
+.space-theme:not(.sky-dark) .notes {
   background: #ffffff;
   border-color: #e3e0f2;
   color: #181633;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.space-theme[data-theme='light'] .hero-card {
+.space-theme:not(.sky-dark) .hero-card {
   background: linear-gradient(150deg, #322984 0%, #1c184a 100%);
   color: #fff;
 }
-.space-theme[data-theme='light'] .earn { background: #1c1a3a; color: #fff; }
-.space-theme[data-theme='light'] .tile,
-.space-theme[data-theme='light'] .feed2 li > .rowbtn {
+.space-theme:not(.sky-dark) .earn { background: #1c1a3a; color: #fff; }
+.space-theme:not(.sky-dark) .tile,
+.space-theme:not(.sky-dark) .feed2 li > .rowbtn {
   background: #ffffff;
   border-color: #e3e0f2;
   color: #181633;
 }
-.space-theme[data-theme='light'] .tile.attn { background: #fff1ec; border-color: #f9cbbd; }
-.space-theme[data-theme='light'] .tile.attn b, .space-theme[data-theme='light'] .tile.attn span { color: #9c3416; }
-.space-theme[data-theme='light'] .chip,
-.space-theme[data-theme='light'] .bell,
-.space-theme[data-theme='light'] .btn:not(.primary),
-.space-theme[data-theme='light'] .icon-btn {
+.space-theme:not(.sky-dark) .tile.attn { background: #fff1ec; border-color: #f9cbbd; }
+.space-theme:not(.sky-dark) .tile.attn b, .space-theme:not(.sky-dark) .tile.attn span { color: #9c3416; }
+.space-theme:not(.sky-dark) .chip,
+.space-theme:not(.sky-dark) .bell,
+.space-theme:not(.sky-dark) .btn:not(.primary),
+.space-theme:not(.sky-dark) .icon-btn {
   background: #ffffff;
   border-color: #d8d4eb;
   color: #181633;
 }
-.space-theme[data-theme='light'] .input,
-.space-theme[data-theme='light'] textarea.input {
+.space-theme:not(.sky-dark) .input,
+.space-theme:not(.sky-dark) textarea.input {
   background: #ffffff;
   border-color: #d4d0e8;
   color: #181633;
 }
-.space-theme[data-theme='light'] .cmd form { background: #ffffff; border: 1px solid #d8d4eb; }
-.space-theme[data-theme='light'] .cmd input { color: #181633; }
-.space-theme[data-theme='light'] .cmd input::placeholder { color: #6e6a8d; }
-.space-theme[data-theme='light'] .cmd .send { background: #1c1a3a; color: #fff; }
-.space-theme[data-theme='light'] .cmd .reply { background: #ffffff; color: #181633; border-color: #d8d4eb; }
-.space-theme[data-theme='light'] .link-btn,
-.space-theme[data-theme='light'] a { color: #4a3bc4; }
-.space-theme[data-theme='light'] .app-side,
-.space-theme[data-theme='light'] .tabbar { background: rgba(255, 255, 255, 0.94); border-color: #e3e0f2; color: #181633; }
-.space-theme[data-theme='light'] .side-item,
-.space-theme[data-theme='light'] .tab { color: #4a466b; }
-.space-theme[data-theme='light'] .side-item[aria-current='page'],
-.space-theme[data-theme='light'] .tab[aria-current='page'] { color: #4a3bc4; }
-.space-theme[data-theme='light'] .plan-badge.plain { background: #e6f9f1; color: #0f5c43; border-color: #5ee0b5; }
-.space-theme[data-theme='light'] .included-pill { background: #e6f9f1; color: #0f5c43; }
+.space-theme:not(.sky-dark) .cmd form { background: #ffffff; border: 1px solid #d8d4eb; }
+.space-theme:not(.sky-dark) .cmd input { color: #181633; }
+.space-theme:not(.sky-dark) .cmd input::placeholder { color: #6e6a8d; }
+.space-theme:not(.sky-dark) .cmd .send { background: #1c1a3a; color: #fff; }
+.space-theme:not(.sky-dark) .cmd .reply { background: #ffffff; color: #181633; border-color: #d8d4eb; }
+.space-theme:not(.sky-dark) .link-btn,
+.space-theme:not(.sky-dark) a { color: #4a3bc4; }
+.space-theme.sky-flat .app-side,
+.space-theme.sky-flat .tabbar { background: rgba(255, 255, 255, 0.94); border-color: #e3e0f2; color: #181633; }
+.space-theme.sky-flat .side-item,
+.space-theme.sky-flat .tab { color: #4a466b; }
+.space-theme.sky-flat .side-item[aria-current='page'],
+.space-theme.sky-flat .tab[aria-current='page'] { color: #4a3bc4; }
+.space-theme:not(.sky-dark) .plan-badge.plain { background: #e6f9f1; color: #0f5c43; border-color: #5ee0b5; }
+.space-theme:not(.sky-dark) .included-pill { background: #e6f9f1; color: #0f5c43; }
 
 /* 2. Midnight (Plus+) */
 .space-theme[data-theme='midnight'] {
@@ -453,7 +453,7 @@ body:has(.space-theme[data-theme='festive']) { background: linear-gradient(160de
   line-height: 1.1;
   color: #5ee0b5;
 }
-.space-theme[data-theme='light'] .exp-wins-num { color: #0f5c43; }
+.space-theme:not(.sky-dark) .exp-wins-num { color: #0f5c43; }
 
 /* Morning Story deck */
 .story-bars {
@@ -525,7 +525,7 @@ body:has(.space-theme[data-theme='festive']) { background: linear-gradient(160de
   cursor: pointer;
 }
 .fest-chip.on { background: rgba(255, 200, 87, 0.22); border-color: #ffc857; color: #ffe399; }
-.space-theme[data-theme='light'] .fest-chip.on { background: #fff3d1; color: #7a4c00; }
+.space-theme:not(.sky-dark) .fest-chip.on { background: #fff3d1; color: #7a4c00; }
 
 /* Magazine Business Report */
 .report-card { width: min(680px, 100%); }

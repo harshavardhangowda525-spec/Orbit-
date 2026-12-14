@@ -1,27 +1,52 @@
 /* App navigation: grouped sidebar on laptops, bottom tab bar + More sheet on phones. */
 .app-side { display: none; }
+/*
+ * Phone tab bar: a floating sheet of glass. A white bubble (.tab-pill) sits under
+ * the current tab; press and slide along the bar and it follows the finger,
+ * stretching with speed (see AppNav). Liquid is the base look; dark skies and
+ * the flat Light theme restyle it below.
+ */
 .tabbar {
-  position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; display: grid; grid-template-columns: repeat(5, 1fr);
-  padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: rgba(14, 12, 40, 0.94);
-  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border-top: 1px solid rgba(255, 255, 255, 0.12);
+  position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 45; max-width: 520px; margin: 0 auto;
+  display: grid; grid-template-columns: repeat(5, 1fr); height: 64px; padding: 6px; border-radius: 32px;
+  background: rgba(255, 255, 255, 0.5); -webkit-backdrop-filter: blur(22px) saturate(210%); backdrop-filter: blur(22px) saturate(210%);
+  border: 0.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.95), 0 18px 40px -16px rgba(20, 40, 90, 0.38);
+  touch-action: none; user-select: none; -webkit-user-select: none;
 }
+.tab-pill {
+  position: absolute; top: 6px; bottom: 6px; left: 6px; width: calc((100% - 12px) / 5); border-radius: 26px; pointer-events: none;
+  background: rgba(255, 255, 255, 0.8); box-shadow: inset 0 1px 1px #fff, 0 6px 16px -6px rgba(20, 40, 90, 0.35);
+  transition: transform 0.55s cubic-bezier(0.2, 1.45, 0.3, 1), background 0.2s;
+}
+.tabbar.dragging .tab-pill { transition: background 0.2s; background: rgba(255, 255, 255, 0.95); }
 .tabbar .tab {
-  display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 52px; border: none; background: none; cursor: pointer;
-  color: rgba(230, 227, 255, 0.62); font: inherit; font-size: 11px; font-weight: 700; border-radius: 14px;
+  position: relative; z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  min-height: 52px; border: none; background: none; cursor: pointer; border-radius: 26px;
+  color: #3c3c43; font: inherit; font-size: 10.5px; font-weight: 600; transition: color 0.2s;
 }
-.tabbar .tab[aria-current='page'] { color: #fff; }
-.tabbar .tab[aria-current='page'] .tab-icon { background: rgba(169, 155, 255, 0.24); }
-.tabbar .tab-icon { position: relative; display: grid; place-items: center; width: 52px; height: 30px; border-radius: 999px; transition: background 0.2s; }
+.tabbar .tab.near { color: #0a64ff; }
+.tabbar .tab-icon { position: relative; display: grid; place-items: center; width: 44px; height: 26px; transition: transform 0.35s cubic-bezier(0.2, 1.5, 0.3, 1); }
+.tabbar.dragging .tab-icon { transition: none; }
+.sky-dark .tabbar { background: rgba(14, 12, 40, 0.9); border-color: rgba(255, 255, 255, 0.14); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.6); }
+.sky-dark .tabbar .tab { color: rgba(230, 227, 255, 0.62); }
+.sky-dark .tabbar .tab.near { color: #fff; }
+.sky-dark .tab-pill, .sky-dark .tabbar.dragging .tab-pill { background: rgba(169, 155, 255, 0.28); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+.sky-flat .tabbar { background: rgba(255, 255, 255, 0.96); }
+.sky-flat .tab-pill { background: #efedf8; box-shadow: none; }
+.sky-flat .tabbar .tab.near { color: #4a3bc4; }
 .nav-badge {
-  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #ff9a7a; color: #2a1208; font-size: 11px; font-weight: 800;
+  min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: #ff3b30; color: #fff; font-size: 11px; font-weight: 800;
   display: inline-grid; place-items: center; line-height: 1;
 }
-.tabbar .nav-badge { position: absolute; top: -4px; right: 6px; }
+.tabbar .nav-badge { position: absolute; top: -5px; right: 2px; box-shadow: 0 0 0 2px #fff; }
+.sky-dark .nav-badge { background: #ff9a7a; color: #2a1208; }
+.sky-dark .tabbar .nav-badge { box-shadow: none; }
 
 /* Phones: room for the tab bar, and Ask Orbit sits just above it. */
 @media (max-width: 1023px) {
   .has-nav { padding-bottom: calc(160px + env(safe-area-inset-bottom)) !important; }
-  .has-nav .cmd { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .has-nav .cmd { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }
 
 .more-sheet { position: fixed; inset: 0; z-index: 60; background: rgba(5, 4, 15, 0.55); display: flex; align-items: flex-end; animation: fade 0.2s ease; }
@@ -85,3 +110,5 @@
 .space-theme > nav.tabbar { z-index: 45; }
 .space-theme > div.more-sheet { z-index: 60; }
 @media (min-width: 1024px) { .space-theme > aside.app-side { position: fixed; z-index: 50; } }
+
+@media (prefers-reduced-motion: reduce) { .tab-pill, .tabbar .tab-icon { transition: none; } }
