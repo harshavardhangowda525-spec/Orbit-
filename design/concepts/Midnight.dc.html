@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit — Midnight</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#4FE3B5}a:hover{color:#8EF0D0}
+.pane{scrollbar-width:none}.pane::-webkit-scrollbar{display:none}
+.rv{opacity:0;transform:translateY(14px) scale(.97);transform-origin:left bottom;transition:opacity .45s ease,transform .7s cubic-bezier(.2,1.3,.3,1)}
+.on .rv{opacity:1;transform:none}
+.on .rv:nth-child(2){transition-delay:.08s}.on .rv:nth-child(3){transition-delay:.16s}.on .rv:nth-child(4){transition-delay:.24s}.on .rv:nth-child(5){transition-delay:.32s}.on .rv:nth-child(6){transition-delay:.4s}.on .rv:nth-child(7){transition-delay:.48s}.on .rv:nth-child(8){transition-delay:.56s}
+.gr{transform:scaleX(0);transform-origin:left;transition:transform 1s cubic-bezier(.2,1,.3,1) .3s}.on .gr{transform:none}
+@keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
+.dt{animation:blink 1.2s infinite}.dt:nth-child(2){animation-delay:.15s}.dt:nth-child(3){animation-delay:.3s}
+@keyframes breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+.br{animation:breathe 3.2s ease-in-out infinite}
+button{font-family:inherit}button:focus-visible,a:focus-visible{outline:2px solid #4FE3B5;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.rv{opacity:1;transform:none}.gr{transform:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0A0F1A; color: #E8ECF4; font-family: Manrope, Inter, system-ui, sans-serif; font-size: 15px; line-height: 1.45">
+<div style="position: absolute; top: 0; left: 0; height: 100%; width: 400%; display: flex; transform: translateX({{trackX}}%); transition: {{trackTr}}; will-change: transform" onPointerDown="{{onPaneDown}}">
+
+<section class="pane {{c0}}" aria-label="Today" style="width: 25%; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 52px 16px 180px; touch-action: pan-y; user-select: none">
+<header class="rv" style="display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid #1A2337">
+<span class="br" style="width: 36px; height: 36px; border-radius: 50%; background: #13203A; display: grid; place-items: center"><svg width="22" height="22" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="10" fill="none" stroke="#2C3B5C" stroke-width="1.4"></circle><circle cx="13" cy="13" r="4.2" fill="#E8ECF4"></circle><circle cx="21.6" cy="8" r="2.2" fill="#4FE3B5"></circle></svg></span>
+<div style="flex: 1"><b style="font-weight: 700">Orbit</b><div style="font-size: 12px; color: #8C96AB">Glow Studio · crew is on</div></div>
+<span style="font-size: 12px; color: #4FE3B5; border: 1px solid #1F3A3A; border-radius: 999px; padding: 4px 10px">Plus</span>
+</header>
+<div class="rv" style="text-align: center; font-size: 11px; color: #6E7891; letter-spacing: 0.06em; margin: 14px 0 10px">TODAY · 6:10 PM</div>
+<div class="rv" style="max-width: 86%; background: #121A2B; border-radius: 6px 20px 20px 20px; padding: 12px 14px">Good evening, Meera. <b style="font-weight: 700">₹2,100</b> came in today across <b style="font-weight: 700">9 bookings</b>. Two things need you.</div>
+<div class="rv" style="max-width: 92%; margin-top: 8px; background: #121A2B; border-radius: 6px 20px 20px 20px; padding: 12px 14px">
+<div style="font-size: 12px; color: #FF8A70; font-weight: 700">GOOGLE REVIEW · 2★</div>
+<div style="margin-top: 4px">Nudge drafted a reply to a 2-star review. Want to see it?</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px"><button style="height: 34px; padding: 0 14px; border-radius: 17px; border: 0; background: #4FE3B5; color: #06231B; font-weight: 700; font-size: 13px">Show draft</button><button style="height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid #2A3550; background: none; color: #E8ECF4; font-size: 13px">I'll reply</button></div>
+</div>
+<div class="rv" style="max-width: 92%; margin-top: 8px; background: #121A2B; border-radius: 6px 20px 20px 20px; padding: 12px 14px">
+<div style="font-size: 12px; color: #8C96AB; font-weight: 700">PRIYA NAIR · WHATSAPP</div>
+<div style="margin-top: 4px">“Can I get a discount if I book for my sister too?” Aria needs your call on discounts.</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px"><button style="height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid #2A3550; background: none; color: #E8ECF4; font-size: 13px">Allow a discount</button><button style="height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid #2A3550; background: none; color: #E8ECF4; font-size: 13px">No discount</button><button style="height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid #2A3550; background: none; color: #E8ECF4; font-size: 13px">Open chat</button></div>
+</div>
+<div class="rv" style="margin: 14px 0 0 4px; display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #8C96AB">
+<span><b style="color: #7EB6FF; font-weight: 700">Aria</b> booked Anil Kumar · haircut · 7:00 pm</span>
+<span><b style="color: #FFC46B; font-weight: 700">Nudge</b> reminded 7 people about tomorrow</span>
+<span><b style="color: #4FE3B5; font-weight: 700">Ledger</b> collected ₹2,400 from 3 customers</span>
+</div>
+<div class="rv" style="display: flex; justify-content: flex-end; margin-top: 14px"><div style="max-width: 78%; background: #4FE3B5; color: #06231B; font-weight: 600; border-radius: 20px 20px 6px 20px; padding: 10px 14px">Who's coming in next?</div></div>
+<div class="rv" style="max-width: 92%; margin-top: 8px; background: #121A2B; border-radius: 6px 20px 20px 20px; padding: 12px 14px">
+<div>Three more this evening:</div>
+<div style="margin-top: 8px; display: grid; grid-template-columns: 52px 1fr; row-gap: 6px; font-size: 14px"><b style="font-weight: 700">6:30</b><span>Kiran Gowda · beard trim · Ravi</span><b style="font-weight: 700">7:00</b><span>Anil Kumar · haircut · Ravi</span><b style="font-weight: 700">7:30</b><span>Sneha Rao · facial · Anjali</span></div>
+</div>
+<div class="rv" style="margin-top: 10px; display: inline-flex; gap: 4px; padding: 10px 14px; background: #121A2B; border-radius: 6px 20px 20px 20px"><i class="dt" style="width: 6px; height: 6px; border-radius: 50%; background: #8C96AB"></i><i class="dt" style="width: 6px; height: 6px; border-radius: 50%; background: #8C96AB"></i><i class="dt" style="width: 6px; height: 6px; border-radius: 50%; background: #8C96AB"></i></div>
+</section>
+
+<section class="pane {{c1}}" aria-label="Inbox" style="width: 25%; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 52px 16px 130px; touch-action: pan-y; user-select: none">
+<h1 class="rv" style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em">Inbox</h1>
+<p class="rv" style="margin: 4px 0 0; color: #8C96AB">Aria is handling 4. Two are waiting for you.</p>
+<div class="rv" style="margin-top: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; gap: 12px; padding: 12px; border-radius: 18px; background: #121A2B; box-shadow: inset 0 0 0 1px #3A2A2A"><span style="width: 42px; height: 42px; border-radius: 14px; background: #2A1C1E; color: #FF8A70; display: grid; place-items: center; font-weight: 800; flex: none">PN</span><div style="min-width: 0; flex: 1"><div style="display: flex; justify-content: space-between"><b style="font-weight: 700">Priya Nair</b><span style="font-size: 12px; color: #FF8A70">13m · you</span></div><div style="font-size: 14px; color: #A8B1C4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Can I get a discount if I book for my sister too?</div></div></div>
+<div style="display: flex; gap: 12px; padding: 12px; border-radius: 18px; background: #121A2B; box-shadow: inset 0 0 0 1px #3A2A2A"><span style="width: 42px; height: 42px; border-radius: 14px; background: #2A1C1E; color: #FF8A70; display: grid; place-items: center; font-weight: 800; flex: none">KG</span><div style="flex: 1"><div style="display: flex; justify-content: space-between"><b style="font-weight: 700">Kiran Gowda</b><span style="font-size: 12px; color: #FF8A70">16m · you</span></div><div style="font-size: 14px; color: #A8B1C4">Do you have parking near your place?</div></div></div>
+<div style="display: flex; gap: 12px; padding: 12px; border-radius: 18px"><span style="width: 42px; height: 42px; border-radius: 14px; background: #13203A; color: #7EB6FF; display: grid; place-items: center; font-weight: 800; flex: none">PH</span><div style="flex: 1"><div style="display: flex; justify-content: space-between"><b style="font-weight: 700">Pooja Hegde</b><span style="font-size: 12px; color: #7EB6FF">Aria</span></div><div style="font-size: 14px; color: #A8B1C4">Typing a reply…</div></div></div>
+<div style="display: flex; gap: 12px; padding: 12px; border-radius: 18px"><span style="width: 42px; height: 42px; border-radius: 14px; background: #13203A; color: #7EB6FF; display: grid; place-items: center; font-weight: 800; flex: none">AR</span><div style="flex: 1"><div style="display: flex; justify-content: space-between"><b style="font-weight: 700">Arjun Reddy</b><span style="font-size: 12px; color: #8C96AB">1h</span></div><div style="font-size: 14px; color: #A8B1C4">New lead · hair colour · Instagram</div></div></div>
+<div style="display: flex; gap: 12px; padding: 12px; border-radius: 18px"><span style="width: 42px; height: 42px; border-radius: 14px; background: #13203A; color: #7EB6FF; display: grid; place-items: center; font-weight: 800; flex: none">DS</span><div style="flex: 1"><div style="display: flex; justify-content: space-between"><b style="font-weight: 700">Divya Shetty</b><span style="font-size: 12px; color: #8C96AB">2h</span></div><div style="font-size: 14px; color: #A8B1C4">Aria answered about prices</div></div></div>
+</div>
+</section>
+
+<section class="pane {{c2}}" aria-label="Money" style="width: 25%; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 52px 16px 130px; touch-action: pan-y; user-select: none">
+<h1 class="rv" style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em">Money</h1>
+<div class="rv" style="margin-top: 14px; border-radius: 24px; padding: 18px; background: #121A2B">
+<div style="font-size: 13px; color: #8C96AB">You kept this month</div>
+<div style="font-size: 42px; font-weight: 800; letter-spacing: -0.03em; color: #4FE3B5; line-height: 1.15">₹20,451</div>
+<div style="margin-top: 14px; display: grid; gap: 10px; font-size: 13px">
+<div><div style="display: flex; justify-content: space-between"><span style="color: #A8B1C4">Came in</span><b style="font-weight: 700">₹49,650</b></div><div style="height: 8px; border-radius: 4px; background: #1A2337; margin-top: 4px"><div class="gr" style="width: 100%; height: 100%; border-radius: 4px; background: #4FE3B5"></div></div></div>
+<div><div style="display: flex; justify-content: space-between"><span style="color: #A8B1C4">Went out</span><b style="font-weight: 700">₹29,199</b></div><div style="height: 8px; border-radius: 4px; background: #1A2337; margin-top: 4px"><div class="gr" style="width: 58.8%; height: 100%; border-radius: 4px; background: #FF8A70"></div></div></div>
+</div>
+</div>
+<div class="rv" style="margin-top: 12px; border-radius: 24px; padding: 6px 16px; background: #121A2B; font-size: 14px">
+<div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #1A2337"><span>Rent · Prestige Estates</span><b style="font-weight: 700">₹18,000</b></div>
+<div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #1A2337"><span>Sharma Beauty Supplies</span><b style="font-weight: 700">₹5,900</b></div>
+<div style="display: flex; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #1A2337"><span>BESCOM</span><b style="font-weight: 700">₹4,120</b></div>
+<div style="display: flex; justify-content: space-between; padding: 10px 0"><span>Airtel Xstream</span><b style="font-weight: 700">₹1,179</b></div>
+</div>
+<div class="rv" style="margin-top: 12px; display: flex; gap: 8px"><button style="flex: 1; height: 48px; border-radius: 24px; border: 0; background: #4FE3B5; color: #06231B; font-weight: 700; font-size: 14px">Snap a bill</button><button style="flex: 1; height: 48px; border-radius: 24px; border: 1px solid #2A3550; background: none; color: #E8ECF4; font-size: 14px">Add a sale</button></div>
+</section>
+
+<section class="pane {{c3}}" aria-label="Crew" style="width: 25%; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 52px 16px 130px; touch-action: pan-y; user-select: none">
+<h1 class="rv" style="margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.02em">Your crew</h1>
+<p class="rv" style="margin: 4px 0 0; color: #8C96AB">Talk to any of them, or ask Orbit.</p>
+<div class="rv" style="margin-top: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 18px; background: #121A2B"><span class="br" style="width: 44px; height: 44px; border-radius: 50%; background: #7EB6FF; color: #0A0F1A; display: grid; place-items: center; font-weight: 800">A</span><div style="flex: 1"><b style="font-weight: 700">Aria</b><div style="font-size: 13px; color: #A8B1C4">Replying to Pooja on WhatsApp</div></div><button aria-label="Message Aria" style="width: 36px; height: 36px; border-radius: 50%; border: 1px solid #2A3550; background: none; color: #E8ECF4; display: grid; place-items: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4.5 18.5V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v6.5a3 3 0 0 1-3 3H9z"></path></svg></button></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 18px; background: #121A2B"><span class="br" style="width: 44px; height: 44px; border-radius: 50%; background: #FFC46B; color: #0A0F1A; display: grid; place-items: center; font-weight: 800">N</span><div style="flex: 1"><b style="font-weight: 700">Nudge</b><div style="font-size: 13px; color: #A8B1C4">Sending tomorrow's reminders</div></div><button aria-label="Message Nudge" style="width: 36px; height: 36px; border-radius: 50%; border: 1px solid #2A3550; background: none; color: #E8ECF4; display: grid; place-items: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4.5 18.5V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v6.5a3 3 0 0 1-3 3H9z"></path></svg></button></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 18px"><span style="width: 44px; height: 44px; border-radius: 50%; background: #4FE3B5; color: #0A0F1A; display: grid; place-items: center; font-weight: 800">L</span><div style="flex: 1"><b style="font-weight: 700">Ledger</b><div style="font-size: 13px; color: #A8B1C4">Collected ₹2,400 today</div></div></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 18px"><span style="width: 44px; height: 44px; border-radius: 50%; background: #E8ECF4; color: #0A0F1A; display: grid; place-items: center; font-weight: 800">K</span><div style="flex: 1"><b style="font-weight: 700">Khata</b><div style="font-size: 13px; color: #A8B1C4">4 bills filed this month</div></div></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 18px"><span style="width: 44px; height: 44px; border-radius: 50%; background: #C9A7FF; color: #0A0F1A; display: grid; place-items: center; font-weight: 800">V</span><div style="flex: 1"><b style="font-weight: 700">Vox</b><div style="font-size: 13px; color: #A8B1C4">Ready to answer calls</div></div></div>
+<div style="display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 18px; border: 1px dashed #2A3550"><span style="width: 44px; height: 44px; border-radius: 50%; background: #1A2337; color: #8C96AB; display: grid; place-items: center; font-weight: 800">S</span><div style="flex: 1"><b style="font-weight: 700; color: #A8B1C4">Spark</b><div style="font-size: 13px; color: #8C96AB">Marketing, on Pro</div></div><a href="#" style="font-size: 13px; font-weight: 700">Unlock</a></div>
+</div>
+</section>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; bottom: 0; height: 150px; background: linear-gradient(to top, #0A0F1A 35%, rgba(10,15,26,0)); pointer-events: none"></div>
+<div style="position: absolute; left: 14px; right: 14px; bottom: 100px; display: flex; gap: 6px; overflow: hidden">
+<button style="flex: none; height: 34px; padding: 0 14px; border-radius: 17px; border: 0.5px solid rgba(255,255,255,.14); background: rgba(30,40,62,.6); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: #E8ECF4; font-size: 13px">Who's in tomorrow?</button>
+<button style="flex: none; height: 34px; padding: 0 14px; border-radius: 17px; border: 0.5px solid rgba(255,255,255,.14); background: rgba(30,40,62,.6); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: #E8ECF4; font-size: 13px">This month's bills</button>
+</div>
+<div style="position: absolute; left: 14px; right: 14px; bottom: 24px; display: flex; gap: 10px; align-items: center">
+<nav aria-label="Main" onPointerDown="{{onBarDown}}" style="flex: 1; position: relative; height: 64px; box-sizing: border-box; padding: 6px; display: flex; border-radius: 32px; background: rgba(24,33,54,.55); backdrop-filter: blur(22px) saturate(180%); -webkit-backdrop-filter: blur(22px) saturate(180%); box-shadow: inset 0 1px 0 rgba(255,255,255,.16), inset 0 -1px 0 rgba(255,255,255,.04), 0 14px 34px rgba(0,0,0,.55); border: 0.5px solid rgba(255,255,255,.1); touch-action: none; user-select: none; cursor: grab">
+<div aria-hidden="true" style="position: absolute; top: 6px; bottom: 6px; left: 6px; right: 6px; pointer-events: none"><div style="position: absolute; top: 0; bottom: 0; left: 0; width: 25%; border-radius: 26px; background: {{pillBg}}; transform: {{pillT}}; transition: {{pillTr}}; box-shadow: inset 0 1px 0 rgba(255,255,255,.3), inset 0 -1px 2px rgba(79,227,181,.15), 0 6px 18px rgba(0,0,0,.4)"></div></div>
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+<button aria-current="{{t.current}}" onClick="{{t.pick}}" style="position: relative; flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: {{t.color}}; font-size: 10.5px; font-weight: {{t.weight}}; cursor: inherit; transition: color .25s">
+<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scale({{t.scale}}); transition: transform .22s cubic-bezier(.2,1.4,.3,1)"><path d="{{t.d}}"></path></svg>
+<span>{{t.label}}</span>
+<sc-if value="{{t.hasBadge}}" hint-placeholder-val="{{false}}"><span style="position: absolute; top: 4px; left: calc(50% + 5px); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #FF8A70; color: #0A0F1A; font-size: 10px; font-weight: 800; display: grid; place-items: center">{{t.badge}}</span></sc-if>
+</button>
+</sc-for>
+</nav>
+<button aria-label="Ask Orbit" style="width: 64px; height: 64px; flex: none; border-radius: 50%; border: 0; background: #4FE3B5; box-shadow: inset 0 1px 0 rgba(255,255,255,.5), 0 10px 30px -6px rgba(79,227,181,.5); color: #06231B; display: grid; place-items: center"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5a3 3 0 0 0-3 3V12a3 3 0 0 0 6 0V6.5a3 3 0 0 0-3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"></path></svg></button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { tab: 0, pos: null, stretch: 0, lift: false };
+    this.g = null;
+    const c = (v, a, b) => Math.max(a, Math.min(b, v));
+    this.listen = (on) => {
+      const w = window, f = on ? 'addEventListener' : 'removeEventListener';
+      w[f]('pointermove', this.onMove, true); w[f]('pointerup', this.onUp, true); w[f]('pointercancel', this.onUp, true);
+    };
+    this.onBarDown = (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      this.g = { kind: 'bar', left: r.left + 6, w: r.width - 12, x: e.clientX, t: performance.now(), v: 0 };
+      this.listen(true);
+      this.setState({ pos: this.barPos(e.clientX), lift: true, stretch: 0 });
+    };
+    this.barPos = (x) => c(((x - this.g.left) / this.g.w) * 4 - 0.5, 0, 3);
+    this.onPaneDown = (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      this.g = { kind: 'pane', x0: e.clientX, y0: e.clientY, w: e.currentTarget.getBoundingClientRect().width, x: e.clientX, t: performance.now(), v: 0, axis: null, start: this.state.tab };
+      this.listen(true);
+    };
+    this.onMove = (e) => {
+      const g = this.g;
+      if (!g) return;
+      const now = performance.now();
+      g.v = (e.clientX - g.x) / Math.max(1, now - g.t);
+      g.x = e.clientX; g.t = now;
+      if (g.kind === 'bar') { this.setState({ pos: this.barPos(e.clientX), stretch: Math.min(Math.abs(g.v) * 0.3, 0.38) }); return; }
+      const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+      if (!g.axis) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        g.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      }
+      if (g.axis !== 'x') return;
+      if (e.cancelable) e.preventDefault();
+      let p = g.start - dx / g.w;
+      if (p < 0) p /= 3;
+      if (p > 3) p = 3 + (p - 3) / 3;
+      this.setState({ pos: p, lift: true, stretch: Math.min(Math.abs(g.v) * 0.22, 0.3) });
+    };
+    this.onUp = () => {
+      const g = this.g;
+      this.g = null;
+      this.listen(false);
+      if (!g || this.state.pos == null) return;
+      let t = Math.round(this.state.pos);
+      if (g.kind === 'pane') {
+        if (g.v < -0.3) t = g.start + 1;
+        else if (g.v > 0.3) t = g.start - 1;
+      }
+      this.setState({ tab: c(t, 0, 3), pos: null, stretch: 0, lift: false });
+    };
+    this.go = (i) => this.setState({ tab: i, pos: null, stretch: 0, lift: false });
+  }
+  componentWillUnmount() { this.listen(false); }
+  renderVals() {
+    const T = this.theme();
+    const live = this.state.pos != null;
+    const p = live ? this.state.pos : this.state.tab;
+    const pc = Math.max(0, Math.min(3, p));
+    const near = Math.round(pc);
+    const ICONS = [
+      ['Today', 'M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10'],
+      ['Inbox', 'M4 13.5 6.5 5h11L20 13.5M4 13.5V19h16v-5.5M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20'],
+      ['Money', 'M3 6.5h18v11H3zM12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 1 0 0-5.2M6.5 9.5v5M17.5 9.5v5'],
+      ['Crew', 'M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 1 0 0-4.8M3.5 12a8.5 8.5 0 0 1 14.6-5.9M20.5 12a8.5 8.5 0 0 1-14.6 5.9M19.5 5.5h.01M4.5 18.5h.01'],
+    ].map(([label, d], i) => {
+      const k = Math.max(0, 1 - Math.abs(i - pc));
+      const sc = live ? 1 + 0.24 * k : 1;
+      return { label, d, color: i === near ? T.on : T.off, weight: i === near ? 650 : 500, scale: sc, current: i === this.state.tab ? 'page' : null, badge: T.badges[i] || 0, hasBadge: !!T.badges[i], pick: () => this.go(i) };
+    });
+    const sx = 1 + this.state.stretch, sy = this.state.lift ? 1.1 : 1;
+    return Object.assign({
+      tabs: ICONS,
+      trackX: -(p * 25),
+      trackTr: live ? 'none' : 'transform .62s cubic-bezier(.2,1.18,.32,1)',
+      pillT: 'translateX(' + (pc * 100) + '%) scale(' + (sx + (this.state.lift ? 0.06 : 0)) + ',' + sy + ')',
+      pillTr: live ? 'transform .14s ease-out, background .2s' : 'transform .58s cubic-bezier(.2,1.5,.3,1), background .3s',
+      pillBg: this.state.lift ? T.pillLift : T.pill,
+      c0: near === 0 ? 'on' : '', c1: near === 1 ? 'on' : '', c2: near === 2 ? 'on' : '', c3: near === 3 ? 'on' : '',
+      onBarDown: this.onBarDown, onPaneDown: this.onPaneDown,
+      goToday: () => this.go(0), goInbox: () => this.go(1), goMoney: () => this.go(2), goCrew: () => this.go(3),
+    }, T.extra || {});
+  }
+  theme() {
+    return { on: '#FFFFFF', off: '#8C96AB', pill: 'rgba(79,227,181,.16)', pillLift: 'rgba(79,227,181,.26)', badges: [0, 2, 0, 0] };
+  }
+}
+</script>
+</body>
+</html>

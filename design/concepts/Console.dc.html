@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit — Console</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#0F766E}a:hover{color:#0B5550}
+.pane{scrollbar-width:none}.pane::-webkit-scrollbar{display:none}
+.rv{opacity:0;transform:translateX(14px);transition:opacity .4s ease,transform .6s cubic-bezier(.2,1,.3,1)}
+.on .rv{opacity:1;transform:none}
+.on .rv:nth-child(2){transition-delay:.04s}.on .rv:nth-child(3){transition-delay:.08s}.on .rv:nth-child(4){transition-delay:.12s}.on .rv:nth-child(5){transition-delay:.16s}.on .rv:nth-child(6){transition-delay:.2s}
+.blk{transform:scaleY(0);transform-origin:bottom;transition:transform .6s cubic-bezier(.2,1.3,.3,1)}.on .blk{transform:none}
+@keyframes sweep{from{opacity:.35}to{opacity:1}}
+.now{animation:sweep 1.2s ease-in-out infinite alternate}
+button{font-family:inherit}button:focus-visible,a:focus-visible{outline:2px solid #0F766E;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.rv{opacity:1;transform:none}.blk{transform:none}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F7F7F5; color: #17181A; font-family: 'IBM Plex Sans', Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.4">
+<div style="position: absolute; top: 0; left: 0; height: 100%; width: 400%; display: flex; transform: translateX({{trackX}}%); transition: {{trackTr}}; will-change: transform" onPointerDown="{{onPaneDown}}">
+
+<section class="pane {{c0}}" aria-label="Today" style="width: 25%; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 52px 16px 130px; touch-action: pan-y; user-select: none">
+<header class="rv" style="display: flex; align-items: center; gap: 8px">
+<button style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px 0 4px; border: 1px solid #E4E2DD; border-radius: 8px; background: #fff; font-weight: 600; font-size: 14px; color: inherit"><span style="width: 24px; height: 24px; border-radius: 6px; background: #17181A; color: #fff; display: grid; place-items: center; font-size: 12px">G</span>Glow Studio<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 4l3 3 3-3" fill="none" stroke="#63656B" stroke-width="1.5"></path></svg></button>
+<label style="flex: 1; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; border: 1px solid #E4E2DD; border-radius: 8px; background: #fff; color: #63656B; font-size: 13px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input aria-label="Search" placeholder="Search" style="border: 0; outline: 0; background: none; font: inherit; width: 100%; color: #17181A"></label>
+</header>
+<div class="rv" style="margin-top: 14px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: #fff; border: 1px solid #E4E2DD; border-radius: 10px">
+<div style="padding: 10px"><div style="font-size: 11px; color: #63656B">Money</div><div style="font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 500">₹2,100</div></div>
+<div style="padding: 10px; border-left: 1px solid #EEECE8"><div style="font-size: 11px; color: #63656B">Bookings</div><div style="font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 500">9</div></div>
+<div style="padding: 10px; border-left: 1px solid #EEECE8"><div style="font-size: 11px; color: #63656B">Waiting</div><div style="font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 500; color: #B45309">2</div></div>
+<div style="padding: 10px; border-left: 1px solid #EEECE8"><div style="font-size: 11px; color: #63656B">Leads</div><div style="font-family: 'IBM Plex Mono', monospace; font-size: 16px; font-weight: 500">2</div></div>
+</div>
+<div class="rv" style="margin-top: 16px; background: #fff; border: 1px solid #E4E2DD; border-radius: 10px; padding: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline"><b style="font-size: 13px">Today's chairs</b><span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #63656B">9 BOOKED · NOW 18:10</span></div>
+<div style="position: relative; height: 64px; margin-top: 10px; border-bottom: 1px solid #E4E2DD">
+<span class="blk" style="position: absolute; bottom: 0; left: 0%; width: 6.5%; height: 70%; background: #CDE7E4; border-radius: 3px 3px 0 0"></span>
+<span class="blk" style="position: absolute; bottom: 0; left: 13.6%; width: 6.5%; height: 70%; background: #CDE7E4; border-radius: 3px 3px 0 0; transition-delay: .04s"></span>
+<span class="blk" style="position: absolute; bottom: 0; left: 18.2%; width: 6.5%; height: 45%; background: #9DD0CA; border-radius: 3px 3px 0 0; transition-delay: .08s"></span>
+<span class="blk" style="position: absolute; bottom: 0; left: 31.8%; width: 6.5%; height: 70%; background: #CDE7E4; border-radius: 3px 3px 0 0; transition-delay: .12s"></span>
+<span class="blk" style="position: absolute; bottom: 0; left: 45.5%; width: 6.5%; height: 70%; background: #CDE7E4; border-radius: 3px 3px 0 0; transition-delay: .16s"></span>
+<span class="blk" style="position: absolute; bottom: 0; left: 59.1%; width: 6.5%; height: 70%; background: #CDE7E4; border-radius: 3px 3px 0 0; transition-delay: .2s"></span>
+<span class="blk" style="position: absolute; bottom: 0; left: 63.6%; width: 6.5%; height: 45%; background: #9DD0CA; border-radius: 3px 3px 0 0; transition-delay: .24s"></span>
+<span class="blk" style="position: absolute; bottom: 0; left: 86.4%; width: 6.5%; height: 70%; background: #0F766E; border-radius: 3px 3px 0 0; transition-delay: .28s"></span>
+<span class="blk" style="position: absolute; bottom: 0; left: 90.9%; width: 6.5%; height: 45%; background: #0F766E; border-radius: 3px 3px 0 0; transition-delay: .32s"></span>
+<span class="now" style="position: absolute; top: -4px; bottom: -4px; left: 83.3%; width: 2px; background: #B45309"></span>
+</div>
+<div style="display: flex; justify-content: space-between; font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: #63656B; margin-top: 4px"><span>09</span><span>11</span><span>13</span><span>15</span><span>17</span><span>19</span><span>20</span></div>
+</div>
+<div class="rv" style="margin-top: 16px">
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px"><b style="font-size: 13px">Queue</b><div style="display: flex; gap: 4px; font-size: 12px"><span style="padding: 3px 8px; border-radius: 6px; background: #17181A; color: #fff">Mine 2</span><span style="padding: 3px 8px; border-radius: 6px; border: 1px solid #E4E2DD; color: #3A3C40">Crew 3</span></div></div>
+<div style="background: #fff; border: 1px solid #E4E2DD; border-radius: 10px; overflow: hidden">
+<div style="display: grid; grid-template-columns: 84px 1fr 34px; gap: 8px; align-items: center; padding: 11px 12px; border-bottom: 1px solid #EEECE8"><span style="font-size: 11px; font-weight: 600; color: #B45309; background: #FEF3E2; border-radius: 5px; padding: 2px 6px; text-align: center">Approve</span><span><b style="font-weight: 600">Reply to 2★ review</b><span style="display: block; font-size: 12px; color: #63656B">Google · drafted by Nudge</span></span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #63656B">1h</span></div>
+<div style="display: grid; grid-template-columns: 84px 1fr 34px; gap: 8px; align-items: center; padding: 11px 12px; border-bottom: 1px solid #EEECE8"><span style="font-size: 11px; font-weight: 600; color: #B45309; background: #FEF3E2; border-radius: 5px; padding: 2px 6px; text-align: center">Decide</span><span><b style="font-weight: 600">Priya · sister discount</b><span style="display: block; font-size: 12px; color: #63656B">WhatsApp · handed over by Aria</span></span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #63656B">13m</span></div>
+<div style="display: grid; grid-template-columns: 84px 1fr 34px; gap: 8px; align-items: center; padding: 11px 12px; border-bottom: 1px solid #EEECE8"><span style="font-size: 11px; font-weight: 600; color: #1D4ED8; background: #E8EEFD; border-radius: 5px; padding: 2px 6px; text-align: center">In progress</span><span><b style="font-weight: 600">Pooja · WhatsApp</b><span style="display: block; font-size: 12px; color: #63656B">Aria replying</span></span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #63656B">now</span></div>
+<div style="display: grid; grid-template-columns: 84px 1fr 34px; gap: 8px; align-items: center; padding: 11px 12px"><span style="font-size: 11px; font-weight: 600; color: #0F766E; background: #E3F3F1; border-radius: 5px; padding: 2px 6px; text-align: center">Done</span><span><b style="font-weight: 600">7 reminders sent</b><span style="display: block; font-size: 12px; color: #63656B">Nudge · for tomorrow</span></span><span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #63656B">1h</span></div>
+</div>
+</div>
+</section>
+
+<section class="pane {{c1}}" aria-label="Inbox" style="width: 25%; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 52px 16px 130px; touch-action: pan-y; user-select: none">
+<div class="rv" style="display: flex; justify-content: space-between; align-items: center"><h1 style="margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em">Inbox</h1><span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #63656B">6 OPEN · 2 NEED YOU</span></div>
+<div class="rv" style="margin-top: 12px; display: flex; gap: 6px; overflow: hidden; font-size: 12px"><span style="padding: 5px 10px; border-radius: 6px; background: #17181A; color: #fff">All</span><span style="padding: 5px 10px; border-radius: 6px; border: 1px solid #E4E2DD; background: #fff">WhatsApp</span><span style="padding: 5px 10px; border-radius: 6px; border: 1px solid #E4E2DD; background: #fff">Instagram</span><span style="padding: 5px 10px; border-radius: 6px; border: 1px solid #E4E2DD; background: #fff">Website</span></div>
+<div class="rv" style="margin-top: 12px; background: #fff; border: 1px solid #E4E2DD; border-radius: 10px; overflow: hidden">
+<div style="display: grid; grid-template-columns: 1fr auto; padding: 8px 12px; border-bottom: 1px solid #EEECE8; font-size: 11px; color: #63656B; background: #FBFBFA"><span>CONTACT · LAST MESSAGE</span><span>STATUS</span></div>
+<div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 11px 12px; border-bottom: 1px solid #EEECE8"><span style="min-width: 0"><b style="font-weight: 600">Priya Nair</b> <span style="font-size: 11px; color: #63656B">WA · 13m</span><span style="display: block; font-size: 13px; color: #3A3C40; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Can I get a discount if I book for my sister too?</span></span><span style="align-self: center; font-size: 11px; font-weight: 600; color: #B45309">You</span></div>
+<div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 11px 12px; border-bottom: 1px solid #EEECE8"><span><b style="font-weight: 600">Kiran Gowda</b> <span style="font-size: 11px; color: #63656B">WA · 16m</span><span style="display: block; font-size: 13px; color: #3A3C40">Do you have parking near your place?</span></span><span style="align-self: center; font-size: 11px; font-weight: 600; color: #B45309">You</span></div>
+<div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 11px 12px; border-bottom: 1px solid #EEECE8"><span><b style="font-weight: 600">Pooja Hegde</b> <span style="font-size: 11px; color: #63656B">WA · now</span><span style="display: block; font-size: 13px; color: #3A3C40">Aria is replying…</span></span><span style="align-self: center; font-size: 11px; font-weight: 600; color: #1D4ED8">Aria</span></div>
+<div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 11px 12px; border-bottom: 1px solid #EEECE8"><span><b style="font-weight: 600">Arjun Reddy</b> <span style="font-size: 11px; color: #63656B">IG · 1h</span><span style="display: block; font-size: 13px; color: #3A3C40">Lead · hair colour</span></span><span style="align-self: center; font-size: 11px; font-weight: 600; color: #0F766E">New</span></div>
+<div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 11px 12px; border-bottom: 1px solid #EEECE8"><span><b style="font-weight: 600">Divya Shetty</b> <span style="font-size: 11px; color: #63656B">IG · 2h</span><span style="display: block; font-size: 13px; color: #3A3C40">Prices sent by Aria</span></span><span style="align-self: center; font-size: 11px; color: #63656B">Closed</span></div>
+<div style="display: grid; grid-template-columns: 1fr auto; gap: 8px; padding: 11px 12px"><span><b style="font-weight: 600">Lakshmi Iyer</b> <span style="font-size: 11px; color: #63656B">WA · 3h</span><span style="display: block; font-size: 13px; color: #3A3C40">Review request sent by Nudge</span></span><span style="align-self: center; font-size: 11px; color: #63656B">Closed</span></div>
+</div>
+</section>
+
+<section class="pane {{c2}}" aria-label="Money" style="width: 25%; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 52px 16px 130px; touch-action: pan-y; user-select: none">
+<div class="rv" style="display: flex; justify-content: space-between; align-items: center"><h1 style="margin: 0; font-size: 22px; font-weight: 700">Money</h1><span style="font-size: 12px; border: 1px solid #E4E2DD; background: #fff; border-radius: 6px; padding: 4px 8px">Dec 2026</span></div>
+<div class="rv" style="margin-top: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #fff; border: 1px solid #E4E2DD; border-radius: 10px">
+<div style="padding: 10px"><div style="font-size: 11px; color: #63656B">Revenue</div><div style="font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 500">49,650</div></div>
+<div style="padding: 10px; border-left: 1px solid #EEECE8"><div style="font-size: 11px; color: #63656B">Expenses</div><div style="font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 500">29,199</div></div>
+<div style="padding: 10px; border-left: 1px solid #EEECE8"><div style="font-size: 11px; color: #63656B">Profit</div><div style="font-family: 'IBM Plex Mono', monospace; font-size: 15px; font-weight: 600; color: #0F766E">20,451</div></div>
+</div>
+<div class="rv" style="margin-top: 14px; background: #fff; border: 1px solid #E4E2DD; border-radius: 10px; overflow: hidden; font-size: 13px">
+<div style="display: grid; grid-template-columns: 1fr 52px 64px; gap: 6px; padding: 8px 12px; background: #FBFBFA; border-bottom: 1px solid #EEECE8; font-size: 11px; color: #63656B"><span>VENDOR</span><span style="text-align: right">GST</span><span style="text-align: right">TOTAL ₹</span></div>
+<div style="display: grid; grid-template-columns: 1fr 52px 64px; gap: 6px; padding: 10px 12px; border-bottom: 1px solid #EEECE8"><span>Prestige Estates<span style="display: block; font-size: 11px; color: #63656B">Rent · 05 Dec</span></span><span style="text-align: right; font-family: 'IBM Plex Mono', monospace; color: #63656B">—</span><span style="text-align: right; font-family: 'IBM Plex Mono', monospace">18,000</span></div>
+<div style="display: grid; grid-template-columns: 1fr 52px 64px; gap: 6px; padding: 10px 12px; border-bottom: 1px solid #EEECE8"><span>Sharma Beauty Supplies<span style="display: block; font-size: 11px; color: #63656B">Supplies · 03 Dec</span></span><span style="text-align: right; font-family: 'IBM Plex Mono', monospace">900</span><span style="text-align: right; font-family: 'IBM Plex Mono', monospace">5,900</span></div>
+<div style="display: grid; grid-template-columns: 1fr 52px 64px; gap: 6px; padding: 10px 12px; border-bottom: 1px solid #EEECE8"><span>BESCOM<span style="display: block; font-size: 11px; color: #63656B">Electricity · 08 Dec</span></span><span style="text-align: right; font-family: 'IBM Plex Mono', monospace; color: #63656B">—</span><span style="text-align: right; font-family: 'IBM Plex Mono', monospace">4,120</span></div>
+<div style="display: grid; grid-template-columns: 1fr 52px 64px; gap: 6px; padding: 10px 12px"><span>Airtel Xstream<span style="display: block; font-size: 11px; color: #63656B">Internet · 12 Dec</span></span><span style="text-align: right; font-family: 'IBM Plex Mono', monospace">180</span><span style="text-align: right; font-family: 'IBM Plex Mono', monospace">1,179</span></div>
+</div>
+<div class="rv" style="margin-top: 12px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px">
+<button style="height: 40px; border-radius: 8px; border: 0; background: #17181A; color: #fff; font-weight: 600; font-size: 13px">Scan bill</button>
+<button style="height: 40px; border-radius: 8px; border: 1px solid #E4E2DD; background: #fff; font-size: 13px">Add sale</button>
+<button style="height: 40px; border-radius: 8px; border: 1px solid #E4E2DD; background: #fff; font-size: 13px">Invoice</button>
+</div>
+</section>
+
+<section class="pane {{c3}}" aria-label="Crew" style="width: 25%; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 52px 16px 130px; touch-action: pan-y; user-select: none">
+<div class="rv" style="display: flex; justify-content: space-between; align-items: center"><h1 style="margin: 0; font-size: 22px; font-weight: 700">Crew</h1><span style="font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #63656B">2 ACTIVE · 1H SAVED</span></div>
+<p class="rv" style="margin: 6px 0 0; font-size: 13px; color: #63656B">Choose what each helper may do without asking you.</p>
+<div class="rv" style="margin-top: 12px; background: #fff; border: 1px solid #E4E2DD; border-radius: 10px; overflow: hidden">
+<div style="display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 12px; border-bottom: 1px solid #EEECE8"><span style="width: 30px; height: 30px; border-radius: 8px; background: #E8EEFD; color: #1D4ED8; display: grid; place-items: center; font-weight: 700">A</span><span><b style="font-weight: 600">Aria</b> <span style="font-size: 11px; color: #1D4ED8">● working</span><span style="display: block; font-size: 12px; color: #63656B">Books and answers on 4 channels</span></span><button aria-label="Aria acts without asking" aria-pressed="true" style="width: 38px; height: 22px; border-radius: 11px; border: 0; background: #0F766E; position: relative"><span style="position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff"></span></button></div>
+<div style="display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 12px; border-bottom: 1px solid #EEECE8"><span style="width: 30px; height: 30px; border-radius: 8px; background: #FEF3E2; color: #B45309; display: grid; place-items: center; font-weight: 700">N</span><span><b style="font-weight: 600">Nudge</b> <span style="font-size: 11px; color: #1D4ED8">● working</span><span style="display: block; font-size: 12px; color: #63656B">Reminders, reviews, win-backs</span></span><button aria-label="Nudge acts without asking" aria-pressed="true" style="width: 38px; height: 22px; border-radius: 11px; border: 0; background: #0F766E; position: relative"><span style="position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff"></span></button></div>
+<div style="display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 12px; border-bottom: 1px solid #EEECE8"><span style="width: 30px; height: 30px; border-radius: 8px; background: #E3F3F1; color: #0F766E; display: grid; place-items: center; font-weight: 700">L</span><span><b style="font-weight: 600">Ledger</b><span style="display: block; font-size: 12px; color: #63656B">Invoices and payment links</span></span><button aria-label="Ledger acts without asking" aria-pressed="false" style="width: 38px; height: 22px; border-radius: 11px; border: 0; background: #D6D4CF; position: relative"><span style="position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff"></span></button></div>
+<div style="display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 12px; border-bottom: 1px solid #EEECE8"><span style="width: 30px; height: 30px; border-radius: 8px; background: #F1F0EC; color: #17181A; display: grid; place-items: center; font-weight: 700">K</span><span><b style="font-weight: 600">Khata</b><span style="display: block; font-size: 12px; color: #63656B">Reads bills, keeps the books</span></span><button aria-label="Khata acts without asking" aria-pressed="true" style="width: 38px; height: 22px; border-radius: 11px; border: 0; background: #0F766E; position: relative"><span style="position: absolute; top: 2px; right: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff"></span></button></div>
+<div style="display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 12px"><span style="width: 30px; height: 30px; border-radius: 8px; background: #F1F0EC; color: #17181A; display: grid; place-items: center; font-weight: 700">V</span><span><b style="font-weight: 600">Vox</b><span style="display: block; font-size: 12px; color: #63656B">Answers the phone</span></span><button aria-label="Vox acts without asking" aria-pressed="false" style="width: 38px; height: 22px; border-radius: 11px; border: 0; background: #D6D4CF; position: relative"><span style="position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff"></span></button></div>
+</div>
+</section>
+</div>
+
+<div style="position: absolute; left: 14px; right: 14px; bottom: 24px; display: flex; gap: 10px; align-items: center">
+<nav aria-label="Main" onPointerDown="{{onBarDown}}" style="flex: 1; position: relative; height: 62px; box-sizing: border-box; padding: 6px; display: flex; border-radius: 20px; background: rgba(255,255,255,.62); backdrop-filter: blur(18px) saturate(180%); -webkit-backdrop-filter: blur(18px) saturate(180%); box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(23,24,26,.06), 0 12px 28px -8px rgba(23,24,26,.22); touch-action: none; user-select: none; cursor: grab">
+<div aria-hidden="true" style="position: absolute; top: 6px; bottom: 6px; left: 6px; right: 6px; pointer-events: none"><div style="position: absolute; top: 0; bottom: 0; left: 0; width: 25%; border-radius: 14px; background: {{pillBg}}; transform: {{pillT}}; transition: {{pillTr}}; box-shadow: inset 0 1px 0 rgba(255,255,255,.6)"></div></div>
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+<button aria-current="{{t.current}}" onClick="{{t.pick}}" style="position: relative; flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: {{t.color}}; font-size: 10.5px; font-weight: {{t.weight}}; cursor: inherit; transition: color .25s">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scale({{t.scale}}); transition: transform .22s cubic-bezier(.2,1.4,.3,1)"><path d="{{t.d}}"></path></svg>
+<span>{{t.label}}</span>
+<sc-if value="{{t.hasBadge}}" hint-placeholder-val="{{false}}"><span style="position: absolute; top: 3px; left: calc(50% + 5px); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 5px; background: #B45309; color: #fff; font-family: 'IBM Plex Mono', monospace; font-size: 10px; display: grid; place-items: center">{{t.badge}}</span></sc-if>
+</button>
+</sc-for>
+</nav>
+<button aria-label="Ask Orbit" style="width: 62px; height: 62px; flex: none; border-radius: 20px; border: 0; background: #17181A; box-shadow: inset 0 1px 0 rgba(255,255,255,.2), 0 12px 28px -8px rgba(23,24,26,.45); color: #fff; display: grid; place-items: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5a3 3 0 0 0-3 3V12a3 3 0 0 0 6 0V6.5a3 3 0 0 0-3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"></path></svg></button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { tab: 0, pos: null, stretch: 0, lift: false };
+    this.g = null;
+    const c = (v, a, b) => Math.max(a, Math.min(b, v));
+    this.listen = (on) => {
+      const w = window, f = on ? 'addEventListener' : 'removeEventListener';
+      w[f]('pointermove', this.onMove, true); w[f]('pointerup', this.onUp, true); w[f]('pointercancel', this.onUp, true);
+    };
+    this.onBarDown = (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      this.g = { kind: 'bar', left: r.left + 6, w: r.width - 12, x: e.clientX, t: performance.now(), v: 0 };
+      this.listen(true);
+      this.setState({ pos: this.barPos(e.clientX), lift: true, stretch: 0 });
+    };
+    this.barPos = (x) => c(((x - this.g.left) / this.g.w) * 4 - 0.5, 0, 3);
+    this.onPaneDown = (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      this.g = { kind: 'pane', x0: e.clientX, y0: e.clientY, w: e.currentTarget.getBoundingClientRect().width, x: e.clientX, t: performance.now(), v: 0, axis: null, start: this.state.tab };
+      this.listen(true);
+    };
+    this.onMove = (e) => {
+      const g = this.g;
+      if (!g) return;
+      const now = performance.now();
+      g.v = (e.clientX - g.x) / Math.max(1, now - g.t);
+      g.x = e.clientX; g.t = now;
+      if (g.kind === 'bar') { this.setState({ pos: this.barPos(e.clientX), stretch: Math.min(Math.abs(g.v) * 0.3, 0.38) }); return; }
+      const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+      if (!g.axis) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        g.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      }
+      if (g.axis !== 'x') return;
+      if (e.cancelable) e.preventDefault();
+      let p = g.start - dx / g.w;
+      if (p < 0) p /= 3;
+      if (p > 3) p = 3 + (p - 3) / 3;
+      this.setState({ pos: p, lift: true, stretch: Math.min(Math.abs(g.v) * 0.22, 0.3) });
+    };
+    this.onUp = () => {
+      const g = this.g;
+      this.g = null;
+      this.listen(false);
+      if (!g || this.state.pos == null) return;
+      let t = Math.round(this.state.pos);
+      if (g.kind === 'pane') {
+        if (g.v < -0.3) t = g.start + 1;
+        else if (g.v > 0.3) t = g.start - 1;
+      }
+      this.setState({ tab: c(t, 0, 3), pos: null, stretch: 0, lift: false });
+    };
+    this.go = (i) => this.setState({ tab: i, pos: null, stretch: 0, lift: false });
+  }
+  componentWillUnmount() { this.listen(false); }
+  renderVals() {
+    const T = this.theme();
+    const live = this.state.pos != null;
+    const p = live ? this.state.pos : this.state.tab;
+    const pc = Math.max(0, Math.min(3, p));
+    const near = Math.round(pc);
+    const ICONS = [
+      ['Today', 'M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10'],
+      ['Inbox', 'M4 13.5 6.5 5h11L20 13.5M4 13.5V19h16v-5.5M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20'],
+      ['Money', 'M3 6.5h18v11H3zM12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 1 0 0-5.2M6.5 9.5v5M17.5 9.5v5'],
+      ['Crew', 'M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 1 0 0-4.8M3.5 12a8.5 8.5 0 0 1 14.6-5.9M20.5 12a8.5 8.5 0 0 1-14.6 5.9M19.5 5.5h.01M4.5 18.5h.01'],
+    ].map(([label, d], i) => {
+      const k = Math.max(0, 1 - Math.abs(i - pc));
+      const sc = live ? 1 + 0.24 * k : 1;
+      return { label, d, color: i === near ? T.on : T.off, weight: i === near ? 650 : 500, scale: sc, current: i === this.state.tab ? 'page' : null, badge: T.badges[i] || 0, hasBadge: !!T.badges[i], pick: () => this.go(i) };
+    });
+    const sx = 1 + this.state.stretch, sy = this.state.lift ? 1.1 : 1;
+    return Object.assign({
+      tabs: ICONS,
+      trackX: -(p * 25),
+      trackTr: live ? 'none' : 'transform .62s cubic-bezier(.2,1.18,.32,1)',
+      pillT: 'translateX(' + (pc * 100) + '%) scale(' + (sx + (this.state.lift ? 0.06 : 0)) + ',' + sy + ')',
+      pillTr: live ? 'transform .14s ease-out, background .2s' : 'transform .58s cubic-bezier(.2,1.5,.3,1), background .3s',
+      pillBg: this.state.lift ? T.pillLift : T.pill,
+      c0: near === 0 ? 'on' : '', c1: near === 1 ? 'on' : '', c2: near === 2 ? 'on' : '', c3: near === 3 ? 'on' : '',
+      onBarDown: this.onBarDown, onPaneDown: this.onPaneDown,
+      goToday: () => this.go(0), goInbox: () => this.go(1), goMoney: () => this.go(2), goCrew: () => this.go(3),
+    }, T.extra || {});
+  }
+  theme() {
+    return { on: '#0F766E', off: '#4A4C52', pill: 'rgba(15,118,110,.11)', pillLift: 'rgba(15,118,110,.18)', badges: [0, 2, 0, 0] };
+  }
+}
+</script>
+</body>
+</html>

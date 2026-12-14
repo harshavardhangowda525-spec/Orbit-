@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit — Paper</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Inter+Tight:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#B8391A}a:hover{color:#8E2A12}
+.pane{scrollbar-width:none}.pane::-webkit-scrollbar{display:none}
+.rv{opacity:0;transform:translateY(18px);transition:opacity .5s ease,transform .75s cubic-bezier(.2,1,.3,1)}
+.on .rv{opacity:1;transform:none}
+.on .rv:nth-child(2){transition-delay:.05s}.on .rv:nth-child(3){transition-delay:.1s}.on .rv:nth-child(4){transition-delay:.15s}.on .rv:nth-child(5){transition-delay:.2s}.on .rv:nth-child(6){transition-delay:.25s}.on .rv:nth-child(7){transition-delay:.3s}
+.gr{transform:scaleX(0);transform-origin:left;transition:transform 1s cubic-bezier(.2,1,.3,1) .25s}.on .gr{transform:none}
+.ink{stroke-dasharray:420;stroke-dashoffset:420;transition:stroke-dashoffset 1.4s cubic-bezier(.3,.8,.2,1) .3s}.on .ink{stroke-dashoffset:0}
+@keyframes ping{0%{box-shadow:0 0 0 0 rgba(47,107,63,.5)}100%{box-shadow:0 0 0 7px rgba(47,107,63,0)}}
+.live{animation:ping 1.6s ease-out infinite}
+button{font-family:inherit}button:focus-visible,a:focus-visible{outline:2px solid #B8391A;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}.rv{opacity:1;transform:none}.gr{transform:none}.ink{stroke-dashoffset:0}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #F3EFE6; color: #1B1A17; font-family: 'Inter Tight', Inter, system-ui, sans-serif; font-size: 14px; line-height: 1.45">
+<div style="position: absolute; top: 0; left: 0; height: 100%; width: 400%; display: flex; transform: translateX({{trackX}}%); transition: {{trackTr}}; will-change: transform" onPointerDown="{{onPaneDown}}">
+
+<section class="pane {{c0}}" aria-label="Today" style="width: 25%; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 54px 22px 130px; touch-action: pan-y; user-select: none">
+<header class="rv" style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #6B665C; border-bottom: 1px solid #1B1A17; padding-bottom: 8px">
+<span style="display: flex; align-items: center; gap: 7px; color: #1B1A17; font-weight: 600"><svg width="18" height="18" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="10" fill="none" stroke="#1B1A17" stroke-width="1.6"></circle><circle cx="13" cy="13" r="4" fill="#1B1A17"></circle><circle cx="21.6" cy="8" r="2.4" fill="#B8391A"></circle></svg>Glow Studio</span>
+<span>Indiranagar, Bengaluru</span>
+</header>
+<div class="rv" style="margin-top: 18px">
+<div style="font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #6B665C">Monday</div>
+<h1 style="margin: 2px 0 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 52px; line-height: 0.95; letter-spacing: -0.01em">14 December</h1>
+<p style="margin: 14px 0 0; font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-size: 21px; line-height: 1.25; color: #3A3731">Good evening, Meera. A bad review needs your reply — everything else is on track.</p>
+</div>
+<div class="rv" style="margin-top: 22px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid #1B1A17; border-bottom: 1px solid #D9D2C3">
+<div style="padding: 12px 0"><div style="font-family: 'Instrument Serif', Georgia, serif; font-size: 32px; line-height: 1">₹2,100</div><div style="font-size: 12px; color: #6B665C; margin-top: 4px">taken today</div></div>
+<div style="padding: 12px 0 12px 14px; border-left: 1px solid #D9D2C3"><div style="font-family: 'Instrument Serif', Georgia, serif; font-size: 32px; line-height: 1">9</div><div style="font-size: 12px; color: #6B665C; margin-top: 4px">bookings</div></div>
+<div style="padding: 12px 0 12px 14px; border-left: 1px solid #D9D2C3"><div style="font-family: 'Instrument Serif', Georgia, serif; font-size: 32px; line-height: 1; color: #B8391A">2</div><div style="font-size: 12px; color: #6B665C; margin-top: 4px">need you</div></div>
+</div>
+<div class="rv" style="margin-top: 22px">
+<h2 style="margin: 0 0 10px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #6B665C; font-weight: 600">For you to decide</h2>
+<article style="background: #FBF9F4; border: 1px solid #E2DCCF; border-radius: 4px; padding: 16px; box-shadow: 0 1px 0 #E2DCCF, 0 8px 20px -12px rgba(60,40,10,.25)">
+<div style="font-size: 12px; color: #B8391A; font-weight: 600">Google review · 2 stars</div>
+<p style="margin: 6px 0 12px; font-family: 'Instrument Serif', Georgia, serif; font-size: 22px; line-height: 1.15">Nudge has drafted a reply. Read it before it goes out.</p>
+<div style="display: flex; gap: 8px"><button style="height: 40px; padding: 0 16px; border-radius: 20px; border: 0; background: #1B1A17; color: #FBF9F4; font-weight: 600; font-size: 13px">Read the draft</button><button style="height: 40px; padding: 0 16px; border-radius: 20px; border: 1px solid #CFC7B6; background: none; color: #1B1A17; font-size: 13px">Write my own</button></div>
+</article>
+<article style="background: #FBF9F4; border: 1px solid #E2DCCF; border-radius: 4px; padding: 16px; margin-top: 10px; transform: rotate(-0.4deg)">
+<div style="font-size: 12px; color: #6B665C">Priya Nair · WhatsApp · 13 min ago</div>
+<p style="margin: 6px 0 0; font-family: 'Instrument Serif', Georgia, serif; font-size: 20px; line-height: 1.2">“Can I get a discount if I book for my sister too?”</p>
+<div style="margin-top: 8px; font-size: 12px; color: #6B665C">Aria passed this to you — discounts need your OK.</div>
+</article>
+</div>
+<div class="rv" style="margin-top: 24px">
+<h2 style="margin: 0 0 4px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #6B665C; font-weight: 600">This evening</h2>
+<div style="display: grid; grid-template-columns: 64px 1fr; font-size: 15px">
+<span style="font-family: 'Instrument Serif', Georgia, serif; font-size: 19px; padding: 9px 0; border-bottom: 1px solid #E2DCCF">6:30</span><span style="padding: 10px 0; border-bottom: 1px solid #E2DCCF">Kiran Gowda — beard trim <span style="color: #6B665C">with Ravi</span></span>
+<span style="font-family: 'Instrument Serif', Georgia, serif; font-size: 19px; padding: 9px 0; border-bottom: 1px solid #E2DCCF">7:00</span><span style="padding: 10px 0; border-bottom: 1px solid #E2DCCF">Anil Kumar — haircut <span style="color: #6B665C">with Ravi</span></span>
+<span style="font-family: 'Instrument Serif', Georgia, serif; font-size: 19px; padding: 9px 0">7:30</span><span style="padding: 10px 0">Sneha Rao — facial <span style="color: #6B665C">with Anjali</span></span>
+</div>
+</div>
+<div class="rv" style="margin-top: 20px; border-top: 1px solid #1B1A17; padding-top: 12px">
+<h2 style="margin: 0 0 8px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #6B665C; font-weight: 600">What the crew did</h2>
+<p style="margin: 0 0 8px"><span class="live" style="display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #2F6B3F; margin-right: 8px; vertical-align: 1px"></span><b>Aria</b> is replying to Pooja on WhatsApp.</p>
+<p style="margin: 0 0 8px; color: #3A3731"><b style="color: #1B1A17">Nudge</b> reminded 7 people about tomorrow.</p>
+<p style="margin: 0; color: #3A3731"><b style="color: #1B1A17">Ledger</b> collected ₹2,400 from 3 customers.</p>
+</div>
+</section>
+
+<section class="pane {{c1}}" aria-label="Inbox" style="width: 25%; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 54px 22px 130px; touch-action: pan-y; user-select: none">
+<h1 class="rv" style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 46px; line-height: 1">Letters</h1>
+<p class="rv" style="margin: 6px 0 0; color: #6B665C">Two people are waiting on you. Aria has the rest.</p>
+<div class="rv" style="margin-top: 18px; border-top: 1px solid #1B1A17">
+<div style="padding: 14px 0; border-bottom: 1px solid #E2DCCF"><div style="display: flex; justify-content: space-between; font-size: 12px; color: #B8391A; font-weight: 600"><span>WAITING · WHATSAPP</span><span>13 min</span></div><div style="font-weight: 600; margin-top: 4px">Priya Nair</div><div style="font-family: 'Instrument Serif', Georgia, serif; font-size: 18px; line-height: 1.25; color: #3A3731">Can I get a discount if I book for my sister too?</div></div>
+<div style="padding: 14px 0; border-bottom: 1px solid #E2DCCF"><div style="display: flex; justify-content: space-between; font-size: 12px; color: #B8391A; font-weight: 600"><span>WAITING · WHATSAPP</span><span>16 min</span></div><div style="font-weight: 600; margin-top: 4px">Kiran Gowda</div><div style="font-family: 'Instrument Serif', Georgia, serif; font-size: 18px; line-height: 1.25; color: #3A3731">Do you have parking near your place?</div></div>
+<div style="padding: 14px 0; border-bottom: 1px solid #E2DCCF"><div style="display: flex; justify-content: space-between; font-size: 12px; color: #2F6B3F; font-weight: 600"><span>ARIA IS REPLYING</span><span>now</span></div><div style="font-weight: 600; margin-top: 4px">Pooja Hegde</div></div>
+<div style="padding: 14px 0; border-bottom: 1px solid #E2DCCF"><div style="display: flex; justify-content: space-between; font-size: 12px; color: #6B665C; font-weight: 600"><span>NEW LEAD · INSTAGRAM</span><span>1 h</span></div><div style="font-weight: 600; margin-top: 4px">Arjun Reddy</div><div style="color: #3A3731">Interested in hair colour</div></div>
+<div style="padding: 14px 0"><div style="display: flex; justify-content: space-between; font-size: 12px; color: #6B665C; font-weight: 600"><span>ANSWERED · INSTAGRAM</span><span>2 h</span></div><div style="font-weight: 600; margin-top: 4px">Divya Shetty</div><div style="color: #3A3731">Aria sent the price list</div></div>
+</div>
+</section>
+
+<section class="pane {{c2}}" aria-label="Money" style="width: 25%; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 54px 22px 130px; touch-action: pan-y; user-select: none">
+<div class="rv" style="display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid #1B1A17; padding-bottom: 8px"><h1 style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 46px; line-height: 1">Khata</h1><span style="font-size: 12px; color: #6B665C">December 2026</span></div>
+<div class="rv" style="margin-top: 18px"><div style="font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #6B665C">Kept this month</div><div style="font-family: 'Instrument Serif', Georgia, serif; font-size: 64px; line-height: 1; color: #2F6B3F">₹20,451</div>
+<svg width="346" height="40" viewBox="0 0 346 40" aria-hidden="true" style="margin-top: 6px; display: block"><path class="ink" d="M2 30 C 40 28, 70 33, 110 24 S 180 26, 220 16 S 300 14, 344 6" fill="none" stroke="#1B1A17" stroke-width="1.4" stroke-linecap="round"></path></svg></div>
+<div class="rv" style="margin-top: 10px; display: grid; grid-template-columns: 1fr auto; row-gap: 0; font-size: 15px">
+<span style="padding: 10px 0; border-bottom: 1px solid #E2DCCF">Money in</span><span style="padding: 8px 0; border-bottom: 1px solid #E2DCCF; font-family: 'Instrument Serif', Georgia, serif; font-size: 21px">₹49,650</span>
+<span style="padding: 10px 0; border-bottom: 1px solid #1B1A17">Money out</span><span style="padding: 8px 0; border-bottom: 1px solid #1B1A17; font-family: 'Instrument Serif', Georgia, serif; font-size: 21px; color: #B8391A">− ₹29,199</span>
+</div>
+<div class="rv" style="margin-top: 22px">
+<h2 style="margin: 0 0 6px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #6B665C; font-weight: 600">Bills filed by Khata</h2>
+<div style="display: grid; grid-template-columns: 1fr auto; font-size: 14px">
+<span style="padding: 9px 0; border-bottom: 1px dashed #D9D2C3">Prestige Estates <span style="color: #6B665C">· rent · 5 Dec</span></span><span style="padding: 9px 0; border-bottom: 1px dashed #D9D2C3; font-variant-numeric: tabular-nums">₹18,000</span>
+<span style="padding: 9px 0; border-bottom: 1px dashed #D9D2C3">Sharma Beauty Supplies <span style="color: #6B665C">· GST</span></span><span style="padding: 9px 0; border-bottom: 1px dashed #D9D2C3; font-variant-numeric: tabular-nums">₹5,900</span>
+<span style="padding: 9px 0; border-bottom: 1px dashed #D9D2C3">BESCOM <span style="color: #6B665C">· electricity · 8 Dec</span></span><span style="padding: 9px 0; border-bottom: 1px dashed #D9D2C3; font-variant-numeric: tabular-nums">₹4,120</span>
+<span style="padding: 9px 0">Airtel Xstream <span style="color: #6B665C">· internet · 12 Dec</span></span><span style="padding: 9px 0; font-variant-numeric: tabular-nums">₹1,179</span>
+</div>
+</div>
+<div class="rv" style="margin-top: 18px; display: flex; gap: 8px"><button style="flex: 1; height: 46px; border-radius: 23px; border: 0; background: #1B1A17; color: #FBF9F4; font-weight: 600; font-size: 14px">Snap a bill</button><button style="flex: 1; height: 46px; border-radius: 23px; border: 1px solid #CFC7B6; background: none; color: #1B1A17; font-size: 14px">Write a sale</button></div>
+</section>
+
+<section class="pane {{c3}}" aria-label="Crew" style="width: 25%; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 54px 22px 130px; touch-action: pan-y; user-select: none">
+<h1 class="rv" style="margin: 0; font-family: 'Instrument Serif', Georgia, serif; font-weight: 400; font-size: 46px; line-height: 1">The crew</h1>
+<p class="rv" style="margin: 8px 0 0; font-family: 'Instrument Serif', Georgia, serif; font-style: italic; font-size: 19px; color: #3A3731">Saved you an hour today.</p>
+<div class="rv" style="margin-top: 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+<div style="background: #FBF9F4; border: 1px solid #E2DCCF; border-radius: 4px; padding: 14px"><div style="font-family: 'Instrument Serif', Georgia, serif; font-size: 26px">Aria</div><div style="font-size: 12px; color: #6B665C">Messages</div><div style="margin-top: 10px; font-size: 12px; color: #2F6B3F; font-weight: 600"><span class="live" style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #2F6B3F; margin-right: 6px"></span>Replying to Pooja</div></div>
+<div style="background: #FBF9F4; border: 1px solid #E2DCCF; border-radius: 4px; padding: 14px"><div style="font-family: 'Instrument Serif', Georgia, serif; font-size: 26px">Nudge</div><div style="font-size: 12px; color: #6B665C">Follow-ups</div><div style="margin-top: 10px; font-size: 12px; color: #2F6B3F; font-weight: 600"><span class="live" style="display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #2F6B3F; margin-right: 6px"></span>Sending reminders</div></div>
+<div style="background: #FBF9F4; border: 1px solid #E2DCCF; border-radius: 4px; padding: 14px"><div style="font-family: 'Instrument Serif', Georgia, serif; font-size: 26px">Ledger</div><div style="font-size: 12px; color: #6B665C">Invoices</div><div style="margin-top: 10px; font-size: 12px; color: #6B665C">₹2,400 collected</div></div>
+<div style="background: #FBF9F4; border: 1px solid #E2DCCF; border-radius: 4px; padding: 14px"><div style="font-family: 'Instrument Serif', Georgia, serif; font-size: 26px">Khata</div><div style="font-size: 12px; color: #6B665C">Books</div><div style="margin-top: 10px; font-size: 12px; color: #6B665C">4 bills filed</div></div>
+<div style="background: #FBF9F4; border: 1px solid #E2DCCF; border-radius: 4px; padding: 14px"><div style="font-family: 'Instrument Serif', Georgia, serif; font-size: 26px">Vox</div><div style="font-size: 12px; color: #6B665C">Phone</div><div style="margin-top: 10px; font-size: 12px; color: #6B665C">Waiting for calls</div></div>
+<div style="border: 1px dashed #CFC7B6; border-radius: 4px; padding: 14px"><div style="font-family: 'Instrument Serif', Georgia, serif; font-size: 26px; color: #6B665C">Spark</div><div style="font-size: 12px; color: #6B665C">Marketing</div><a href="#" style="display: inline-block; margin-top: 10px; font-size: 12px; font-weight: 600">Join on Pro →</a></div>
+</div>
+</section>
+</div>
+
+<div style="position: absolute; left: 14px; right: 14px; bottom: 24px; display: flex; gap: 10px; align-items: center">
+<nav aria-label="Main" onPointerDown="{{onBarDown}}" style="flex: 1; position: relative; height: 64px; box-sizing: border-box; padding: 6px; display: flex; border-radius: 32px; background: rgba(251,249,244,.55); backdrop-filter: blur(20px) saturate(180%); -webkit-backdrop-filter: blur(20px) saturate(180%); box-shadow: inset 0 1px 0 rgba(255,255,255,.9), inset 0 -1px 0 rgba(255,255,255,.4), 0 12px 30px -6px rgba(60,40,10,.22); border: 0.5px solid rgba(27,26,23,.08); touch-action: none; user-select: none; cursor: grab">
+<div aria-hidden="true" style="position: absolute; top: 6px; bottom: 6px; left: 6px; right: 6px; pointer-events: none"><div style="position: absolute; top: 0; bottom: 0; left: 0; width: 25%; border-radius: 26px; background: {{pillBg}}; transform: {{pillT}}; transition: {{pillTr}}; box-shadow: inset 0 1px 0 #fff, 0 4px 14px -2px rgba(60,40,10,.2)"></div></div>
+<sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+<button aria-current="{{t.current}}" onClick="{{t.pick}}" style="position: relative; flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: {{t.color}}; font-size: 10.5px; font-weight: {{t.weight}}; cursor: inherit; transition: color .25s">
+<svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="transform: scale({{t.scale}}); transition: transform .22s cubic-bezier(.2,1.4,.3,1)"><path d="{{t.d}}"></path></svg>
+<span>{{t.label}}</span>
+<sc-if value="{{t.hasBadge}}" hint-placeholder-val="{{false}}"><span style="position: absolute; top: 4px; left: calc(50% + 5px); min-width: 16px; height: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: #B8391A; color: #FBF9F4; font-size: 10px; font-weight: 700; display: grid; place-items: center">{{t.badge}}</span></sc-if>
+</button>
+</sc-for>
+</nav>
+<button aria-label="Ask Orbit" style="width: 64px; height: 64px; flex: none; border-radius: 50%; border: 0; background: #1B1A17; box-shadow: inset 0 1px 0 rgba(255,255,255,.25), 0 12px 30px -6px rgba(60,40,10,.4); color: #FBF9F4; display: grid; place-items: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3.5a3 3 0 0 0-3 3V12a3 3 0 0 0 6 0V6.5a3 3 0 0 0-3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5"></path></svg></button>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { tab: 0, pos: null, stretch: 0, lift: false };
+    this.g = null;
+    const c = (v, a, b) => Math.max(a, Math.min(b, v));
+    this.listen = (on) => {
+      const w = window, f = on ? 'addEventListener' : 'removeEventListener';
+      w[f]('pointermove', this.onMove, true); w[f]('pointerup', this.onUp, true); w[f]('pointercancel', this.onUp, true);
+    };
+    this.onBarDown = (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      this.g = { kind: 'bar', left: r.left + 6, w: r.width - 12, x: e.clientX, t: performance.now(), v: 0 };
+      this.listen(true);
+      this.setState({ pos: this.barPos(e.clientX), lift: true, stretch: 0 });
+    };
+    this.barPos = (x) => c(((x - this.g.left) / this.g.w) * 4 - 0.5, 0, 3);
+    this.onPaneDown = (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      this.g = { kind: 'pane', x0: e.clientX, y0: e.clientY, w: e.currentTarget.getBoundingClientRect().width, x: e.clientX, t: performance.now(), v: 0, axis: null, start: this.state.tab };
+      this.listen(true);
+    };
+    this.onMove = (e) => {
+      const g = this.g;
+      if (!g) return;
+      const now = performance.now();
+      g.v = (e.clientX - g.x) / Math.max(1, now - g.t);
+      g.x = e.clientX; g.t = now;
+      if (g.kind === 'bar') { this.setState({ pos: this.barPos(e.clientX), stretch: Math.min(Math.abs(g.v) * 0.3, 0.38) }); return; }
+      const dx = e.clientX - g.x0, dy = e.clientY - g.y0;
+      if (!g.axis) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        g.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      }
+      if (g.axis !== 'x') return;
+      if (e.cancelable) e.preventDefault();
+      let p = g.start - dx / g.w;
+      if (p < 0) p /= 3;
+      if (p > 3) p = 3 + (p - 3) / 3;
+      this.setState({ pos: p, lift: true, stretch: Math.min(Math.abs(g.v) * 0.22, 0.3) });
+    };
+    this.onUp = () => {
+      const g = this.g;
+      this.g = null;
+      this.listen(false);
+      if (!g || this.state.pos == null) return;
+      let t = Math.round(this.state.pos);
+      if (g.kind === 'pane') {
+        if (g.v < -0.3) t = g.start + 1;
+        else if (g.v > 0.3) t = g.start - 1;
+      }
+      this.setState({ tab: c(t, 0, 3), pos: null, stretch: 0, lift: false });
+    };
+    this.go = (i) => this.setState({ tab: i, pos: null, stretch: 0, lift: false });
+  }
+  componentWillUnmount() { this.listen(false); }
+  renderVals() {
+    const T = this.theme();
+    const live = this.state.pos != null;
+    const p = live ? this.state.pos : this.state.tab;
+    const pc = Math.max(0, Math.min(3, p));
+    const near = Math.round(pc);
+    const ICONS = [
+      ['Today', 'M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10'],
+      ['Inbox', 'M4 13.5 6.5 5h11L20 13.5M4 13.5V19h16v-5.5M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20'],
+      ['Money', 'M3 6.5h18v11H3zM12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 1 0 0-5.2M6.5 9.5v5M17.5 9.5v5'],
+      ['Crew', 'M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 1 0 0-4.8M3.5 12a8.5 8.5 0 0 1 14.6-5.9M20.5 12a8.5 8.5 0 0 1-14.6 5.9M19.5 5.5h.01M4.5 18.5h.01'],
+    ].map(([label, d], i) => {
+      const k = Math.max(0, 1 - Math.abs(i - pc));
+      const sc = live ? 1 + 0.24 * k : 1;
+      return { label, d, color: i === near ? T.on : T.off, weight: i === near ? 650 : 500, scale: sc, current: i === this.state.tab ? 'page' : null, badge: T.badges[i] || 0, hasBadge: !!T.badges[i], pick: () => this.go(i) };
+    });
+    const sx = 1 + this.state.stretch, sy = this.state.lift ? 1.1 : 1;
+    return Object.assign({
+      tabs: ICONS,
+      trackX: -(p * 25),
+      trackTr: live ? 'none' : 'transform .62s cubic-bezier(.2,1.18,.32,1)',
+      pillT: 'translateX(' + (pc * 100) + '%) scale(' + (sx + (this.state.lift ? 0.06 : 0)) + ',' + sy + ')',
+      pillTr: live ? 'transform .14s ease-out, background .2s' : 'transform .58s cubic-bezier(.2,1.5,.3,1), background .3s',
+      pillBg: this.state.lift ? T.pillLift : T.pill,
+      c0: near === 0 ? 'on' : '', c1: near === 1 ? 'on' : '', c2: near === 2 ? 'on' : '', c3: near === 3 ? 'on' : '',
+      onBarDown: this.onBarDown, onPaneDown: this.onPaneDown,
+      goToday: () => this.go(0), goInbox: () => this.go(1), goMoney: () => this.go(2), goCrew: () => this.go(3),
+    }, T.extra || {});
+  }
+  theme() {
+    return { on: '#1B1A17', off: '#6B665C', pill: 'rgba(255,255,255,.85)', pillLift: 'rgba(255,255,255,.98)', badges: [0, 2, 0, 0] };
+  }
+}
+</script>
+</body>
+</html>
