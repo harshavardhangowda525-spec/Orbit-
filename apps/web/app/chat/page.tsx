@@ -13,9 +13,9 @@ import { OrbitBuddy, type BuddyMood } from '@/components/chat/OrbitBuddy';
 import { CallScreen, type CallSummary, type CallTurn } from '@/components/chat/CallScreen';
 
 /** Each Crew member's colour: the moon around the mascot and their dot. */
-const COLOR: Record<string, string> = { orbit: '#A99BFF', aria: '#5EE0B5', nudge: '#FFC857', khata: '#7FD3F7', vox: '#FF9AC8', ledger: '#9DB8FF', spark: '#FF9A7A' };
-const moonOf = (agent: string) => (agent === 'orbit' ? '#5EE0B5' : COLOR[agent] ?? '#5EE0B5');
-const SUG_DOTS = ['#FF9A7A', '#5EE0B5', '#7FD3F7', '#FFC857'];
+const COLOR: Record<string, string> = { orbit: '#0B0B0F', aria: '#0A64FF', nudge: '#F26B1D', khata: '#3C3C43', vox: '#6B3FD9', ledger: '#1E9E5A', spark: '#E8467C' };
+const moonOf = (agent: string) => (agent === 'orbit' ? '#1E9E5A' : COLOR[agent] ?? '#1E9E5A');
+const SUG_DOTS = ['#F26B1D', '#1E9E5A', '#0A64FF', '#6B3FD9'];
 const LONG = 450;
 const WORD_MS = 38;
 
@@ -72,6 +72,91 @@ function Reveal({ text, animate, onDone }: { text: string; animate: boolean; onD
 }
 
 /**
+ * The Crew strip under the header: tap a face, or press and slide along the strip;
+ * a white glass bubble follows the finger (stretching with speed, the face under
+ * it growing) and settles on whoever you let go on.
+ */
+function CrewStrip({ crew, agent, disabled, onPick }: { crew: { agent: string; name: string }[]; agent: string; disabled: boolean; onPick: (a: string) => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const press = useRef<{ x0: number; moved: boolean; pos: number; at: number } | null>(null);
+  const dragged = useRef(false);
+  const [drag, setDrag] = useState<{ pos: number; speed: number } | null>(null);
+  const n = crew.length;
+  const at = Math.max(0, crew.findIndex((c) => c.agent === agent));
+  // The window listeners live for the whole visit; they read the latest Crew and handler from here.
+  const latest = useRef({ crew, onPick });
+  latest.current = { crew, onPick };
+  useEffect(() => {
+    const posAt = (x: number) => {
+      const r = ref.current!.getBoundingClientRect();
+      const count = latest.current.crew.length;
+      return Math.max(0, Math.min(count - 1, ((x - r.left - 4) / (r.width - 8)) * count - 0.5));
+    };
+    const move = (e: PointerEvent) => {
+      const p = press.current;
+      if (!p) return;
+      if (!p.moved && Math.abs(e.clientX - p.x0) < 8) return;
+      p.moved = true;
+      const pos = posAt(e.clientX);
+      const now = performance.now();
+      const speed = (Math.abs(pos - p.pos) / Math.max(8, now - p.at)) * 100;
+      p.pos = pos;
+      p.at = now;
+      setDrag({ pos, speed });
+    };
+    const up = () => {
+      const p = press.current;
+      press.current = null;
+      if (!p?.moved) return;
+      dragged.current = true;
+      setTimeout(() => (dragged.current = false), 0);
+      setDrag(null);
+      const c = latest.current.crew[Math.round(p.pos)];
+      if (c) latest.current.onPick(c.agent);
+    };
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
+    return () => {
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
+    };
+  }, []);
+  if (n < 2) return null;
+  const pos = drag ? drag.pos : at;
+  return (
+    <div
+      ref={ref}
+      className={`crew-strip ${drag ? 'dragging' : ''}`}
+      role="tablist"
+      aria-label="Crew"
+      style={{ ['--n' as any]: n }}
+      onPointerDown={(e) => {
+        if (disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        press.current = { x0: e.clientX, moved: false, pos: at, at: performance.now() };
+      }}
+    >
+      <span className="crew-pill" aria-hidden style={{ transform: `translateX(${pos * 100}%) scale(${drag ? 1 + Math.min(drag.speed * 0.3, 0.38) : 1}, ${drag ? 1.08 : 1})` }} />
+      {crew.map((c, i) => (
+        <button
+          key={c.agent}
+          role="tab"
+          aria-selected={c.agent === agent}
+          disabled={disabled && c.agent !== agent}
+          className={Math.round(pos) === i ? 'near' : ''}
+          onClick={() => !dragged.current && onPick(c.agent)}
+          data-agent={c.agent}
+        >
+          <i style={{ background: COLOR[c.agent] ?? '#0A64FF', transform: `scale(${drag ? 1 + 0.22 * Math.max(0, 1 - Math.abs(i - drag.pos)) : c.agent === agent ? 1.1 : 1})` }}>{c.name[0]?.toUpperCase()}</i>
+          <span>{c.name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/**
  * Chat with your Crew: one thread per Crew member, the Orbit mascot on top that
  * reacts to what is happening, replies that think (one pulsing dot) and then write
  * themselves out, and a call button for talking hands-free.
@@ -117,8 +202,12 @@ export default function ChatPage() {
 
   const crew = [{ agent: 'orbit', name: 'Orbit', enabled: true }, ...(data?.crew ?? []).filter((c) => c.agent !== 'orbit' && c.enabled)];
   const current = crew.find((c) => c.agent === agent) ?? crew[0];
-  const name = current.agent === 'orbit' ? (data?.experience?.plan.whiteLabel ? t('crewchat.assistant') : 'Orbit') : current.name;
+  const orbitName = data?.experience?.plan.whiteLabel ? t('crewchat.assistant') : 'Orbit';
+  const name = current.agent === 'orbit' ? orbitName : current.name;
   const moon = moonOf(current.agent);
+  const pickAgent = useCallback((a: string) => {
+    if (!busy) setAgent(a);
+  }, [busy]);
 
   const happy = () => {
     setHappyUntil(Date.now() + 1300);
@@ -186,6 +275,9 @@ export default function ChatPage() {
         <div className="chat-list" aria-live="polite">
           {!msgs.length && (
             <div className="chat-empty">
+              <button className="buddy-btn" onClick={happy} aria-label={t('crewchat.say_hi', { name })}>
+                <OrbitBuddy mood={mood} moon={moon} size={132} label={name} />
+              </button>
               <h1>{owner ? t('crewchat.hello', { name: owner }) : t('crewchat.hello_plain')}</h1>
               {(data?.suggestions ?? []).map((s, i) => (
                 <button key={s} className="chat-sug" style={{ animationDelay: `${0.1 + i * 0.07}s` }} onClick={() => send(t(s))}>
@@ -263,28 +355,26 @@ export default function ChatPage() {
         </div>
       </div>
 
-      <div className="chat-fade" aria-hidden />
-      <Link className="chat-round left" href="/bridge" aria-label={t('crewchat.home')}>
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><path d="M4 8h16M4 16h10" /></svg>
-      </Link>
-      <button className="chat-round right" onClick={() => setCalling(true)} aria-label={t('crewchat.call.title', { name })} data-testid="chat-call">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg>
-      </button>
-
-      <div className="chat-top">
-        <button className="buddy-btn" onClick={happy} aria-label={t('crewchat.say_hi', { name })}>
-          <OrbitBuddy mood={mood} moon={moon} size={160} label={name} />
-        </button>
-        <button className="chat-name" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-haspopup="menu">
-          {name}
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A6A2C8" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg>
-        </button>
+      <header className="chat-head">
+        <div className="chat-bar">
+          <Link className="chat-round" href="/bridge" aria-label={t('crewchat.home')}>
+            <svg width="11" height="18" viewBox="0 0 10 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M8 2 2 8l6 6" /></svg>
+          </Link>
+          <button className="chat-name" onClick={() => setPicker(!picker)} aria-expanded={picker} aria-haspopup="menu">
+            <b>{name}<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M6 9l6 6 6-6" /></svg></b>
+            <small><i className="live-dot" aria-hidden />{t(`agent.${current.agent}.role`)}</small>
+          </button>
+          <button className="chat-round call-btn" onClick={() => setCalling(true)} aria-label={t('crewchat.call.title', { name })} data-testid="chat-call">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z" /></svg>
+          </button>
+        </div>
+        <CrewStrip crew={crew.map((c) => ({ agent: c.agent, name: c.agent === 'orbit' ? orbitName : c.name }))} agent={current.agent} disabled={busy} onPick={pickAgent} />
         {picker && (
           <div className="chat-picker" role="menu">
             <span className="lbl">{t('crewchat.chat_with')}</span>
             {crew.map((c) => (
-              <button key={c.agent} className="chat-pick" role="menuitem" onClick={() => { setAgent(c.agent); setPicker(false); }}>
-                <i style={{ background: COLOR[c.agent] ?? '#A99BFF', boxShadow: `0 0 10px ${COLOR[c.agent] ?? '#A99BFF'}` }} />
+              <button key={c.agent} className="chat-pick" role="menuitem" onClick={() => { pickAgent(c.agent); setPicker(false); }}>
+                <i style={{ background: COLOR[c.agent] ?? '#0A64FF' }} />
                 <span style={{ flex: 1 }}>
                   <b>{c.agent === 'orbit' ? name : c.name}</b>
                   <small>{t(`agent.${c.agent}.role`)}</small>
@@ -295,7 +385,7 @@ export default function ChatPage() {
             <a href="/bridge?view=crew">{t('crewchat.rename')}</a>
           </div>
         )}
-      </div>
+      </header>
 
       <div className="chat-compose">
         <form onSubmit={(e) => { e.preventDefault(); send(draft); }}>

@@ -5,7 +5,7 @@ import type { Sentence } from '@orbit/shared';
 import { api, apiStream, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useVoiceInput } from '@/lib/voice';
-import { OrbitBuddy, type BuddyMood } from './OrbitBuddy';
+import type { BuddyMood } from './OrbitBuddy';
 
 const SPEECH_LANG: Record<string, string> = { en: 'en-IN', hi: 'hi-IN', kn: 'kn-IN' };
 const CALL_LANGS = ['en', 'hi', 'kn'] as const;
@@ -157,7 +157,7 @@ export function CallScreen({ agent, name, moon, ownerPhone, onEnd }: { agent: st
 
   const mood: BuddyMood = phase === 'speak' ? 'talk' : phase === 'think' ? 'think' : phase === 'listen' ? 'listen' : 'idle';
   const stateLabel = muted ? t('crewchat.call.muted') : phase === 'listen' ? t('crewchat.call.listening') : phase === 'think' ? t('crewchat.call.thinking') : phase === 'speak' ? name : SR ? t('crewchat.call.connecting') : t('crewchat.call.hold_hint');
-  const glow = phase === 'speak' || phase === 'think' ? `radial-gradient(circle, ${moon}2e, transparent 60%)` : 'radial-gradient(circle, rgba(169,155,255,.14), transparent 60%)';
+  const glow = phase === 'speak' || phase === 'think' ? `radial-gradient(circle, ${moon}2e, transparent 60%)` : 'radial-gradient(circle, rgba(10,100,255,.12), transparent 60%)';
   const mm = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 
   return (
@@ -165,14 +165,17 @@ export function CallScreen({ agent, name, moon, ownerPhone, onEnd }: { agent: st
       <div className="call-glow" style={{ background: glow }} aria-hidden />
       <div className="call-top">
         <span className="call-pill"><i style={{ width: 9, height: 9, borderRadius: '50%', background: moon, boxShadow: `0 0 10px ${moon}` }} />{name}</span>
-        <button className="call-pill" style={{ border: '1px solid rgba(255,255,255,.16)', background: 'transparent', cursor: 'pointer' }} aria-label={t('crewchat.call.language')} onClick={() => setLang(CALL_LANGS[(CALL_LANGS.indexOf(lang as any) + 1) % CALL_LANGS.length])}>
+        <button className="call-pill" style={{ cursor: 'pointer' }} aria-label={t('crewchat.call.language')} onClick={() => setLang(CALL_LANGS[(CALL_LANGS.indexOf(lang as any) + 1) % CALL_LANGS.length])}>
           {LANG_LABEL[lang]} ⌄
         </button>
       </div>
       <div className="call-mid">
-        <OrbitBuddy mood={mood} moon={moon} size={230} label={`${name}: ${stateLabel}`} />
+        {/* A glass orb in the agent's colour: breathes while listening, swirls while thinking, swells while speaking. */}
+        <div className={`call-orb ${mood}`} role="img" aria-label={`${name}: ${stateLabel}`} style={{ ['--moon' as any]: moon }}>
+          <i /><i /><i /><span />
+        </div>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 10 }} aria-live="polite">
-          <span className="call-state" style={{ color: phase === 'speak' || phase === 'listen' ? moon : '#8F8BB3' }}>{stateLabel}</span>
+          <span className="call-state" style={{ color: phase === 'speak' || phase === 'listen' ? moon : '#6C6C74' }}>{stateLabel}</span>
           <p className="call-cap">{caption}</p>
           <span className="call-time">{mm}</span>
         </div>

@@ -118,7 +118,7 @@ export class ExperienceService {
     const prof = await tx.one<{ appearance: Partial<Appearance> | null }>(`SELECT appearance FROM business_profiles LIMIT 1`);
     const stored = normalizeAppearance(prof?.appearance);
     const themeAllowed = exp.themes.includes(stored.theme);
-    const effectiveTheme: ThemeKey = themeAllowed ? stored.theme : 'space';
+    const effectiveTheme: ThemeKey = themeAllowed ? stored.theme : DEFAULT_APPEARANCE.theme;
     const effectiveAvatar = hasPerk('avatarStyles') ? stored.avatarStyle : 'initials';
     const effectiveBrandColor = hasPerk('brandColor') ? stored.brandColor : null;
     const todayLocal = localDateIso(now, tz);

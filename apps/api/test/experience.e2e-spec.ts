@@ -21,7 +21,7 @@ describe('Phase 6: premium experience by plan', () => {
     await app.close();
   });
 
-  it('Free plan has Space/Light themes, locks Midnight/Pro themes, and returns real-data lock previews', async () => {
+  it('Free plan has Liquid/Space/Light themes, locks Midnight/Pro themes, and returns real-data lock previews', async () => {
     const res = await biz.api.get('/experience').expect(200);
     expect(res.body.plan.code).toBe('free');
     expect(res.body.plan.experience.badge).toBe('none');
@@ -92,7 +92,7 @@ describe('Phase 6: premium experience by plan', () => {
     expect(after.body.planChange.checklist.find((i: any) => i.key === 'try_story')?.done).toBe(true);
   });
 
-  it('Downgrading Pro → Free records calm downgrade and falls back to Space theme without deleting data', async () => {
+  it('Downgrading Pro → Free records calm downgrade and falls back to the default (Liquid) theme without deleting data', async () => {
     await upgrade(app, biz.businessId, 'free');
 
     const exp = (await biz.api.get('/experience').expect(200)).body;

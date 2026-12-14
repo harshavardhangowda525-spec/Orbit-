@@ -98,11 +98,11 @@ test.describe('Phase 6: premium experience by plan', () => {
     await page.getByTestId('theme-sunrise').click();
     await expect(page.locator('main.space-theme')).toHaveAttribute('data-theme', 'sunrise');
 
-    // Downgrade Pro -> Free: calm summary appears, theme falls back to space
+    // Downgrade Pro -> Free: calm summary appears, theme falls back to the default (Liquid)
     setGlowPlan('free');
     await page.goto('/bridge');
     await expect(page.getByTestId('downgrade-summary')).toBeVisible();
-    await expect(page.locator('main.space-theme')).toHaveAttribute('data-theme', 'space');
+    await expect(page.locator('main.space-theme')).toHaveAttribute('data-theme', 'liquid');
     await page.getByTestId('downgrade-dismiss').click();
     await expect(page.getByTestId('downgrade-summary')).toBeHidden();
   });

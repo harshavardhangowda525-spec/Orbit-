@@ -1,7 +1,7 @@
 /*
  * Liquid: Orbit's default look. Light, iOS-style glass over soft colour.
  * Applies to any .space-theme page that is not on a dark sky (.sky-dark) or the
- * flat Light theme (.sky-flat). Each rule below carries that prefix.
+ * flat Light theme (.sky-flat). Each rule below carries that prefix (.space-theme:not(.sky-dark):not(.sky-flat)).
  *
  * Glass recipe: translucent white + backdrop blur/saturate + a bright hairline
  * edge + one soft shadow. Blur is kept to big surfaces; rows stay plain white.
@@ -170,3 +170,6 @@ body:has(.space-theme:not(.sky-dark):not(.sky-flat)) { background: #f2f3f7; }
   .space-theme:not(.sky-dark):not(.sky-flat) .card, .space-theme:not(.sky-dark):not(.sky-flat) .decision, .space-theme:not(.sky-dark):not(.sky-flat) .briefing, .space-theme:not(.sky-dark):not(.sky-flat) .crew-card2, .space-theme:not(.sky-dark):not(.sky-flat) .switcher, .space-theme:not(.sky-dark):not(.sky-flat) .earn, .space-theme:not(.sky-dark):not(.sky-flat) .hero-card, .space-theme:not(.sky-dark):not(.sky-flat) .cmd form, .space-theme:not(.sky-dark):not(.sky-flat) .notes, .space-theme:not(.sky-dark):not(.sky-flat) .app-side, .space-theme:not(.sky-dark):not(.sky-flat) .more-card { background: rgba(255, 255, 255, 0.95); }
 }
 @media (prefers-reduced-motion: reduce) { .liquid-sky i { animation: none !important; } }
+
+/* Scan bill button: glass with a blue icon, like the rest of the controls. */
+.space-theme:not(.sky-dark):not(.sky-flat) .scan-fab { background: rgba(255, 255, 255, 0.62); color: #0a64ff; border: 0.5px solid rgba(255, 255, 255, 0.9); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), 0 14px 30px -12px rgba(20, 40, 90, 0.4); }

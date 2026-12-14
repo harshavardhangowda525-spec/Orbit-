@@ -64,7 +64,7 @@ export function AppearancePanel({
             const allowed = exp.themes.includes(th);
             const active = app.effectiveTheme === th;
             const req = !allowed ? planFor(experience.allPlans, th) : null;
-            const isPaid = th !== 'space' && th !== 'light';
+            const isPaid = th !== 'liquid' && th !== 'space' && th !== 'light';
             return (
               <button
                 key={th}
