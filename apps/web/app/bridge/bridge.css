@@ -163,7 +163,6 @@
 @keyframes cmd-step-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 0.8; transform: none; } }
 @keyframes cmd-pulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cmd .reply .steps li, .cmd .reply .thinking, .cmd .reply .steps li.now::before { animation: none; } }
-.hint-fade { animation: fade 0.4s var(--ease); }
 
 /* ---------- Skeleton ---------- */
 .sk { background: linear-gradient(90deg, var(--soft) 0%, var(--surface) 50%, var(--soft) 100%); background-size: 200% 100%; border-radius: var(--r-card); animation: shimmer 1.4s linear infinite; }
