@@ -52,7 +52,12 @@ export interface ExperienceData {
     bestMoment: { agent: string; sentence: Sentence } | null;
     suggestion: Sentence;
   } | null;
-  milestones: { unseen: ExperienceMilestone | null; reached: ExperienceMilestone[] };
+  milestones: { unseen: ExperienceMilestone | null; reached: ExperienceMilestone[]; progress: { key: string; value: number; target: number }[] };
+  /** Pro and above: the week's money, a booking streak and today's wins. */
+  proToday?: {
+    currency: string; weekMoney: number; weekBookings: number; hoursSaved: number; replies: number; streak: number; todayCount: number;
+    today: { id: string; agent: string; sentence: Sentence; value: number; at: string }[];
+  } | null;
 }
 
 export interface BridgeData {

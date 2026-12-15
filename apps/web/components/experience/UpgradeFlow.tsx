@@ -30,41 +30,45 @@ export function UpgradeCelebration({
   const titleKey = wl
     ? ownerName ? 'exp.upgrade.title_wl' : 'exp.upgrade.title_wl_noname'
     : ownerName ? 'exp.upgrade.title' : 'exp.upgrade.title_noname';
+  const conf = Array.from({ length: 36 }, (_, i) => {
+    const a = (i / 36) * Math.PI * 2;
+    const r = 120 + ((i * 53) % 110);
+    return { x: Math.round(Math.cos(a) * r), y: Math.round(Math.sin(a) * r - 60), rot: (i * 97) % 540, d: (i % 6) * 40, bg: ['#5B4CE0', '#A99BFF', '#1E9E5A', '#FFC857', '#E05BB8', '#0A64FF'][i % 6] };
+  });
   return (
-    <div className="exp-modal" role="dialog" aria-modal="true" aria-label={t(titleKey, { plan: planChange.toPlanName, name: ownerName ?? '' })} data-testid="upgrade-celebration">
-      <div className="exp-modal-card exp-celebrate" style={{ ['--plan-accent' as any]: experience.plan.experience.accent }}>
-        <div className="exp-sweep" aria-hidden />
-        <div className="row between" style={{ position: 'relative' }}>
-          <span className={`plan-badge ${experience.plan.experience.badge === 'none' ? 'plain' : experience.plan.experience.badge}`}>
-            {wl ? planChange.toPlanName : experience.plan.experience.label}
-          </span>
-          <button type="button" className="link-btn small" onClick={dismiss} data-testid="upgrade-skip">{t('exp.upgrade.skip')}</button>
+    <div className="up-sky" role="dialog" aria-modal="true" aria-label={t(titleKey, { plan: planChange.toPlanName, name: ownerName ?? '' })} data-testid="upgrade-celebration">
+      <i className="up-au a1" aria-hidden />
+      <i className="up-au a2" aria-hidden />
+      <i className="up-au a3" aria-hidden />
+      <span className="up-conf" aria-hidden>
+        {conf.map((c, i) => <i key={i} style={{ background: c.bg, animationDelay: `${c.d}ms`, ['--x' as string]: `${c.x}px`, ['--y' as string]: `${c.y}px`, ['--r' as string]: `${c.rot}deg` }} />)}
+      </span>
+      <button type="button" className="up-skip" onClick={dismiss} data-testid="upgrade-skip">{t('exp.upgrade.skip')}</button>
+      <div className="up-body">
+        <div className="up-mark up-pop" aria-hidden>
+          <svg width="74" height="74" viewBox="0 0 64 64"><defs><linearGradient id="upg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" /><stop offset="1" stopColor="#A99BFF" /></linearGradient></defs><circle cx="32" cy="32" r="11" fill="url(#upg)" /><ellipse cx="32" cy="32" rx="27" ry="10" fill="none" stroke="url(#upg)" strokeWidth="3" transform="rotate(-24 32 32)" /><circle cx="55" cy="22" r="3.5" fill="#fff" /></svg>
         </div>
-        <div className="exp-rings" aria-hidden>
-          <span className="er er1" />
-          <span className="er er2" />
-          <span className="er er3" />
-          <AgentDot agent="orbit" size="lg" />
-        </div>
-        <h2>{t(titleKey, { plan: planChange.toPlanName, name: ownerName ?? '' })}</h2>
-        <p className="muted small">{t('exp.upgrade.sub')}</p>
+        <span className="up-in" style={{ animationDelay: '.3s' }}><span className="up-badge">{wl ? planChange.toPlanName : experience.plan.experience.label}</span></span>
+        <h2 className="up-in" style={{ animationDelay: '.45s' }}>{t(titleKey, { plan: planChange.toPlanName, name: ownerName ?? '' })}</h2>
+        <p className="up-sub up-in" style={{ animationDelay: '.6s' }}>{t('exp.upgrade.sub')}</p>
         {planChange.newAgents.length > 0 && (
-          <div style={{ marginTop: 12 }}>
-            <div className="label" style={{ opacity: 0.75 }}>{t('exp.upgrade.launching')}</div>
-            <div className="exp-launch-row">
+          <>
+            <div className="up-label up-in" style={{ animationDelay: '.7s' }}>{t('exp.upgrade.launching')}</div>
+            <div className="up-crew" style={{ gridTemplateColumns: `repeat(${Math.min(4, planChange.newAgents.length)}, minmax(0, 1fr))` }}>
               {planChange.newAgents.map((a, i) => (
-                <span key={a} className="exp-launch-chip" style={{ ['--d' as any]: `${0.35 + i * 0.22}s` }}>
-                  <AgentDot agent={a} size="sm" />
-                  {t(`agent.${a}.name`)}
-                </span>
+                <div key={a} className="up-mate" style={{ animationDelay: `${0.9 + i * 0.35}s` }}>
+                  <span className="up-mate-dot"><AgentDot agent={a} /></span>
+                  <b>{t(`agent.${a}.name`)}</b>
+                  <span>{t(`agent.${a}.role`)}</span>
+                </div>
               ))}
             </div>
-          </div>
+          </>
         )}
-        <ul className="exp-hl-list">
+        <ul className="up-list up-in" style={{ animationDelay: `${1.1 + planChange.newAgents.length * 0.35}s` }}>
           {planChange.highlights.map((h, i) => <li key={i}>{ts(h)}</li>)}
         </ul>
-        <button type="button" className="btn primary block" disabled={busy} onClick={dismiss} data-testid="upgrade-continue">
+        <button type="button" className="up-go" disabled={busy} onClick={dismiss} data-testid="upgrade-continue">
           {t('exp.upgrade.continue')}
         </button>
       </div>

@@ -1930,5 +1930,20 @@
  "agree.done_reading": "पढ़ लिया",
  "agree.english_only": "पूरी शर्तें अंग्रेज़ी में हैं।",
  "agree.draft_note": "ड्राफ़्ट: लॉन्च से पहले वकील से जाँच होनी है।",
- "terms.title": "सेवा की शर्तें"
+ "terms.title": "सेवा की शर्तें",
+ "pro.week_label": "इस हफ़्ते आपकी Crew ने कमाया",
+ "pro.streak": "लगातार {{count}} दिन बुकिंग",
+ "pro.bookings": "{{count}} बुकिंग",
+ "pro.hours_saved": "{{hours}} घंटे बचे",
+ "pro.wins_today": "आज की जीत",
+ "pro.so_far": "अब तक {{count}}",
+ "pro.wins_empty": "आपकी Crew की जीत होते ही यहाँ दिखेगी।",
+ "pro.milestones": "माइलस्टोन",
+ "pro.tap_one": "एक चुनें",
+ "pro.mile_note": "{{target}} में से {{now}}। {{left}} बाकी।",
+ "pro.mile.bookings_100": "100 बुकिंग",
+ "pro.mile.bookings_1000": "1,000 बुकिंग",
+ "pro.mile.earned_1lakh": "₹1 लाख जमा",
+ "pro.mile.earned_10lakh": "₹10 लाख जमा",
+ "pro.mile.year_1": "आपका पहला साल"
 }

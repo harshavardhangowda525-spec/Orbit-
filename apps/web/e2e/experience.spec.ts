@@ -70,10 +70,12 @@ test.describe('Phase 6: premium experience by plan', () => {
     await expect(page.getByTestId('upgrade-celebration')).toBeHidden();
 
     // Pro shine badge, trails, Wins card, Morning Story, and What's new checklist
-    await expect(page.getByTestId('plan-badge')).toContainText('Orbit Pro');
+    await expect(page.getByTestId('pro-hero')).toContainText('Orbit Pro');
     await expect(page.getByTestId('orbit-system')).toHaveAttribute('data-trails', 'true');
     await expect(page.getByTestId('whats-new-card')).toBeVisible();
-    await expect(page.getByTestId('wins-card')).toBeVisible();
+    await expect(page.getByTestId('pro-week-money')).toBeVisible();
+    await expect(page.getByTestId('wins-today')).toBeVisible();
+    await expect(page.getByTestId('milestone-rings')).toBeVisible();
     await expect(page.getByTestId('morning-story-card')).toBeVisible();
 
     // Open Morning Story and step through all 4 cards
@@ -123,7 +125,7 @@ test.describe('Phase 6: premium experience by plan', () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, SEED.salon);
     await page.goto('/bridge');
-    await expect(page.getByTestId('plan-badge')).toContainText('Orbit Business');
+    await expect(page.getByTestId('pro-hero')).toContainText('Orbit Business');
     await expect(page.getByTestId('constellation-ring')).toBeVisible();
     await expect(page.getByTestId('success-manager-card')).toContainText('Ananya Rao');
 

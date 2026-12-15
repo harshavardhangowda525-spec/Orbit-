@@ -1930,5 +1930,20 @@
  "agree.done_reading": "ಓದಿ ಮುಗಿಯಿತು",
  "agree.english_only": "ಪೂರ್ಣ ನಿಯಮಗಳು ಇಂಗ್ಲಿಷ್‌ನಲ್ಲಿವೆ.",
  "agree.draft_note": "ಕರಡು: ಬಿಡುಗಡೆಗೂ ಮುನ್ನ ವಕೀಲರಿಂದ ಪರಿಶೀಲನೆ ಆಗಬೇಕು.",
- "terms.title": "ಸೇವಾ ನಿಯಮಗಳು"
+ "terms.title": "ಸೇವಾ ನಿಯಮಗಳು",
+ "pro.week_label": "ಈ ವಾರ ನಿಮ್ಮ Crew ತಂದದ್ದು",
+ "pro.streak": "ಸತತ {{count}} ದಿನ ಬುಕಿಂಗ್",
+ "pro.bookings": "{{count}} ಬುಕಿಂಗ್",
+ "pro.hours_saved": "{{hours}} ಗಂಟೆ ಉಳಿತಾಯ",
+ "pro.wins_today": "ಇಂದಿನ ಗೆಲುವುಗಳು",
+ "pro.so_far": "ಇಲ್ಲಿಯವರೆಗೆ {{count}}",
+ "pro.wins_empty": "ನಿಮ್ಮ Crew ಗೆಲುವುಗಳು ಆದ ತಕ್ಷಣ ಇಲ್ಲಿ ಕಾಣುತ್ತವೆ.",
+ "pro.milestones": "ಮೈಲಿಗಲ್ಲುಗಳು",
+ "pro.tap_one": "ಒಂದನ್ನು ಒತ್ತಿ",
+ "pro.mile_note": "{{target}} ರಲ್ಲಿ {{now}}. ಇನ್ನೂ {{left}}.",
+ "pro.mile.bookings_100": "100 ಬುಕಿಂಗ್",
+ "pro.mile.bookings_1000": "1,000 ಬುಕಿಂಗ್",
+ "pro.mile.earned_1lakh": "₹1 ಲಕ್ಷ ಸಂಗ್ರಹ",
+ "pro.mile.earned_10lakh": "₹10 ಲಕ್ಷ ಸಂಗ್ರಹ",
+ "pro.mile.year_1": "ನಿಮ್ಮ ಮೊದಲ ವರ್ಷ"
 }

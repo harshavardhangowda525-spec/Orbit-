@@ -1930,5 +1930,20 @@
  "agree.done_reading": "Done reading",
  "agree.english_only": "The full Terms are in English.",
  "agree.draft_note": "Draft: to be checked by a lawyer before launch.",
- "terms.title": "Terms of Service"
+ "terms.title": "Terms of Service",
+ "pro.week_label": "Your Crew brought in this week",
+ "pro.streak": "{{count}}-day booking streak",
+ "pro.bookings": "{{count}} bookings",
+ "pro.hours_saved": "{{hours}} h saved",
+ "pro.wins_today": "Wins today",
+ "pro.so_far": "{{count}} so far",
+ "pro.wins_empty": "Your Crew's wins show up here the moment they happen.",
+ "pro.milestones": "Milestones",
+ "pro.tap_one": "tap one",
+ "pro.mile_note": "{{now}} of {{target}}. {{left}} to go.",
+ "pro.mile.bookings_100": "100 bookings",
+ "pro.mile.bookings_1000": "1,000 bookings",
+ "pro.mile.earned_1lakh": "₹1 lakh collected",
+ "pro.mile.earned_10lakh": "₹10 lakh collected",
+ "pro.mile.year_1": "Your first year"
 }

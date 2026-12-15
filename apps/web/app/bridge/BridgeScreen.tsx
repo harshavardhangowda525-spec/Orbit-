@@ -13,6 +13,7 @@ import { useSession } from '@/lib/session';
 import { useLive, ownerLiveQuery } from '@/lib/live';
 import { useCountUp, useCycle, useIntroOnce, usePageVisible } from '@/lib/motion';
 import { AppNav, MeButton, PHONE_TABS, type TabKey } from '@/components/AppNav';
+import { ProHero, WinsToday, MilestoneRings } from '@/components/experience/ProToday';
 import { CommandBar, closeAsk, openAsk, prefillCommand, toggleAsk, useAskOpen, type OrbitScreen } from '@/components/CommandBar';
 import { HeroOrbit, LiquidStats, LiquidTicker, PageHead, TodayHead, UpNext } from '@/components/bridge/Liquid';
 import { InboxView } from '@/components/InboxView';
@@ -498,7 +499,11 @@ function Today({ data, intro, running, names, dayName, dateLine, greeting, owner
   };
   return (
     <>
-      <TodayHead dateLine={dateLine} greeting={greeting} owner={owner} badge={<PlanBadge experience={exp?.plan.experience} whiteLabel={!!exp?.plan.whiteLabel} />} />
+      {exp?.proToday ? (
+        <ProHero data={exp.proToday} greeting={owner ? `${greeting}, ${owner}` : greeting} owner={owner} planLabel={exp.plan.whiteLabel ? exp.plan.name : exp.plan.experience.label} />
+      ) : (
+        <TodayHead dateLine={dateLine} greeting={greeting} owner={owner} badge={<PlanBadge experience={exp?.plan.experience} whiteLabel={!!exp?.plan.whiteLabel} />} />
+      )}
       <div className="br-grid pivot">
         {/* Desktop: one row of the day's key numbers across the top. */}
         <div className="kpi-strip br-desktop-only rise" style={{ ['--d' as any]: '0.04s' }} data-testid="kpi-strip">
@@ -542,7 +547,12 @@ function Today({ data, intro, running, names, dayName, dateLine, greeting, owner
           <UpNext items={data.upNext ?? []} timezone={data.business.timezone} onOpen={() => onSelectView('details')} />
           {exp?.morningStory && <MorningStoryCard onOpen={onOpenStory} />}
           {briefing}
-          {exp?.wins && <WinsCard wins={exp.wins} animate={intro} />}
+          {exp?.proToday ? (
+            <>
+              <WinsToday data={exp.proToday} timezone={data.business.timezone} />
+              <MilestoneRings progress={exp.milestones.progress ?? []} currency={data.business.currency} />
+            </>
+          ) : exp?.wins && <WinsCard wins={exp.wins} animate={intro} />}
           {exp?.plan.experience.perks.includes('magazineReport') && (
             <section className="card exp-card" data-testid="business-report-card">
               <div className="row between">

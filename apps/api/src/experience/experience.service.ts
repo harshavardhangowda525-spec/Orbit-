@@ -153,7 +153,10 @@ export class ExperienceService {
     const morningStory = hasPerk('morningStory') ? await this.computeMorningStory(tx, tz, currency, summary) : null;
 
     // Milestones (Plus+).
-    const milestones = hasPerk('milestones') ? await this.computeMilestones(tx, now, summary.businessCreatedAt, currency) : { unseen: null, reached: [] };
+    const milestones = hasPerk('milestones') ? await this.computeMilestones(tx, now, summary.businessCreatedAt, currency) : { unseen: null, reached: [], progress: [] };
+
+    // Pro Today (Pro+): the week's money, a booking streak, today's wins as they land.
+    const proToday = hasPerk('heroTrails') ? await this.computeProToday(tx, now, tz, currency) : null;
 
     return {
       plan: { code: currentCode, name: currentName, experience: exp, whiteLabel },
@@ -172,6 +175,54 @@ export class ExperienceService {
       wins,
       morningStory,
       milestones,
+      proToday,
+    };
+  }
+
+  private async computeProToday(tx: Tx, now: Date, tz: string, currency: string) {
+    const r = await tx.one(
+      `WITH w AS (SELECT $1::timestamptz - interval '7 days' AS since)
+       SELECT
+         (SELECT COALESCE(sum(value_amount), 0) FROM feed_events, w WHERE at >= w.since AND agent_key <> 'orbit') AS money,
+         (SELECT count(*)::int FROM bookings, w WHERE created_at >= w.since AND status <> 'cancelled' AND deleted_at IS NULL) AS bookings,
+         (SELECT COALESCE(sum(minutes_saved), 0) FROM feed_events, w WHERE at >= w.since) AS minutes,
+         (SELECT count(*)::int FROM messages, w WHERE direction = 'out' AND sender IN ('aria', 'vox') AND created_at >= w.since) AS replies`,
+      [now.toISOString()],
+    );
+    // Days in a row (ending today, or yesterday if today has none yet) on which a booking came in.
+    const days = await tx.q<{ d: string }>(
+      `SELECT DISTINCT (created_at AT TIME ZONE $2)::date::text AS d FROM bookings
+       WHERE deleted_at IS NULL AND status <> 'cancelled' AND created_at >= $1::timestamptz - interval '120 days'
+       ORDER BY d DESC`,
+      [now.toISOString(), tz],
+    );
+    const have = new Set(days.map((x) => x.d));
+    const local = (offset: number) => new Date(new Date(now.toLocaleString('en-US', { timeZone: tz })).getTime() - offset * 86_400_000);
+    const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const start = have.has(ymd(local(0))) ? 0 : 1;
+    let streak = 0;
+    while (have.has(ymd(local(start + streak)))) streak++;
+    const today = await tx.q<{ id: string; agent_key: string; sentence: Sentence; value: number; at: string }>(
+      `SELECT id, agent_key, sentence, value_amount::float AS value, at FROM feed_events
+       WHERE agent_key <> 'orbit' AND (value_amount > 0 OR event_type IN ('booking_created', 'review_received', 'customer_won_back'))
+         AND (at AT TIME ZONE $2)::date = ($1::timestamptz AT TIME ZONE $2)::date
+       ORDER BY at DESC LIMIT 6`,
+      [now.toISOString(), tz],
+    );
+    const todayCount = await tx.one<{ n: number }>(
+      `SELECT count(*)::int AS n FROM feed_events WHERE agent_key <> 'orbit' AND (value_amount > 0 OR event_type IN ('booking_created', 'review_received', 'customer_won_back'))
+         AND (at AT TIME ZONE $2)::date = ($1::timestamptz AT TIME ZONE $2)::date`,
+      [now.toISOString(), tz],
+    );
+    return {
+      currency,
+      weekMoney: num(r?.money),
+      weekBookings: num(r?.bookings),
+      hoursSaved: Math.round((num(r?.minutes) / 60) * 10) / 10,
+      replies: num(r?.replies),
+      streak,
+      todayCount: todayCount?.n ?? 0,
+      today: today.map((x) => ({ id: x.id, agent: x.agent_key, sentence: x.sentence, value: num(x.value), at: x.at })),
     };
   }
 
@@ -325,9 +376,16 @@ export class ExperienceService {
       `SELECT id, key, value::float AS value, reached_at, seen_at FROM milestones ORDER BY reached_at DESC`,
     );
     const formatted = rows.map((r) => ({ id: r.id, key: r.key, value: r.value, reachedAt: r.reached_at, seenAt: r.seen_at, currency }));
+    // How far along the next ones are (the Milestones rings on Pro Today).
+    const progress = [
+      { key: (bookings >= 100 ? 'bookings_1000' : 'bookings_100') as MilestoneKey, value: bookings, target: bookings >= 100 ? 1000 : 100 },
+      { key: (earned >= 100_000 ? 'earned_10lakh' : 'earned_1lakh') as MilestoneKey, value: earned, target: earned >= 100_000 ? 1_000_000 : 100_000 },
+      { key: 'year_1' as MilestoneKey, value: Math.min(365, Math.floor(ageDays)), target: 365 },
+    ].filter((p) => !formatted.some((f) => f.key === p.key));
     return {
       unseen: formatted.find((r) => !r.seenAt) ?? null,
       reached: formatted,
+      progress,
     };
   }
 
