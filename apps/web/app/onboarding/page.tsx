@@ -463,31 +463,31 @@ function HoursStep({ hours, setHours, busy, onNext }: { hours: WeeklyHours; setH
     <section className="stack">
       <h1>{t('ob.hours.title')}</h1>
       <p className="muted">{t('ob.hours.sub')}</p>
-      <div>
+      <div className="ob-hours">
         {WEEKDAYS.map((d) => (
-          <div className="day" key={d}>
-            <div className="stack" style={{ gap: 4 }}>
-              <b className="small">{t(`weekday.short.${d}`)}</b>
-              <button className="switch" role="switch" aria-checked={hours[d].open} aria-label={t('ob.hours.open_on', { day: t(`weekday.${d}`) })}
-                onClick={() => setDay(d, { open: !hours[d].open, ranges: hours[d].ranges.length ? hours[d].ranges : [{ from: '10:00', to: '19:00' }] })} />
+          <div className={`ob-day${hours[d].open ? '' : ' off'}`} key={d}>
+            <b className="ob-day-name">{t(`weekday.short.${d}`)}</b>
+            <div className="ob-day-times">
+              {hours[d].open ? (
+                <>
+                  {hours[d].ranges.map((r, i) => (
+                    <span key={i} className="ob-range">
+                      <input type="time" aria-label={t('ob.hours.from')} value={r.from} onChange={(e) => setDay(d, { ranges: hours[d].ranges.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)) })} />
+                      <span aria-hidden>–</span>
+                      <input type="time" aria-label={t('ob.hours.to')} value={r.to} onChange={(e) => setDay(d, { ranges: hours[d].ranges.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)) })} />
+                      {hours[d].ranges.length > 1 && <button className="ob-range-x" aria-label={t('common.remove')} onClick={() => setDay(d, { ranges: hours[d].ranges.filter((_, j) => j !== i) })}>×</button>}
+                    </span>
+                  ))}
+                  {hours[d].ranges.length < 2 && (
+                    <button className="ob-break" onClick={() => setDay(d, { ranges: [...hours[d].ranges, { from: '17:00', to: '21:00' }] })}>+ {t('ob.hours.add_break')}</button>
+                  )}
+                </>
+              ) : (
+                <span className="ob-closed">{t('common.closed')}</span>
+              )}
             </div>
-            {hours[d].open ? (
-              <div className="ranges">
-                {hours[d].ranges.map((r, i) => (
-                  <span key={i} className="row" style={{ gap: 4 }}>
-                    <input type="time" aria-label={t('ob.hours.from')} value={r.from} onChange={(e) => setDay(d, { ranges: hours[d].ranges.map((x, j) => (j === i ? { ...x, from: e.target.value } : x)) })} />
-                    –
-                    <input type="time" aria-label={t('ob.hours.to')} value={r.to} onChange={(e) => setDay(d, { ranges: hours[d].ranges.map((x, j) => (j === i ? { ...x, to: e.target.value } : x)) })} />
-                    {hours[d].ranges.length > 1 && <button className="icon-btn" aria-label={t('common.remove')} onClick={() => setDay(d, { ranges: hours[d].ranges.filter((_, j) => j !== i) })}>×</button>}
-                  </span>
-                ))}
-                {hours[d].ranges.length < 2 && (
-                  <button className="link-btn small" onClick={() => setDay(d, { ranges: [...hours[d].ranges, { from: '17:00', to: '21:00' }] })}>+ {t('ob.hours.add_break')}</button>
-                )}
-              </div>
-            ) : (
-              <span className="muted">{t('common.closed')}</span>
-            )}
+            <button className="switch" role="switch" aria-checked={hours[d].open} aria-label={t('ob.hours.open_on', { day: t(`weekday.${d}`) })}
+              onClick={() => setDay(d, { open: !hours[d].open, ranges: hours[d].ranges.length ? hours[d].ranges : [{ from: '10:00', to: '19:00' }] })} />
           </div>
         ))}
       </div>

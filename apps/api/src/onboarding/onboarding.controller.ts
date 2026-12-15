@@ -2,12 +2,12 @@ import { Body, Controller, Get, Post, Put, UseGuards } from '@nestjs/common';
 import { GrowthService } from '../growth/growth.service';
 import { PlacesService } from './places.service';
 import { z } from 'zod';
-import { BUSINESS_TYPES, SUPPORTED_LANGUAGE_CODES, WEEKDAYS, isValidWeeklyHours, type WeeklyHours } from '@orbit/shared';
+import { BUSINESS_TYPES, SUPPORTED_LANGUAGE_CODES, TERMS_VERSION, WEEKDAYS, isValidWeeklyHours, type WeeklyHours } from '@orbit/shared';
 import { ZodPipe } from '../common/zod.pipe';
 import { CurrentTenant, CurrentUser, Roles, TenantGuard } from '../auth/guards';
 import type { AuthUser, Tenant } from '../auth/types';
 import { DbService } from '../db/db.service';
-import { badRequest } from '../common/errors';
+import { AppError, badRequest } from '../common/errors';
 import { TemplatesService } from '../templates/templates.service';
 import { OnboardingService } from './onboarding.service';
 import { ImportService } from './import.service';
@@ -78,6 +78,8 @@ export class OnboardingController {
     if (user.impersonation) throw badRequest('not_allowed', 'This is not available while viewing as a business.');
     const owned = await this.db.one<{ n: number }>(`SELECT count(*)::int AS n FROM memberships WHERE user_id = $1 AND role = 'owner'`, [user.id]);
     if ((owned?.n ?? 0) >= 5) throw badRequest('too_many_businesses', 'You already have 5 businesses. Please contact support to add more.');
+    const terms = await this.db.one<{ v: string | null }>(`SELECT terms_version AS v FROM users WHERE id = $1`, [user.id]);
+    if (terms?.v !== TERMS_VERSION) throw new AppError(403, 'terms_required', 'Please agree to the Terms before setting up a business.');
     const biz = await this.onboarding.createBusiness(user.id, body.type, body.language, body.timezone);
     // Came from a friend's invite link: both get a month of Plus once this business takes a real booking.
     if (body.referralCode) await this.growth.attach(biz.id, user.id, body.referralCode).catch(() => false);

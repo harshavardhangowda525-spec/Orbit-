@@ -3,6 +3,7 @@ import request from 'supertest';
 import { bootApp, newEmail, signIn, api, SEED, SEED_PASSWORD , adminApi} from './helpers';
 import { DbService } from '../src/db/db.service';
 import { seed } from '../src/scripts/seed';
+import { TERMS_VERSION } from '@orbit/shared';
 
 describe('sign-in', () => {
   let app: NestExpressApplication;
@@ -22,6 +23,27 @@ describe('sign-in', () => {
     const row = await (app as any).get(DbService).one(`SELECT password_hash FROM users WHERE email = $1`, [email]);
     expect(row.password_hash).toMatch(/^scrypt\$/);
     expect(row.password_hash).not.toContain('long-enough-pw');
+  });
+
+  it('a new owner must agree to the current Terms before setting up a business; every answer is kept', async () => {
+    const email = newEmail();
+    const r = await http().post('/auth/signup').send({ email, password: 'long-enough-pw' }).expect(201);
+    const owner = api(app, r.body.token);
+    expect((await owner.get('/auth/me').expect(200)).body.user.termsVersion).toBeNull();
+    const blocked = await owner.post('/onboarding/business', { type: 'salon', language: 'en' });
+    expect(blocked.status).toBe(403);
+    expect(blocked.body.error.code).toBe('terms_required');
+    // All three required ticks, and the version the person actually saw.
+    expect((await owner.post('/auth/terms', { version: TERMS_VERSION, customerConsent: true, aiAcknowledged: false })).status).toBe(400);
+    expect((await owner.post('/auth/terms', { version: '0.1', customerConsent: true, aiAcknowledged: true })).status).toBe(409);
+    const ok = await owner.post('/auth/terms', { version: TERMS_VERSION, customerConsent: true, aiAcknowledged: true, marketing: true }).expect(201);
+    expect(ok.body.termsVersion).toBe(TERMS_VERSION);
+    await owner.post('/onboarding/business', { type: 'salon', language: 'en' }).expect(201);
+    const db = (app as any).get(DbService);
+    const rows = await db.q(`SELECT version, marketing_opt_in FROM terms_acceptances WHERE user_id = $1`, [r.body.user.id]);
+    expect(rows).toEqual([{ version: TERMS_VERSION, marketing_opt_in: true }]);
+    // The record is append-only for the app.
+    await expect(db.q(`DELETE FROM terms_acceptances WHERE user_id = $1`, [r.body.user.id])).rejects.toThrow(/permission denied/);
   });
 
   it('rejects a wrong password and an unknown email with the same message', async () => {

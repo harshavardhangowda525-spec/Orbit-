@@ -7,7 +7,7 @@ const SUBPROCESSORS: [string, string, string][] = [
   ['Groq, Inc.', 'AI language models (customer replies, owner questions)', 'USA'],
   ['Anthropic, PBC', 'AI language models (premium plans, when enabled)', 'USA'],
   ['Sarvam AI', 'Speech recognition and voice (phone calls, voice notes)', 'India'],
-  ['Supabase', 'Database, sign-in and file storage', 'Region chosen at setup'],
+  ['Neon', 'Database', 'Singapore'],
   ['Render', 'Application hosting', 'Region chosen at setup'],
   ['Meta Platforms', 'WhatsApp, Instagram and Messenger messages (when connected)', 'Global'],
   ['Google', 'Calendar, Gmail and sign-in (when connected)', 'Global'],

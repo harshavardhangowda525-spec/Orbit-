@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { I18nProvider } from '@/lib/i18n';
 import { SessionProvider } from '@/lib/session';
+import { TermsGate } from '@/components/legal/TermsGate';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   useEffect(() => {
@@ -12,7 +13,10 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
   return (
     <I18nProvider>
-      <SessionProvider>{children}</SessionProvider>
+      <SessionProvider>
+        <TermsGate />
+        {children}
+      </SessionProvider>
     </I18nProvider>
   );
 }

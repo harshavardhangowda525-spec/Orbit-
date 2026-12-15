@@ -16,3 +16,4 @@ export * from './khata';
 export * from './date-parse';
 export * from './teach';
 export * from './experience';
+export * from './legal';

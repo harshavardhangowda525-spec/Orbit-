@@ -196,7 +196,7 @@ function ChatsHome() {
       <div className="chats-blob b1" aria-hidden />
       <div className="chats-blob b2" aria-hidden />
       <ChatsList data={data} bizId={bizId} owner={data?.owner.firstName ?? me?.user.name ?? null} />
-      <AppNav active="chat" badges={{ inbox: data?.pulse.numbers.peopleWaiting ?? 0 }} whiteLabel={!!data?.experience?.plan.whiteLabel} />
+      <AppNav active="chat" badges={{ inbox: data?.pulse.numbers.peopleWaiting ?? 0, chat: data?.pulse.numbers.needYou ?? 0 }} whiteLabel={!!data?.experience?.plan.whiteLabel} />
     </main>
   );
 }

@@ -6,7 +6,7 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.factory';
 import { GOOGLE_VERIFIER } from '../src/auth/google';
 import { logger } from '../src/logger';
-import { TEMPLATES, type BusinessType } from '@orbit/shared';
+import { TEMPLATES, TERMS_VERSION, type BusinessType } from '@orbit/shared';
 
 export async function bootApp() {
   const mod = await Test.createTestingModule({ imports: [AppModule] })
@@ -38,7 +38,11 @@ export async function signIn(app: NestExpressApplication, email = newEmail(), pa
   const s = app.getHttpServer();
   const pw = password ?? (Object.values(SEED).includes(email) ? SEED_PASSWORD : TEST_PASSWORD);
   let r = await request(s).post('/auth/login').send({ email, password: pw });
-  if (r.status !== 201) r = await request(s).post('/auth/signup').send({ email, password: pw }).expect(201);
+  if (r.status !== 201) {
+    r = await request(s).post('/auth/signup').send({ email, password: pw }).expect(201);
+    // A new owner agrees to the Terms first, as the consent screen makes them.
+    await request(s).post('/auth/terms').set('authorization', `Bearer ${r.body.token}`).send({ version: TERMS_VERSION, customerConsent: true, aiAcknowledged: true }).expect(201);
+  }
   return { token: r.body.token as string, userId: r.body.user.id as string, email };
 }
 

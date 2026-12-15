@@ -49,7 +49,13 @@ const GROUPS: { label: string; items: NavKey[]; soon?: boolean }[] = [
 ];
 export const PHONE_TABS = ['today', 'inbox', 'money', 'crew'] as const;
 export type TabKey = (typeof PHONE_TABS)[number];
-const isTab = (k: NavKey): k is TabKey => (PHONE_TABS as readonly string[]).includes(k);
+/* The bottom bar has a fifth slot, Chat, in the middle. Chat is its own page, so the Bridge's
+   swipe pager keeps the four PHONE_TABS; positions are mapped between the two. */
+export const DOCK_TABS = ['today', 'inbox', 'chat', 'money', 'crew'] as const;
+type DockKey = (typeof DOCK_TABS)[number];
+const isDock = (k: NavKey): k is DockKey => (DOCK_TABS as readonly string[]).includes(k);
+export const pagerToDock = (p: number) => (p <= 1 ? p : p >= 2 ? p + 1 : 1 + (p - 1) * 2);
+export const dockToPager = (d: number) => (d <= 1 ? d : d >= 3 ? d - 1 : 1 + (d - 1) / 2);
 
 /* The "me" sheet (everything that is not one of the four tabs) opens from the avatar on each screen. */
 let sheetOpen = false;
@@ -115,8 +121,8 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
     return () => window.removeEventListener('keydown', esc);
   }, [more]);
   useEffect(() => () => setSheet(false), []);
-  const slots = PHONE_TABS.length;
-  const activeSlot = isTab(active) ? PHONE_TABS.indexOf(active) : -1;
+  const slots = DOCK_TABS.length;
+  const activeSlot = isDock(active) ? DOCK_TABS.indexOf(active) : -1;
   const barRef = useRef<HTMLElement>(null);
   const press = useRef<{ x0: number; moved: boolean; pos: number; at: number } | null>(null);
   const justDragged = useRef(false);
@@ -140,7 +146,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
       p.pos = pos;
       p.at = now;
       setDrag({ pos, speed });
-      liveRef.current?.(pos);
+      liveRef.current?.(dockToPager(pos));
     };
     const up = () => {
       const p = press.current;
@@ -151,7 +157,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
       setDrag(null);
       liveRef.current?.(null);
       const i = Math.round(p.pos);
-      if (PHONE_TABS[i] !== active) go(PHONE_TABS[i]);
+      if (DOCK_TABS[i] !== active) go(DOCK_TABS[i]);
     };
     window.addEventListener('pointermove', move, true);
     window.addEventListener('pointerup', up, true);
@@ -168,7 +174,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
     press.current = { x0: e.clientX, moved: false, pos: Math.max(0, activeSlot), at: performance.now() };
   };
   // The bubble follows the bar drag, else a page swipe, else the current tab.
-  const pos = drag ? drag.pos : live;
+  const pos = drag ? drag.pos : live == null ? null : pagerToDock(live);
   const lifted = pos != null;
   const pc = lifted ? Math.max(0, Math.min(slots - 1, pos!)) : activeSlot;
   const near = Math.round(pc);
@@ -181,7 +187,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
   // White-label businesses never see the Orbit name.
   const label = (k: NavKey) => (whiteLabel && k === 'learn' ? t('nav.learn_wl') : t(`nav.${k}`));
   const badge = (k: NavKey) => (badges[k] ? <span className="nav-badge" aria-label={t('nav.waiting', { count: badges[k]! })}>{badges[k]! > 99 ? '99+' : badges[k]}</span> : null);
-  const moreItems = GROUPS.flatMap((g) => g.items.map((k) => ({ k, soon: !!g.soon }))).filter((x) => !isTab(x.k));
+  const moreItems = GROUPS.flatMap((g) => g.items.map((k) => ({ k, soon: !!g.soon }))).filter((x) => !isDock(x.k));
   const { notes, reload: reloadNotes } = useNotes(more && !!(me && (biz || me.impersonation)));
   useEffect(() => {
     if (more && notes?.unread) api('/notifications/read', { body: {} }).then(reloadNotes).catch(() => undefined);
@@ -222,7 +228,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
 
       <div className="dock">
         <nav ref={barRef} className={`tabbar ${drag ? 'dragging' : ''} ${lifted ? 'lifted' : ''}`} aria-label={t('nav.label')} data-testid="tab-bar" onPointerDown={onBarDown}>
-          <span className="tab-pill-track" aria-hidden>
+          <span className="tab-pill-track" aria-hidden style={{ ['--slots' as string]: slots }}>
             <span
               className="tab-pill"
               style={{
@@ -232,7 +238,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
               }}
             />
           </span>
-          {PHONE_TABS.map((k, i) => (
+          {DOCK_TABS.map((k, i) => (
             <button key={k} className={`tab ${near === i ? 'near' : ''}`} aria-current={active === k ? 'page' : undefined} onClick={tap(() => go(k))} data-nav={k}>
               <span className="tab-icon" style={{ transform: `scale(${mag(i)})` }}><Icon k={k} size={24} /></span>
               <span>{label(k)}</span>

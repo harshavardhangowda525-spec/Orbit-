@@ -326,7 +326,7 @@ function Bridge({ initialView }: { initialView?: View }) {
         active={view}
         onSelect={(v) => selectView(v as View)}
         business={data?.business.name ?? business?.name ?? ''}
-        badges={{ inbox: data?.pulse.numbers.peopleWaiting ?? 0 }}
+        badges={{ inbox: data?.pulse.numbers.peopleWaiting ?? 0, chat: data?.pulse.numbers.needYou ?? 0 }}
         whiteLabel={whiteLabel}
         live={live ? pos : null}
         onLive={onBarLive}

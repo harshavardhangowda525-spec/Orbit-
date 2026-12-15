@@ -90,3 +90,22 @@
 .sky-dark.ob .ob-tile:not([aria-pressed='true']), .sky-dark.ob .ob-fields, .sky-dark.ob .ob-url, .sky-dark.ob .ob-find { background: rgba(255, 255, 255, 0.08); color: inherit; }
 .sky-dark.ob .ob-url a { color: inherit; }
 @media (prefers-reduced-motion: reduce) { .ob *, .ob *::before, .ob *::after { animation: none !important; transition: none !important; } .ob-cf { display: none; } }
+
+/* Hours: one compact row per day inside a single card (phone first). */
+.ob-hours { border-radius: 22px; background: #fff; padding: 2px 14px; box-shadow: 0 16px 36px -26px rgba(20, 40, 90, 0.35); }
+.ob-day { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 0.5px solid rgba(60, 60, 67, 0.18); }
+.ob-day:last-child { border-bottom: 0; }
+.ob-day-name { font-size: 15px; }
+.ob-day.off .ob-day-name { color: #8a8a93; }
+.ob-day-times { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.ob-range { display: flex; align-items: center; gap: 4px; width: 100%; color: #8a8a93; }
+.ob-hours .ob-range input[type='time'] { flex: 1 1 0; min-width: 0; height: 34px; min-height: 0; padding: 0 8px; border: 0 !important; border-radius: 9px; background: rgba(118, 118, 128, 0.12) !important; box-shadow: none !important; color: #0b0b0f; font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; }
+.ob-range input[type='time']::-webkit-calendar-picker-indicator { display: none; }
+.ob-range-x { flex: none; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(118, 118, 128, 0.12); color: #3c3c43; font-size: 15px; line-height: 1; }
+.ob-break { border: 0; background: none; padding: 2px 0; color: #0a64ff; font: inherit; font-size: 12.5px; font-weight: 600; }
+.ob-closed { color: #8a8a93; font-size: 14px; }
+.ob-day .switch { width: 46px; height: 28px; }
+.ob-day .switch::after { width: 22px; height: 22px; }
+.ob-day .switch[aria-checked='true']::after { left: 21px; }
+.sky-dark .ob-hours { background: rgba(255, 255, 255, 0.08); }
+.sky-dark .ob-range input[type='time'] { background: rgba(255, 255, 255, 0.1); color: #fff; }

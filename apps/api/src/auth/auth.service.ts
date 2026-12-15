@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { toE164 } from '@orbit/shared';
+import { TERMS_VERSION, toE164 } from '@orbit/shared';
 import { auth } from '../config';
 import { DbService } from '../db/db.service';
 import { AppError, badRequest } from '../common/errors';
@@ -134,6 +134,21 @@ export class AuthService {
     return { user: publicUser(user), businesses };
   }
 
+  /** Records that the owner agreed to the current Terms (append-only history + latest on the user). */
+  async acceptTerms(userId: string, a: { version: string; customerConsent: boolean; aiAcknowledged: boolean; marketing: boolean; ip?: string; userAgent?: string }) {
+    if (a.version !== TERMS_VERSION) throw new AppError(409, 'terms_outdated', 'The Terms have changed. Please read the new version.');
+    if (!a.customerConsent || !a.aiAcknowledged) throw new AppError(400, 'terms_incomplete', 'Please tick the three boxes to continue.');
+    await this.db.one(
+      `INSERT INTO terms_acceptances (user_id, version, customer_consent, ai_acknowledged, marketing_opt_in, ip, user_agent) VALUES ($1, $2, true, true, $3, $4, $5) RETURNING id`,
+      [userId, a.version, a.marketing, a.ip ?? null, (a.userAgent ?? '').slice(0, 300) || null],
+    );
+    const user = await this.db.one(
+      `UPDATE users SET terms_version = $2, terms_accepted_at = now(), marketing_opt_in = $3 WHERE id = $1 RETURNING *`,
+      [userId, a.version, a.marketing],
+    );
+    return publicUser(user);
+  }
+
   async updateMe(userId: string, patch: { name?: string; language?: string }) {
     const user = await this.db.one(
       `UPDATE users SET name = COALESCE($2, name), language = COALESCE($3, language) WHERE id = $1 RETURNING *`,
@@ -144,5 +159,8 @@ export class AuthService {
 }
 
 export function publicUser(u: any) {
-  return { id: u.id, phone: u.phone, email: u.email, name: u.name, language: u.language, isPlatformAdmin: u.is_platform_admin };
+  return {
+    id: u.id, phone: u.phone, email: u.email, name: u.name, language: u.language, isPlatformAdmin: u.is_platform_admin,
+    termsVersion: u.terms_version ?? null, termsAcceptedAt: u.terms_accepted_at ?? null,
+  };
 }

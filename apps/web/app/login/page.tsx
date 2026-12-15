@@ -331,7 +331,7 @@ export default function Login() {
             </>
           )}
         </section>
-        <p className="lg-terms"><Link href="/privacy">{t('login.terms')}</Link></p>
+        <p className="lg-terms"><Link href="/terms">{t('login.terms')}</Link></p>
       </div>
     </main>
   );

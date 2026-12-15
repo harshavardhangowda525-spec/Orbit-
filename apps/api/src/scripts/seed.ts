@@ -1,6 +1,6 @@
 import { Client } from 'pg';
 import { hashPassword } from '../auth/password';
-import { DEFAULT_PLANS, TEMPLATES, localParts, type BusinessType } from '@orbit/shared';
+import { DEFAULT_PLANS, TEMPLATES, TERMS_VERSION, localParts, type BusinessType } from '@orbit/shared';
 import { auth, config, pgSsl } from '../config';
 import { Tx } from '../db/db.service';
 import { applyTemplate } from '../onboarding/onboarding.service';
@@ -90,8 +90,8 @@ async function seedPasswordHash(): Promise<string | null> {
 
 async function upsertUser(tx: Tx, email: string, name: string, admin = false) {
   return tx.one<{ id: string }>(
-    // Demo owners have already had the welcome video and tour.
-    `INSERT INTO users (email, name, is_platform_admin, auth_providers, password_hash, guides) VALUES ($1, $2, $3, '[{"provider":"password"}]', $4, '{"welcomeDismissed":true,"tourDone":true,"videoSeen":true,"done":[]}')
+    // Demo owners have already had the welcome video and tour, and agreed to the current Terms.
+    `INSERT INTO users (email, name, is_platform_admin, auth_providers, password_hash, guides, terms_version, terms_accepted_at) VALUES ($1, $2, $3, '[{"provider":"password"}]', $4, '{"welcomeDismissed":true,"tourDone":true,"videoSeen":true,"done":[]}', '${TERMS_VERSION}', now())
      ON CONFLICT (email) DO UPDATE SET name = EXCLUDED.name, is_platform_admin = users.is_platform_admin OR EXCLUDED.is_platform_admin,
        password_hash = COALESCE(users.password_hash, EXCLUDED.password_hash)
      RETURNING id`,

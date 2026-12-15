@@ -24,6 +24,15 @@ export async function signIn(page: Page, email: string) {
   await page.getByLabel('Email address').fill(email);
   await page.getByLabel('Password').fill(known ? SEED_PASSWORD : TEST_PASSWORD);
   await page.getByRole('button', { name: known ? 'Log in' : 'Create account', exact: true }).click();
-  // Signed in once the app has left the login page (to The Bridge or onboarding).
+  // Signed in once the app has left the login page (to The Bridge, onboarding, or the Terms screen).
   await page.waitForURL((u) => !u.pathname.startsWith('/login'));
+  if (!known) await agreeToTerms(page);
+}
+
+/** New owners agree to the Terms (three required ticks) before anything else. */
+export async function agreeToTerms(page: Page) {
+  await page.waitForURL(/\/agree/);
+  for (const c of ['c1', 'c2', 'c3']) await page.getByTestId(`agree-${c}`).click();
+  await page.getByTestId('agree-continue').click();
+  await page.waitForURL((u) => !u.pathname.startsWith('/agree'));
 }
