@@ -5,7 +5,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { needsTerms, useSession } from '@/lib/session';
 
 /** Signed-in screens that need the current Terms first. Public pages (customer chat, booking links, /terms) never do. */
-const GATED = ['/bridge', '/onboarding', '/inbox', '/chat', '/books', '/manage', '/admin', '/print'];
+const GATED = ['/bridge', '/onboarding', '/inbox', '/chat', '/books', '/manage', '/print'];
 
 /** Sends an owner who has not agreed to the current Terms to /agree, from any signed-in screen. */
 export function TermsGate() {

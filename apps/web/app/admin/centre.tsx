@@ -18,68 +18,141 @@ const useLoad = <T,>(path: string | null, onError: OnError, deps: unknown[] = []
   return { data, load };
 };
 
-// ------------------------------------------------------------ the gate: authenticator code
+// ------------------------------------------------------------ the gate: the admin console's own sign-in
 
+const DEVICE = 'orbit.adminDevice';
+const readDevice = () => {
+  try {
+    return localStorage.getItem(DEVICE) || undefined;
+  } catch {
+    return undefined;
+  }
+};
+const writeDevice = (v: string | null) => {
+  try {
+    if (v) localStorage.setItem(DEVICE, v);
+    else localStorage.removeItem(DEVICE);
+  } catch {}
+};
+type Opened = { token: string; adminSession: string; role: string; expiresInSec: number; device?: string };
+
+/** Leave the console (the remembered computer stays remembered unless `forget`). */
+export async function adminSignOut(forget = false) {
+  const device = readDevice();
+  if (forget && device) {
+    await api('/admin-auth/forget', { body: { device }, business: false }).catch(() => undefined);
+    writeDevice(null);
+  }
+  adminSession.set(null);
+  session.clear();
+  window.location.href = '/admin';
+}
+
+/**
+ * The admin console signs in on its own, apart from the business app: email + password,
+ * then the authenticator code unless this computer is remembered (30 days).
+ */
 export function AdminGate({ children }: { children: (role: string) => React.ReactNode }) {
   const [role, setRole] = useState<string | null>(null);
-  const [setup, setSetup] = useState<{ secret: string; qrSvg: string } | null>(null);
+  const [checking, setChecking] = useState(true);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [step, setStep] = useState<{ ticket: string; setup?: { secret: string; qrSvg: string } } | null>(null);
   const [code, setCode] = useState('');
+  const [remember, setRemember] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      if (cancelled) return;
-      if (adminSession.get()) {
+      if (adminSession.get() && session.token()) {
         try {
-          setRole((await api<{ role: string }>('/admin/team/me', { business: false })).role);
-          return;
+          const r = (await api<{ role: string }>('/admin/team/me', { business: false })).role;
+          if (!cancelled) setRole(r);
         } catch {
           adminSession.set(null);
         }
       }
-      try {
-        const s = await api<any>('/admin-auth/start', { body: {}, business: false });
-        if (!cancelled && s.setup) setSetup({ secret: s.secret, qrSvg: s.qrSvg });
-      } catch (e) {
-        if (!cancelled) setErr((e as ApiError).message);
-      }
+      if (!cancelled) setChecking(false);
     })();
     return () => {
       cancelled = true;
     };
   }, []);
-  const verify = async (e: React.FormEvent) => {
+  const open = (r: Opened) => {
+    session.clear();
+    session.setToken(r.token);
+    adminSession.set(r.adminSession, r.expiresInSec);
+    if (r.device) writeDevice(r.device);
+    setRole(r.role);
+  };
+  const signIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setErr(null);
     try {
-      const r = await api<{ token: string; role: string; expiresInSec: number }>('/admin-auth/verify', { body: { code: code.trim() }, business: false });
-      adminSession.set(r.token, r.expiresInSec);
-      setRole(r.role);
+      const r = await api<any>('/admin-auth/login', { body: { email: email.trim(), password, device: readDevice() }, business: false });
+      setPassword('');
+      if (!r.needCode) return open(r);
+      setStep({ ticket: r.ticket, setup: r.setup ? { secret: r.secret, qrSvg: r.qrSvg } : undefined });
     } catch (x) {
       setErr((x as ApiError).message);
     } finally {
       setBusy(false);
     }
   };
+  const verify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!step) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      open(await api<Opened>('/admin-auth/login/code', { body: { ticket: step.ticket, code: code.trim(), remember }, business: false }));
+    } catch (x) {
+      const ae = x as ApiError;
+      setErr(ae.message);
+      if (ae.code === 'sign_in_again') setStep(null);
+    } finally {
+      setBusy(false);
+    }
+  };
   if (role) return <>{children(role)}</>;
+  if (checking) return <p className="muted" style={{ textAlign: 'center', marginTop: 80 }}>Loading…</p>;
   return (
-    <section className="card stack" style={{ maxWidth: 460, margin: '40px auto' }} data-testid="admin-gate">
-      <h2 style={{ margin: 0 }}>Admin centre</h2>
-      {setup ? (
-        <>
-          <p className="small">First time here: scan this with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…), then enter the 6-digit code it shows.</p>
-          <div style={{ background: '#fff', padding: 12, borderRadius: 12, width: 220 }} dangerouslySetInnerHTML={{ __html: setup.qrSvg }} />
-          <p className="small muted">Can&apos;t scan? Enter this key: <span className="mono">{setup.secret.replace(/(.{4})/g, '$1 ')}</span></p>
-        </>
+    <section className="card stack admin-gate" data-testid="admin-gate">
+      <div className="admin-gate-mark" aria-hidden><span /></div>
+      <h2 style={{ margin: 0 }}>Orbit admin console</h2>
+      {!step ? (
+        <form className="stack" onSubmit={signIn}>
+          <p className="small muted" style={{ margin: 0 }}>For the Orbit team only. Sign in with your admin email.</p>
+          <label className="field"><span>Email</span>
+            <input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} data-testid="admin-email" />
+          </label>
+          <label className="field"><span>Password</span>
+            <input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} data-testid="admin-password" />
+          </label>
+          <button className="btn primary" disabled={busy || !email || !password} data-testid="admin-signin">{busy ? 'Checking…' : 'Sign in'}</button>
+        </form>
       ) : (
-        <p className="small">Enter the 6-digit code from your authenticator app.</p>
+        <form className="stack" onSubmit={verify}>
+          {step.setup ? (
+            <>
+              <p className="small" style={{ margin: 0 }}>One-time setup for this account: scan this with an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password…), then enter the 6-digit code it shows.</p>
+              <div style={{ background: '#fff', padding: 12, borderRadius: 12, width: 220 }} dangerouslySetInnerHTML={{ __html: step.setup.qrSvg }} />
+              <p className="small muted" style={{ margin: 0 }}>Can&apos;t scan? Enter this key: <span className="mono">{step.setup.secret.replace(/(.{4})/g, '$1 ')}</span></p>
+            </>
+          ) : (
+            <p className="small" style={{ margin: 0 }}>New computer: enter the 6-digit code from your authenticator app.</p>
+          )}
+          <input className="input mono" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} data-testid="admin-code" />
+          <label className="row small" style={{ gap: 8 }}>
+            <input type="checkbox" checked={remember} onChange={(e) => setRemember(e.target.checked)} data-testid="admin-remember" />
+            Remember this computer for 30 days (just your password next time)
+          </label>
+          <button className="btn primary" disabled={busy || code.length !== 6}>{busy ? 'Checking…' : 'Open'}</button>
+          <button type="button" className="btn ghost small" onClick={() => { setStep(null); setCode(''); setErr(null); }}>Back</button>
+        </form>
       )}
-      <form className="row" onSubmit={verify}>
-        <input className="input grow mono" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="123456" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} data-testid="admin-code" />
-        <button className="btn primary" disabled={busy || code.length !== 6}>{busy ? 'Checking…' : 'Open'}</button>
-      </form>
       {err && <p className="error small">{err}</p>}
     </section>
   );

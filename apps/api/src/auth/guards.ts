@@ -98,7 +98,7 @@ export class JwtAuthGuard implements CanActivate {
     }
     try {
       const p = this.jwt.verify<JwtPayload>(token);
-      if (p.adm) return null; // an admin session is not a sign-in on its own
+      if (p.adm || p.pre || p.dev) return null; // admin session, half-done admin sign-in or remembered computer: never a sign-in on its own
       return { id: p.sub, impersonation: p.imp };
     } catch {
       return null;

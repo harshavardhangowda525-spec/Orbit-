@@ -102,6 +102,28 @@ services:
     dockerContext: .
     healthCheckPath: /login
     envVars:
+      # The business app only: the admin console lives on orbit-admin below.
+      - key: ORBIT_SURFACE
+        value: app
+      - key: ORBIT_API_URL
+        sync: false
+      - key: API_INTERNAL_URL
+        sync: false
+
+  # The admin console, on its own address (same web code, ORBIT_SURFACE=admin):
+  # its own sign-in, only for the emails in PLATFORM_ADMIN_EMAILS (and admins an Owner adds).
+  # Add this address to orbit-api's WEB_ORIGIN, comma-separated.
+  - type: web
+    name: orbit-admin
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./apps/web/Dockerfile
+    dockerContext: .
+    healthCheckPath: /admin
+    envVars:
+      - key: ORBIT_SURFACE
+        value: admin
       - key: ORBIT_API_URL
         sync: false
       - key: API_INTERNAL_URL

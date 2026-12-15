@@ -271,7 +271,6 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
             </div>
             <div className="more-notes" data-testid="notes">
               <div className="more-h">{t('bridge.notifications_title')}</div>
-              {me?.user.isPlatformAdmin && !me.impersonation && <a className="more-row" href="/admin">{t('bridge.admin')}</a>}
               {!notes?.items.length && <p className="more-empty">{t('bridge.no_notifications')}</p>}
               {notes?.items.slice(0, 6).map((n) => (
                 <a key={n.id} href={n.link ?? '#'} className={`more-row ${n.readAt ? '' : 'unread'}`}>

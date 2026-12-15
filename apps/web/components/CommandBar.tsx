@@ -122,7 +122,7 @@ export function CommandBar({ suggestions, onDone, onOpen, running = true, whiteL
   }, []);
 
   return (
-    <div className={`cmd ${open ? 'open' : ''}`} data-testid="command-bar" ref={box}>
+    <div className={`cmd cmd-ask ${open ? 'open' : ''}`} data-testid="command-bar" ref={box}>
       {asked && (
         <div className="reply" role="status" aria-live="polite" data-testid="orbit-reply">
           <div className="grow">

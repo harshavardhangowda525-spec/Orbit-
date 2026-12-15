@@ -1,13 +1,23 @@
 import { test, expect } from '@playwright/test';
 import { Client } from 'pg';
 import { codeAt, stepAt } from '../../api/src/admin/totp';
-import { signIn } from './helpers';
+import type { Page } from '@playwright/test';
+import { signIn, TEST_PASSWORD } from './helpers';
+
+/** The admin console's own sign-in (apart from the business app): email + password. */
+async function consoleSignIn(page: Page, email: string) {
+  await page.goto('/admin');
+  await page.getByTestId('admin-email').fill(email);
+  await page.getByTestId('admin-password').fill(TEST_PASSWORD);
+  await page.getByTestId('admin-signin').click();
+}
 
 /**
- * The admin centre: signed in, a new admin team member sets up the authenticator
- * (QR + key), enters the code and lands on the overview; reloading keeps the session.
+ * The admin console: its own sign-in page (email + password), the authenticator set up once
+ * (QR + key), then the overview. Reloading keeps the session; this computer is remembered,
+ * so signing in again needs only the password.
  */
-test('a new admin sets up the authenticator and opens the control centre', async ({ page }) => {
+test('a new admin signs in to the console, sets up the authenticator once, and the computer is remembered', async ({ page }) => {
   const email = `admin${Date.now().toString(36)}@example.com`;
   await signIn(page, email);
   const db = new Client({ connectionString: process.env.DATABASE_MIGRATION_URL ?? 'postgres://orbit_admin:orbit_admin_dev@localhost:5432/orbit' });
@@ -15,8 +25,10 @@ test('a new admin sets up the authenticator and opens the control centre', async
   await db.query(`UPDATE users SET is_platform_admin = true WHERE email = $1`, [email]);
   await db.query(`INSERT INTO admin_users (user_id, role) SELECT id, 'owner' FROM users WHERE email = $1`, [email]);
   await db.end();
+  // The console does not use the business app's sign-in.
+  await page.evaluate(() => localStorage.clear());
 
-  await page.goto('/admin');
+  await consoleSignIn(page, email);
   const gate = page.getByTestId('admin-gate');
   await expect(gate).toContainText('scan this with an authenticator app');
   await expect(gate.locator('svg')).toBeVisible();
@@ -37,6 +49,13 @@ test('a new admin sets up the authenticator and opens the control centre', async
   await expect(page.getByTestId('admin-gate')).toHaveCount(0);
   await page.getByRole('button', { name: 'Team' }).click();
   await expect(page.getByText(email)).toBeVisible();
+
+  // Sign out, sign back in: this computer is remembered, so no code.
+  await page.getByTestId('admin-signout').click();
+  await expect(page.getByTestId('admin-gate')).toBeVisible();
+  await consoleSignIn(page, email);
+  await expect(page.getByTestId('admin-overview')).toBeVisible();
+  await expect(page.getByTestId('admin-code')).toHaveCount(0);
 });
 
 /**
@@ -52,10 +71,9 @@ test('an admin tries every plan on the preview salon, never touching a customer'
   await db.query(`INSERT INTO admin_users (user_id, role) SELECT id, 'support' FROM users WHERE email = $1`, [email]);
   const before = (await db.query(`SELECT p.code FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.slug = 'glow-studio'`)).rows[0]?.code;
 
-  await page.goto('/admin');
+  await consoleSignIn(page, email);
   const gate = page.getByTestId('admin-gate');
   await expect(gate.locator('svg')).toBeVisible();
-  await page.waitForLoadState('networkidle');
   const key = (await gate.locator('.mono').first().innerText()).replace(/\s+/g, '');
   await page.getByTestId('admin-code').fill(codeAt(key, stepAt()));
   await page.getByRole('button', { name: 'Open', exact: true }).click();

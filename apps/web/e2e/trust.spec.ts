@@ -90,9 +90,9 @@ test('Undo: the bar counts down above Ask Orbit; Undo cancels it and nothing is 
     await signIn(page, SEED.salon);
     const bar = page.getByTestId('undo-bar');
     await expect(bar).toContainText('Orbit is sending your message to 38 customers');
-    // It sits just above the Ask Orbit button in the dock.
+    // It sits just above Ask Orbit (the round button on a phone, the bar on a desktop).
     const barBox = (await bar.boundingBox())!;
-    const cmdBox = (await page.getByTestId('ask-orbit').boundingBox())!;
+    const cmdBox = (await page.locator('[data-testid="ask-orbit"]:visible, [data-testid="command-bar"]:visible').first().boundingBox())!;
     expect(barBox.y + barBox.height).toBeLessThanOrEqual(cmdBox.y + 4);
     await bar.getByTestId('undo').click();
     await expect(bar).toContainText('Cancelled. Nothing was sent.');

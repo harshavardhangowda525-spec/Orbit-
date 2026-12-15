@@ -28,3 +28,10 @@
 .admin textarea.input { font: inherit; }
 .admin tr.flag td { background: rgba(255, 154, 122, 0.12); }
 .admin .views { flex-wrap: wrap; overflow: visible; }
+
+/* The admin console's own sign-in */
+.admin-gate { max-width: 420px; margin: 9vh auto 40px; padding: 28px; }
+.admin-gate-mark { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; color: #fff;
+  background: linear-gradient(135deg, #6d5efc, #20b8f0); box-shadow: 0 8px 24px rgba(80, 90, 240, 0.35); }
+.admin-gate .field { display: flex; flex-direction: column; gap: 6px; }
+.admin-gate-mark span { width: 20px; height: 20px; border-radius: 50%; border: 3px solid #fff; box-shadow: 9px -7px 0 -5px #fff; }

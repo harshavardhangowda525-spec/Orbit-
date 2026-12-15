@@ -1,12 +1,10 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
-import { useSession } from '@/lib/session';
 import { SpaceBackdrop } from '@/components/SpaceBackdrop';
 import './admin.css';
-import { AdminBell, AdminGate, Approvals, BusinessesCentre, Budgets, Coupons, Messaging, Overview, PlanPreview, Reports, Settings, Subscriptions, Team } from './centre';
+import { AdminBell, AdminGate, adminSignOut, Approvals, BusinessesCentre, Budgets, Coupons, Messaging, Overview, PlanPreview, Reports, Settings, Subscriptions, Team } from './centre';
 
 const AGENT_KEYS = ['orbit', 'aria', 'vox', 'nudge', 'ledger', 'spark'] as const;
 const LIMIT_FIELDS: { key: string; label: string; nullable: boolean }[] = [
@@ -39,14 +37,8 @@ const TABS: { key: string; label: string; roles?: string[] }[] = [
 
 /** Platform admin centre (Orbit team). English only — internal tool. */
 export default function Admin() {
-  const { me, loading } = useSession();
-  const router = useRouter();
   const [tab, setTab] = useState<string>(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab')) || 'overview');
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!loading && (!me || !me.user.isPlatformAdmin)) router.replace('/');
-  }, [loading, me, router]);
 
   const go = (t: string) => {
     setTab(t);
@@ -58,13 +50,13 @@ export default function Admin() {
     <div className="space-theme">
       <SpaceBackdrop variant="app" />
       <main className="page wide admin">
-        {!me?.user.isPlatformAdmin ? <p className="muted">Loading…</p> : (
+        {(
           <AdminGate>
             {(role) => (
               <>
                 <div className="topbar">
                   <div className="name">Orbit admin <span className="chip small">{role}</span></div>
-                  <div className="row"><AdminBell onError={setError} /><a className="chip" href="/bridge">Back to The Bridge</a></div>
+                  <div className="row"><AdminBell onError={setError} /><button className="chip" onClick={() => adminSignOut()} data-testid="admin-signout">Sign out</button><button className="chip" onClick={() => adminSignOut(true)} title="The next sign-in on this computer asks for the authenticator code again">Forget this computer</button></div>
                 </div>
                 <nav className="views">
                   {TABS.filter((t) => !t.roles || t.roles.includes(role)).map((t) => (

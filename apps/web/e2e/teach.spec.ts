@@ -22,8 +22,9 @@ test('Teach Orbit in Details: preview with the exact date, nothing saved until S
 
 test('Ask Orbit: "we are closed on 25 Dec" shows the Teach card right in the Command Bar', async ({ page }) => {
   await signIn(page, SEED.salon);
-  // On a phone, Ask Orbit opens from the round button beside the tab bar.
-  await page.getByTestId('ask-orbit').click();
+  // On a phone, Ask Orbit opens from the round button beside the tab bar; on a desktop it is always there.
+  await expect(page.locator('[data-testid="command-bar"]:visible, [data-testid="ask-orbit"]:visible').first()).toBeVisible();
+  if (await page.getByTestId('ask-orbit').isVisible()) await page.getByTestId('ask-orbit').click();
   const bar = page.locator('[data-testid="command-bar"]:visible');
   await bar.getByRole('textbox').fill('We are closed on 25 Dec');
   await bar.getByRole('button', { name: 'Send' }).click();

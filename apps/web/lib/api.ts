@@ -86,7 +86,9 @@ export function sessionEnded() {
   ending = true;
   getSupabase()?.auth.signOut({ scope: 'local' }).catch(() => undefined);
   session.clear();
-  if (!/^\/login/.test(window.location.pathname)) window.location.href = '/login?expired=1';
+  // The admin console signs in on its own page.
+  if (/^\/admin/.test(window.location.pathname)) window.location.href = '/admin';
+  else if (!/^\/login/.test(window.location.pathname)) window.location.href = '/login?expired=1';
 }
 
 /** Call the Orbit API. Errors come back as ApiError with a plain-language message. */

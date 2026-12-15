@@ -31,4 +31,8 @@ export interface JwtPayload {
   imp?: { adminId: string; businessId: string; readOnly?: boolean };
   /** Admin session (after the authenticator code): marks the token as admin-only. */
   adm?: { role: AdminRole };
+  /** Admin console: password checked, waiting for the authenticator code (10 minutes). */
+  pre?: 'admin';
+  /** Admin console: a remembered computer (30 days), checked against admin_devices. */
+  dev?: string;
 }
