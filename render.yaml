@@ -1,5 +1,5 @@
 # Render Blueprint for Orbit: Dashboard -> New -> Blueprint -> pick this repo.
-# The database and sign-in are on Supabase; see docs/DEPLOY.md for every click.
+# The database is on Neon (Postgres); sign-in is Orbit's own email + password.
 services:
   # Redis-compatible store for live updates and background jobs.
   # Free plan keeps data in memory only: scheduled reminders are lost if it restarts.
@@ -35,9 +35,7 @@ services:
       - key: DATABASE_SSL
         value: require
       - key: AUTH_PROVIDER
-        value: supabase
-      - key: SUPABASE_URL
-        sync: false
+        value: orbit
       - key: JWT_SECRET
         generateValue: true
       - key: POWERS_ENCRYPTION_KEY
@@ -107,8 +105,4 @@ services:
       - key: ORBIT_API_URL
         sync: false
       - key: API_INTERNAL_URL
-        sync: false
-      - key: SUPABASE_URL
-        sync: false
-      - key: SUPABASE_ANON_KEY
         sync: false
