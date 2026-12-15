@@ -707,3 +707,7 @@ body:has(.space-theme[data-theme='festive']) { background: linear-gradient(160de
   .up-conf { display: none; }
 }
 .space-theme > div.up-sky { position: fixed; inset: 0; z-index: 90; }
+/* Desktop: the Pro hero sits at the top of the middle column, below the day's greeting. */
+.pro-hero.compact { margin: 0; padding: 16px 18px 18px; border-radius: 26px; }
+.pro-hero.compact .pro-label { margin-top: 10px; }
+.pro-hero.compact .pro-money { font-size: 40px; }

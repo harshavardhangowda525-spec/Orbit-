@@ -30,7 +30,7 @@ interface SampleBusiness {
   slug: string;
   name: string;
   type: BusinessType;
-  plan: 'free' | 'plus' | 'pro' | 'business';
+  plan: 'free' | 'plus' | 'pro' | 'business' | 'enterprise';
   ownerEmail: string;
   ownerName: string;
   city: string;
@@ -59,6 +59,27 @@ const SALON: SampleBusiness = {
     ['Sneha Rao', '+919811100004'], ['Kiran Gowda', '+919811100005'], ['Divya Shetty', '+919811100006'],
     ['Arjun Reddy', '+919811100007'], ['Lakshmi Iyer', '+919811100008'], ['Farhan Ali', '+919811100009'],
     ['Pooja Hegde', '+919811100010'], ['Vikram Singh', '+919811100011'], ['Ananya Bhat', '+919811100012'],
+  ],
+};
+
+/** The admin's sandbox for trying every plan (Admin → Try a plan). Never a real customer. */
+export const PREVIEW: SampleBusiness = {
+  slug: 'orbit-plan-preview',
+  name: 'Plan Preview Salon',
+  type: 'salon',
+  plan: 'free',
+  ownerEmail: 'plan-preview@orbit.example',
+  ownerName: 'Preview',
+  city: 'Bengaluru',
+  address: '1, MG Road, Bengaluru 560001',
+  phone: '+918000000000',
+  description: 'A sample salon the Orbit team uses to try each plan.',
+  staff: ['Ravi', 'Anjali'],
+  customers: [
+    ['Anil Kumar', '+919811190001'], ['Priya Nair', '+919811190002'], ['Rahul Verma', '+919811190003'],
+    ['Sneha Rao', '+919811190004'], ['Kiran Gowda', '+919811190005'], ['Divya Shetty', '+919811190006'],
+    ['Arjun Reddy', '+919811190007'], ['Lakshmi Iyer', '+919811190008'], ['Farhan Ali', '+919811190009'],
+    ['Pooja Hegde', '+919811190010'], ['Vikram Singh', '+919811190011'], ['Ananya Bhat', '+919811190012'],
   ],
 };
 
@@ -99,7 +120,7 @@ async function upsertUser(tx: Tx, email: string, name: string, admin = false) {
   ) as Promise<{ id: string }>;
 }
 
-async function createSample(tx: Tx, s: SampleBusiness): Promise<string> {
+export async function createSample(tx: Tx, s: SampleBusiness): Promise<string> {
   const owner = await upsertUser(tx, s.ownerEmail, s.ownerName);
   const plan = await tx.one(`SELECT id, features FROM plans WHERE code = $1`, [s.plan]);
   // Also remove the sample's earlier name (Glow Salon -> Glow Studio) so re-seeding leaves one copy.
@@ -291,6 +312,29 @@ async function createSample(tx: Tx, s: SampleBusiness): Promise<string> {
   }
   await tx.q(`INSERT INTO usage_counters (period, ai_messages, tasks) VALUES (to_char(now(), 'YYYY-MM'), $1, $2)`, [s.type === 'gym' ? 420 : 610, 85]);
   return id;
+}
+
+/**
+ * (Re)builds the admin's preview salon on a plan. Runs like the seed (migration role), where the
+ * per-business row rules apply, so the sample's rows only ever see its own services and staff.
+ */
+export async function seedPreview(plan: SampleBusiness['plan'], url = config.databaseMigrationUrl): Promise<string> {
+  const client = new Client({ connectionString: url, ssl: pgSsl() });
+  await client.connect();
+  const tx = new Tx(client as any);
+  try {
+    await client.query('BEGIN');
+    const id = await createSample(tx, { ...PREVIEW, plan });
+    // Still scoped to the new business here (createSample set it).
+    await tx.q(`UPDATE plan_changes SET seen_at = now() WHERE business_id = $1`, [id]);
+    await client.query('COMMIT');
+    return id;
+  } catch (e) {
+    await client.query('ROLLBACK');
+    throw e;
+  } finally {
+    await client.end();
+  }
 }
 
 export async function seed(url = config.databaseMigrationUrl) {

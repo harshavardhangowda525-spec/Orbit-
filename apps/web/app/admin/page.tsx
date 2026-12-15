@@ -6,7 +6,7 @@ import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { SpaceBackdrop } from '@/components/SpaceBackdrop';
 import './admin.css';
-import { AdminBell, AdminGate, Approvals, BusinessesCentre, Budgets, Coupons, Messaging, Overview, Reports, Settings, Subscriptions, Team } from './centre';
+import { AdminBell, AdminGate, Approvals, BusinessesCentre, Budgets, Coupons, Messaging, Overview, PlanPreview, Reports, Settings, Subscriptions, Team } from './centre';
 
 const AGENT_KEYS = ['orbit', 'aria', 'vox', 'nudge', 'ledger', 'spark'] as const;
 const LIMIT_FIELDS: { key: string; label: string; nullable: boolean }[] = [
@@ -30,7 +30,7 @@ const FEATURE_FLAGS: [string, string][] = [
 
 /** Platform admin panel (Orbit team). English only — internal tool. */
 const TABS: { key: string; label: string; roles?: string[] }[] = [
-  { key: 'overview', label: 'Overview' }, { key: 'businesses', label: 'Businesses' }, { key: 'subscriptions', label: 'Subscriptions' },
+  { key: 'overview', label: 'Overview' }, { key: 'preview', label: 'Try a plan' }, { key: 'businesses', label: 'Businesses' }, { key: 'subscriptions', label: 'Subscriptions' },
   { key: 'approvals', label: 'Approvals' }, { key: 'budgets', label: 'Budgets' }, { key: 'ai', label: 'AI & margins' },
   { key: 'plans', label: 'Plans' }, { key: 'coupons', label: 'Coupons' }, { key: 'messaging', label: 'Messaging' },
   { key: 'reports', label: 'Reports' }, { key: 'settings', label: 'Settings' }, { key: 'team', label: 'Team', roles: ['owner'] },
@@ -73,6 +73,7 @@ export default function Admin() {
                 </nav>
                 {error && <p className="error">{error}</p>}
                 {tab === 'overview' && <Overview onError={setError} go={go} />}
+                {tab === 'preview' && <PlanPreview onError={setError} />}
                 {tab === 'businesses' && <BusinessesCentre onError={setError} role={role} />}
                 {tab === 'subscriptions' && <Subscriptions onError={setError} />}
                 {tab === 'approvals' && <Approvals onError={setError} role={role} />}

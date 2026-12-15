@@ -22,10 +22,10 @@ test('a new admin sets up the authenticator and opens the control centre', async
   await expect(gate.locator('svg')).toBeVisible();
   const key = (await gate.locator('.mono').first().innerText()).replace(/\s+/g, '');
   await page.getByTestId('admin-code').fill('000000');
-  await page.getByRole('button', { name: 'Open' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(gate).toContainText('not right');
   await page.getByTestId('admin-code').fill(codeAt(key, stepAt()));
-  await page.getByRole('button', { name: 'Open' }).click();
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
   await expect(page.getByTestId('admin-overview')).toBeVisible();
   await expect(page.getByTestId('admin-overview')).toContainText('monthly recurring revenue');
 
@@ -37,4 +37,59 @@ test('a new admin sets up the authenticator and opens the control centre', async
   await expect(page.getByTestId('admin-gate')).toHaveCount(0);
   await page.getByRole('button', { name: 'Team' }).click();
   await expect(page.getByText(email)).toBeVisible();
+});
+
+/**
+ * Try a plan: an admin opens the team's sandbox salon on any plan and uses it as the owner.
+ * Free first, then up to Pro (the upgrade moment and Pro Today), then Enterprise white-label.
+ */
+test('an admin tries every plan on the preview salon, never touching a customer', async ({ page }) => {
+  const email = `admin${Date.now().toString(36)}p@example.com`;
+  await signIn(page, email);
+  const db = new Client({ connectionString: process.env.DATABASE_MIGRATION_URL ?? 'postgres://orbit_admin:orbit_admin_dev@localhost:5432/orbit' });
+  await db.connect();
+  await db.query(`UPDATE users SET is_platform_admin = true WHERE email = $1`, [email]);
+  await db.query(`INSERT INTO admin_users (user_id, role) SELECT id, 'support' FROM users WHERE email = $1`, [email]);
+  const before = (await db.query(`SELECT p.code FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.slug = 'glow-studio'`)).rows[0]?.code;
+
+  await page.goto('/admin');
+  const gate = page.getByTestId('admin-gate');
+  await expect(gate.locator('svg')).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  const key = (await gate.locator('.mono').first().innerText()).replace(/\s+/g, '');
+  await page.getByTestId('admin-code').fill(codeAt(key, stepAt()));
+  await page.getByRole('button', { name: 'Open', exact: true }).click();
+  await page.getByRole('button', { name: 'Try a plan' }).click();
+
+  // Reset so the run starts from a known sandbox on Free.
+  page.once('dialog', (d) => d.accept());
+  await page.getByRole('button', { name: 'Reset sample data' }).click();
+  await page.waitForURL(/\/bridge/);
+  await expect(page.getByTestId('pulse')).toBeVisible();
+  await expect(page.getByText('Plan Preview Salon').locator('visible=true').first()).toBeVisible();
+  await page.getByRole('button', { name: /stop viewing|exit/i }).click();
+  await page.waitForURL(/\/admin/);
+
+  // Up to Pro: the customer's upgrade moment, then Pro Today.
+  await page.getByRole('button', { name: 'Try a plan' }).click();
+  await page.getByTestId('preview-pro').click();
+  await page.waitForURL(/\/bridge/);
+  await expect(page.getByTestId('upgrade-celebration')).toBeVisible();
+  await page.getByTestId('upgrade-continue').click();
+  await expect(page.getByTestId('pro-hero')).toContainText('Orbit Pro');
+  await page.getByRole('button', { name: /stop viewing|exit/i }).click();
+  await page.waitForURL(/\/admin/);
+
+  // Enterprise is white-label.
+  await page.getByRole('button', { name: 'Try a plan' }).click();
+  await page.getByTestId('preview-enterprise').click();
+  await page.waitForURL(/\/bridge/);
+  await expect(page.locator('main.space-theme')).toHaveAttribute('data-whitelabel', 'true');
+
+  // The real customer's plan never changed; the sandbox is the one that moved.
+  const after = (await db.query(`SELECT p.code FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.slug = 'glow-studio'`)).rows[0]?.code;
+  const sandbox = (await db.query(`SELECT p.code FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.slug = 'orbit-plan-preview'`)).rows[0]?.code;
+  await db.end();
+  expect(after).toBe(before);
+  expect(sandbox).toBe('enterprise');
 });

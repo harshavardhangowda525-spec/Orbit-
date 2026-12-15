@@ -135,7 +135,9 @@
 @media (min-width: 1024px) and (min-height: 620px) {
   .br.fit { height: 100dvh; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 104px; }
   .br.fit .br-head { margin-bottom: 14px; }
-  .br.fit > .br-grid.pivot {
+  /* The Liquid desktop wraps Today in .pane-desktop: it fills the space left under the header. */
+  .br.fit > .pane-desktop { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  .br.fit > .br-grid.pivot, .br.fit > .pane-desktop > .br-grid.pivot {
     flex: 1; min-height: 0; display: grid; gap: 18px;
     grid-template-columns: minmax(300px, 0.95fr) minmax(0, 1.25fr) minmax(290px, 0.95fr);
     grid-template-rows: auto minmax(0, 1fr); align-items: stretch;
@@ -163,6 +165,8 @@
   .br.fit .feed-col::-webkit-scrollbar { width: 6px; }
   .br.fit .feed-col::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.18); border-radius: 6px; }
   .br.fit .feed-col .zone-head { position: sticky; top: 0; z-index: 2; margin: 0 0 10px; padding: 2px 2px 8px; background: linear-gradient(180deg, rgba(10, 9, 30, 0.85), rgba(10, 9, 30, 0)); }
+  /* On light skies the sticky heading fades into the page colour, not a dark band. */
+  .br.fit:not(.sky-dark) .feed-col .zone-head { background: linear-gradient(180deg, rgba(242, 243, 247, 0.96) 60%, rgba(242, 243, 247, 0)); }
 
   /* The Crew: the orbit grows into the space, the live line sits at the bottom. */
   .br.fit .hero-col > .hero-card { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
@@ -182,6 +186,12 @@
   .br.fit .mid-col { container-type: size; container-name: mid; }
   .br.fit .mid-col .mid-earn { display: none; margin-top: auto; }
   .br.fit .mid-col > section[data-testid='needs-you'] { flex: 0 1 auto; }
+  /* The Liquid middle column scrolls (quietly) rather than squeezing its cards. */
+  .br.fit .pane-desktop .mid-col { overflow-y: auto; scrollbar-width: none; overscroll-behavior: contain; padding-bottom: 24px; }
+  .br.fit .pane-desktop .mid-col::-webkit-scrollbar { display: none; }
+  .br.fit .pane-desktop .mid-col > * { flex: none; }
+  .br.fit .pane-desktop .mid-col .decision { max-height: none; overflow: visible; }
+  .br.fit .pane-desktop .mid-col > section[data-testid='needs-you'], .br.fit .pane-desktop .mid-col > section[data-testid='needs-you'] > * { flex: none; }
 }
 @container mid (min-height: 660px) {
   .br.fit .mid-col .mid-earn { display: flex; }

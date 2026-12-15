@@ -277,3 +277,11 @@
 /* Dark sky: inbox rows are solid so the swipe actions underneath stay hidden until the row slides. */
 .sky-dark .lq-conv-front { background: #1d1b36 !important; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .sky-dark .lq-conv-acts .done, .sky-dark .lq-conv-acts .reply { color: #fff; }
+/* Desktop "Get going" card for a business in its first days. */
+.gg-list { display: flex; flex-direction: column; }
+.gg-row { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 16px; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; transition: background 0.2s; }
+.gg-row + .gg-row { border-top: 0.5px solid #e3e4ea; }
+.gg-row:hover { background: rgba(10, 100, 255, 0.05); }
+.gg-row b { display: block; font-size: 15px; font-weight: 600; }
+.gg-row .lq-muted { display: block; font-size: 13px; }
+.gg-n { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: rgba(10, 100, 255, 0.1); color: #0a64ff; font-weight: 700; font-size: 14px; }

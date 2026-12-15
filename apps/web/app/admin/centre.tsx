@@ -129,6 +129,56 @@ export function Overview({ onError, go }: { onError: OnError; go: (tab: string) 
   );
 }
 
+const PREVIEW_PLANS: { code: string; name: string; what: string }[] = [
+  { code: 'free', name: 'Free', what: 'Orbit, Aria and Khata. The starting experience.' },
+  { code: 'plus', name: 'Plus', what: 'Weekly Wins card and milestones.' },
+  { code: 'pro', name: 'Pro', what: 'Vox and Spark, Pro Today (aurora hero, wins, rings), Morning Story, upgrade celebration.' },
+  { code: 'business', name: 'Business', what: 'Branches, brand colour, monthly report, success manager.' },
+  { code: 'enterprise', name: 'Enterprise', what: 'Everything, white-label: no Orbit name anywhere.' },
+];
+
+/**
+ * Try a plan: opens the team's own sandbox salon (never a customer) on the chosen plan,
+ * as its owner, with sample data. Moving up shows the upgrade moment, as a customer sees it.
+ */
+export function PlanPreview({ onError }: { onError: OnError }) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const open = async (plan: string, reset = false) => {
+    setBusy(plan);
+    try {
+      const r = await api<{ token: string; businessId: string }>('/admin/preview', { body: { plan, reset }, business: false });
+      sessionStorage.setItem('orbit.admin.token', session.token() ?? '');
+      session.setToken(r.token);
+      session.setBusinessId(r.businessId);
+      window.location.href = '/bridge';
+    } catch (e) {
+      onError((e as ApiError).message);
+      setBusy(null);
+    }
+  };
+  return (
+    <section className="stack" data-testid="plan-preview">
+      <div className="card stack">
+        <h3>Try a plan</h3>
+        <p className="small muted">Opens “Plan Preview Salon”, a sample business only the Orbit team uses, on the plan you pick. You use it as the owner would, with sample customers, bookings and money. No customer is touched and nothing is charged. Pick a higher plan to see the upgrade moment; use “Exit” on the Bridge to come back here.</p>
+      </div>
+      <div className="grid" style={{ alignItems: 'stretch' }}>
+        {PREVIEW_PLANS.map((p) => (
+          <div key={p.code} className="card stack" data-plan={p.code}>
+            <h3>{p.name}</h3>
+            <p className="small muted" style={{ flex: 1 }}>{p.what}</p>
+            <button className="btn primary" disabled={!!busy} onClick={() => open(p.code)} data-testid={`preview-${p.code}`}>{busy === p.code ? 'Opening…' : `Open as ${p.name}`}</button>
+          </div>
+        ))}
+      </div>
+      <div className="card row between">
+        <span className="small muted">Sample data got messy? Rebuild the preview salon from scratch (starts on Free).</span>
+        <button className="btn" disabled={!!busy} onClick={() => confirm('Rebuild the preview salon with fresh sample data?') && open('free', true)}>Reset sample data</button>
+      </div>
+    </section>
+  );
+}
+
 function FeedRows({ rows }: { rows: any[] }) {
   if (!rows.length) return <p className="small muted">No plan changes yet.</p>;
   const label: Record<string, string> = { upgrade: 'upgraded', downgrade: 'downgraded', cancel: 'cancelled', payment_failed: 'payment failed', renewal: 'renewed', trial: 'trial', grace_ended: 'moved to Free (grace ended)' };

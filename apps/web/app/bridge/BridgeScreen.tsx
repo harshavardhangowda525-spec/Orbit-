@@ -499,7 +499,7 @@ function Today({ data, intro, running, names, dayName, dateLine, greeting, owner
   };
   return (
     <>
-      {exp?.proToday ? (
+      {exp?.proToday && phone ? (
         <ProHero data={exp.proToday} greeting={owner ? `${greeting}, ${owner}` : greeting} owner={owner} planLabel={exp.plan.whiteLabel ? exp.plan.name : exp.plan.experience.label} />
       ) : (
         <TodayHead dateLine={dateLine} greeting={greeting} owner={owner} badge={<PlanBadge experience={exp?.plan.experience} whiteLabel={!!exp?.plan.whiteLabel} />} />
@@ -537,6 +537,9 @@ function Today({ data, intro, running, names, dayName, dateLine, greeting, owner
           {phone && <LiquidStats money={n.moneyToday} bookings={n.bookingsToday} needYou={data.needsYou.length} currency={data.business.currency} animate={intro} />}
         </div>
         <div className="br-col mid-col">
+          {exp?.proToday && !phone && (
+            <ProHero data={exp.proToday} greeting={owner ? `${greeting}, ${owner}` : greeting} owner={owner} planLabel={exp.plan.whiteLabel ? exp.plan.name : exp.plan.experience.label} compact />
+          )}
           {exp?.planChange && !exp.planChange.seenAt && exp.planChange.direction === 'down' && (
             <DowngradeSummary planChange={exp.planChange} onDone={reload} onViewPlans={() => onSelectView('plan')} />
           )}
@@ -545,6 +548,16 @@ function Today({ data, intro, running, names, dayName, dateLine, greeting, owner
           )}
           <NeedsYou cards={data.needsYou} onDecided={reload} onOpen={onOpen} dayName={dayName} variant="list" />
           <UpNext items={data.upNext ?? []} timezone={data.business.timezone} onOpen={() => onSelectView('details')} />
+          {!phone && data.earnings.total === 0 && (data.feed?.length ?? 0) < 6 && (
+            <section className="lq-group" data-testid="get-going">
+              <div className="lq-group-head"><h2>{t('getgoing.title')}</h2></div>
+              <div className="lq-list gg-list">
+                <button type="button" className="gg-row" onClick={share}><span className="gg-n">1</span><span className="lq-grow"><b>{t('getgoing.share')}</b><span className="lq-muted">{t('getgoing.share_sub')}</span></span></button>
+                <button type="button" className="gg-row" onClick={() => onSelectView('powers')}><span className="gg-n">2</span><span className="lq-grow"><b>{t('getgoing.whatsapp')}</b><span className="lq-muted">{t('getgoing.whatsapp_sub')}</span></span></button>
+                <button type="button" className="gg-row" onClick={() => onSelectView('team')}><span className="gg-n">3</span><span className="lq-grow"><b>{t('getgoing.team')}</b><span className="lq-muted">{t('getgoing.team_sub')}</span></span></button>
+              </div>
+            </section>
+          )}
           {exp?.morningStory && <MorningStoryCard onOpen={onOpenStory} />}
           {briefing}
           {exp?.proToday ? (

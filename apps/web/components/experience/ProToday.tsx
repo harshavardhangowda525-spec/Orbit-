@@ -42,19 +42,19 @@ function useRollingNumber(value: number) {
 }
 
 /** Pro Today hero: the week's money on an aurora sky, with the streak and time saved. */
-export function ProHero({ data, greeting, owner, planLabel }: { data: ProData; greeting: string; owner: string | null; planLabel: string }) {
+export function ProHero({ data, greeting, owner, planLabel, compact = false }: { data: ProData; greeting: string; owner: string | null; planLabel: string; compact?: boolean }) {
   const { t, money } = useI18n();
   const { shown, bump } = useRollingNumber(data.weekMoney);
   return (
-    <section className="pro-hero" data-testid="pro-hero">
+    <section className={`pro-hero ${compact ? 'compact' : ''}`} data-testid="pro-hero">
       <i className="pro-au a1" aria-hidden />
       <i className="pro-au a2" aria-hidden />
       <i className="pro-au a3" aria-hidden />
       <div className="pro-top">
         <span className="pro-shine">{planLabel}</span>
-        <span className="pro-me"><MeButton name={owner} /></span>
+        {!compact && <span className="pro-me"><MeButton name={owner} /></span>}
       </div>
-      <h1 className="pro-greet" data-testid="greeting">{greeting}</h1>
+      {!compact && <h1 className="pro-greet" data-testid="greeting">{greeting}</h1>}
       <p className="pro-label">{t('pro.week_label')}</p>
       <div className={`pro-money ${bump ? 'bump' : ''}`} data-testid="pro-week-money">{money(Math.round(shown), data.currency)}</div>
       <div className="pro-chips">

@@ -14,7 +14,9 @@ import { AiService } from '../ai/ai.service';
 import { JobsService } from '../jobs/jobs.service';
 import { ZodPipe } from '../common/zod.pipe';
 import { badRequest, forbidden, notFound } from '../common/errors';
+import { PREVIEW, seedPreview } from '../scripts/seed';
 
+const PreviewBody = z.object({ plan: z.enum(['free', 'plus', 'pro', 'business', 'enterprise']), reset: z.boolean().optional() });
 const BusinessPatch = z.object({
   status: z.enum(['live', 'paused', 'suspended', 'onboarding']).optional(),
   planCode: z.string().min(1).max(40).optional(),
@@ -92,6 +94,33 @@ export class AdminController {
       await this.audit.write({ businessId: id, actorId: u.id, actorKind: 'admin', action: 'admin.business.update', entity: 'business', entityId: id, before, after, ip }, tx);
       return after;
     });
+  }
+
+  /**
+   * Try a plan: switches the admin's own sandbox business (never a customer's) to any plan
+   * and returns an owner token for it, so the team can use Free, Plus, Pro, Business and
+   * Enterprise exactly as a customer does. No billing. `reset` rebuilds its sample data.
+   */
+  @AdminRoles('support')
+  @Post('preview')
+  async preview(@CurrentUser() u: AuthUser, @Body(new ZodPipe(PreviewBody)) body: z.infer<typeof PreviewBody>, @ClientIp() ip: string) {
+    const existing = await this.db.adminTx((tx) => tx.one<{ id: string }>(`SELECT id FROM businesses WHERE slug = $1`, [PREVIEW.slug]));
+    // A fresh sandbox (first use or reset) starts on the chosen plan without a "you upgraded" moment.
+    if (!existing || body.reset) await seedPreview(body.plan);
+    const id = await this.db.adminTx(async (tx) => {
+      const plan = await tx.one<{ id: string }>(`SELECT id FROM plans WHERE code = $1`, [body.plan]);
+      if (!plan) throw badRequest('unknown_plan', 'That plan does not exist.');
+      const biz = await tx.one<{ id: string; plan_id: string }>(`SELECT id, plan_id FROM businesses WHERE slug = $1`, [PREVIEW.slug]);
+      if (!biz) throw notFound();
+      if (biz.plan_id !== plan.id) {
+        await tx.q(`UPDATE businesses SET plan_id = $2 WHERE id = $1`, [biz.id, plan.id]);
+        await syncCrewToPlan(tx, biz.id, biz.plan_id, plan.id);
+      }
+      return biz.id;
+    });
+    this.ai.invalidate(id);
+    await this.audit.write({ businessId: id, actorId: u.id, actorKind: 'admin', action: 'admin.preview', entity: 'business', entityId: id, after: { plan: body.plan, reset: !!body.reset }, ip });
+    return { token: this.auth.issue({ sub: u.id, imp: { adminId: u.id, businessId: id, readOnly: false } }, '1h'), businessId: id, plan: body.plan };
   }
 
   /** Short-lived token that acts as owner of exactly one business. Audited. */

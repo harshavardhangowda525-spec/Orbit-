@@ -97,7 +97,7 @@ test('desktop: key numbers on top, three columns, Ask Orbit docked at the bottom
   expect(sizes.page).toBeLessThanOrEqual(900);
   expect(sizes.feedOverflow).toBe('auto');
   expect(sizes.feedScroll).toBe(true);
-  expect(sizes.mid).toBe('hidden');
+  expect(sizes.mid).toBe('auto');
   // "/" jumps to the bar.
   await page.keyboard.press('/');
   await expect(page.getByTestId('command-bar').locator('input')).toBeFocused();

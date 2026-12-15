@@ -46,7 +46,8 @@ describe('Trust: Undo window and Why?', () => {
     db = app.get(DbService);
     jobs = app.get(JobsService);
     S = await onboard(app, 'salon', 'Trust Salon');
-    await upgrade(app, S.businessId, 'plus');
+    // Pro: the suite renames a Crew member, which comes with Pro.
+    await upgrade(app, S.businessId, 'pro');
     haircut = (await S.api.get('/onboarding/state').expect(200)).body.services.find((s: any) => s.name === 'Haircut');
     // Quiet hours that never get in the way of these tests (a one-minute window at 3 am).
     await tenant((tx) => tx.q(`UPDATE business_profiles SET quiet_hours = '{"from":"03:00","to":"03:01"}' WHERE business_id = app_current_business()`));

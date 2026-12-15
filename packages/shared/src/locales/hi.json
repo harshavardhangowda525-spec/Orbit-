@@ -1945,5 +1945,12 @@
  "pro.mile.bookings_1000": "1,000 बुकिंग",
  "pro.mile.earned_1lakh": "₹1 लाख जमा",
  "pro.mile.earned_10lakh": "₹10 लाख जमा",
- "pro.mile.year_1": "आपका पहला साल"
+ "pro.mile.year_1": "आपका पहला साल",
+ "getgoing.title": "शुरू करें",
+ "getgoing.share": "अपना बुकिंग पेज शेयर करें",
+ "getgoing.share_sub": "ग्राहक वहाँ Aria से बुक और चैट करते हैं।",
+ "getgoing.whatsapp": "WhatsApp जोड़ें",
+ "getgoing.whatsapp_sub": "ताकि आपकी Crew वहीं जवाब दे जहाँ ग्राहक हैं।",
+ "getgoing.team": "अपनी टीम जोड़ें",
+ "getgoing.team_sub": "हर व्यक्ति अपनी बुकिंग देखता है।"
 }

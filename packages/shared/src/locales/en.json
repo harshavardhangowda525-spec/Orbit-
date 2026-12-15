@@ -1945,5 +1945,12 @@
  "pro.mile.bookings_1000": "1,000 bookings",
  "pro.mile.earned_1lakh": "₹1 lakh collected",
  "pro.mile.earned_10lakh": "₹10 lakh collected",
- "pro.mile.year_1": "Your first year"
+ "pro.mile.year_1": "Your first year",
+ "getgoing.title": "Get going",
+ "getgoing.share": "Share your booking page",
+ "getgoing.share_sub": "Customers book and chat with Aria there.",
+ "getgoing.whatsapp": "Connect WhatsApp",
+ "getgoing.whatsapp_sub": "So your Crew can reply where customers already are.",
+ "getgoing.team": "Add your team",
+ "getgoing.team_sub": "Each person sees their own bookings."
 }
