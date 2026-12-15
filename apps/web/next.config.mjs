@@ -11,6 +11,8 @@ const nextConfig = {
     return config;
   },
   reactStrictMode: true,
+  // The dev-only corner badge sits over the Ask Orbit button; hide it so local runs match production.
+  devIndicators: false,
   poweredByHeader: false,
   transpilePackages: ['@orbit/shared'],
   // Preview/hosting behind one address: /api/* is forwarded to the API server.
