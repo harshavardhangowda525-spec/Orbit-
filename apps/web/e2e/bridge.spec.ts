@@ -118,3 +118,27 @@ test('asking Orbit shows each step, opens the screen, and answers', async ({ pag
   // Orbit switched the screen in front of the owner, and the answer stayed on screen.
   await expect(page.getByRole('heading', { name: 'People' })).toBeVisible();
 });
+
+/**
+ * Sliding along the tab bar: the page behind stays still, a lens above the finger shows the
+ * icon and name of the tab under it, and that page opens on release.
+ */
+test.describe('sliding along the tab bar', () => {
+  test.use({ viewport: { width: 393, height: 851 }, isMobile: false, hasTouch: false });
+  test('keeps the page still, shows the tab under the finger, opens it on release', async ({ page }) => {
+    await signIn(page, SEED.salon);
+    await expect(page.getByTestId('pulse')).toBeVisible();
+    const track = page.locator('.pager-track');
+    const shift = () => track.evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m41);
+    const bar = (await page.getByTestId('tab-bar').boundingBox())!;
+    const y = bar.y + bar.height / 2, slot = bar.width / 5;
+    await page.mouse.move(bar.x + slot * 0.5, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 12; i++) await page.mouse.move(bar.x + slot * 0.5 + (slot * 3 * i) / 12, y);
+    await expect(page.getByTestId('tab-lens')).toContainText('Money');
+    expect(await shift()).toBe(0);
+    await page.mouse.up();
+    await expect(page).toHaveURL(/view=money/);
+    await expect(page.getByTestId('tab-lens')).toHaveCount(0);
+  });
+});

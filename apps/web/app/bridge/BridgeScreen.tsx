@@ -226,7 +226,7 @@ function Bridge({ initialView }: { initialView?: View }) {
   }, [view]);
   const onPaneDown = (e: React.PointerEvent) => {
     if (!phone || tabIndex < 0 || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    if ((e.target as HTMLElement).closest('input, textarea, select, .lq-conv, .lq-tiles, .decision, [data-noswipe]')) return;
+    if ((e.target as HTMLElement).closest('input, textarea, select, .lq-conv, .lq-tiles, .decision, .dock, .more-sheet, [data-noswipe]')) return;
     g.current = { x0: e.clientX, y0: e.clientY, w: window.innerWidth, x: e.clientX, t: performance.now(), v: 0, axis: null, start: tabIndex };
   };
   useEffect(() => {

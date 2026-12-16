@@ -26,6 +26,18 @@
   transition: transform 0.58s cubic-bezier(0.2, 1.5, 0.3, 1), background 0.3s, opacity 0.2s;
 }
 .tabbar.lifted .tab-pill { background: rgba(255, 255, 255, 0.92); }
+/* Sliding along the bar: a glass lens above the finger shows the tab you would open. */
+.tab-lens {
+  position: absolute; bottom: calc(100% + 16px); width: 86px; height: 86px; margin-left: -43px; border-radius: 30px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  color: #0a64ff; font-size: 12px; font-weight: 650;
+  background: rgba(255, 255, 255, 0.9); -webkit-backdrop-filter: blur(28px) saturate(220%); backdrop-filter: blur(28px) saturate(220%);
+  border: 0.5px solid rgba(255, 255, 255, 0.85);
+  box-shadow: inset 0 1px 1px #fff, inset 0 0 14px rgba(255, 255, 255, 0.45), 0 18px 40px -10px rgba(20, 40, 90, 0.35);
+  transition: left 0.12s ease-out; animation: lens-in 0.32s cubic-bezier(0.2, 1.5, 0.3, 1);
+}
+@keyframes lens-in { from { opacity: 0; transform: translateY(18px) scale(0.6); } to { opacity: 1; transform: none; } }
+.sky-dark .tab-lens { background: rgba(40, 36, 80, 0.9); color: #c9c1ff; border-color: rgba(255, 255, 255, 0.18); }
 .tabbar .tab {
   position: relative; flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   color: #3c3c43; font: inherit; font-size: 10.5px; font-weight: 500; cursor: inherit; transition: color 0.25s; padding: 0;

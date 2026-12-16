@@ -94,8 +94,10 @@ export function MeButton({ name, size = 40 }: { name?: string | null; size?: num
  * everyday places (Today, Inbox, Money, Crew) and, beside it, a round glass
  * "Ask Orbit" button. Tap a tab, or press anywhere on the bar and slide: the
  * glass bubble follows the finger (stretching with speed, the icon under it
- * growing) and springs onto the tab where you let go. While sliding, the pages
- * behind move with it (onLive); a page swipe drives the bubble the same way (live).
+ * growing) and springs onto the tab where you let go. While sliding, the page
+ * behind stays still: a glass lens rises above the finger with the icon and name
+ * of the tab under it, and that page opens when you let go. A page swipe still
+ * drives the bubble (live).
  */
 export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = false, live = null, onLive, onAsk, asking = false }: {
   active: NavKey; onSelect?: (v: View) => void; business?: string; badges?: Partial<Record<NavKey, number>>; whiteLabel?: boolean;
@@ -132,8 +134,6 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
     const inner = r.width - 12; // 6px padding each side
     return Math.max(0, Math.min(slots - 1, ((x - r.left - 6) / inner) * slots - 0.5));
   };
-  const liveRef = useRef(onLive);
-  liveRef.current = onLive;
   useEffect(() => {
     const move = (e: PointerEvent) => {
       const p = press.current;
@@ -146,7 +146,6 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
       p.pos = pos;
       p.at = now;
       setDrag({ pos, speed });
-      liveRef.current?.(dockToPager(pos));
     };
     const up = () => {
       const p = press.current;
@@ -155,7 +154,6 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
       justDragged.current = true;
       setTimeout(() => (justDragged.current = false), 0);
       setDrag(null);
-      liveRef.current?.(null);
       const i = Math.round(p.pos);
       if (DOCK_TABS[i] !== active) go(DOCK_TABS[i]);
     };
@@ -237,6 +235,12 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
                 transition: lifted ? 'transform .14s ease-out, background .2s' : undefined,
               }}
             />
+            {drag && (
+              <span className="tab-lens" style={{ left: `calc(${(pc + 0.5) * 100}% / var(--slots, 5))` }} data-testid="tab-lens" aria-hidden>
+                <Icon k={DOCK_TABS[near]} size={34} />
+                <span>{label(DOCK_TABS[near])}</span>
+              </span>
+            )}
           </span>
           {DOCK_TABS.map((k, i) => (
             <button key={k} className={`tab ${near === i ? 'near' : ''}`} aria-current={active === k ? 'page' : undefined} onClick={tap(() => go(k))} data-nav={k}>
