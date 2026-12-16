@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, Injectable, Module, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Request } from 'express';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { z } from 'zod';
 import { AGENT_KEYS, AGENTS, planAllowsCrewNames, type AgentKey, hasBillingPeriods, YEARLY_PRICES_INR, type BillingPeriod } from '@orbit/shared';
 import { DbService } from '../db/db.service';
@@ -30,6 +30,12 @@ const billingKeys = () => ({
   webhookSecret: process.env.ORBIT_RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_WEBHOOK_SECRET || '',
 });
 const billingReady = () => !!(billingKeys().keyId && billingKeys().keySecret);
+/**
+ * Test mode (ORBIT_BILLING_MODE=test): plan purchases skip Razorpay entirely. Orbit makes a
+ * test order, the owner confirms it on a "test payment" screen, and the same activation code
+ * as a real payment runs. No money moves and the Razorpay keys are never used.
+ */
+export const billingTestMode = () => (process.env.ORBIT_BILLING_MODE ?? '').trim().toLowerCase() === 'test';
 
 async function rzp(path: string, body?: unknown) {
   const k = billingKeys();
@@ -83,7 +89,7 @@ export class BillingService {
         const { inr } = await this.priceFor(t.businessId, code);
         return { ...strip(p), billingPrices: { monthly: inr, yearly: YEARLY_PRICES_INR[code] } };
       }));
-      return { plan: strip(cur), plans: pricedPlans, usage, meters, subscription: sub ?? null, billing: billingReady() };
+      return { plan: strip(cur), plans: pricedPlans, usage, meters, subscription: sub ?? null, billing: billingReady() || billingTestMode(), testMode: billingTestMode() };
     });
   }
 
@@ -126,6 +132,14 @@ export class BillingService {
 
   /** Standard Web Checkout order (POST /v1/orders): for a plan or a direct paise amount >= 100. */
   async createOrder(t: Tenant, raw: unknown) {
+    if (billingTestMode()) {
+      const plan = z.object({ plan: z.string().trim().min(1).max(40) }).safeParse(raw ?? {});
+      if (!plan.success) throw badRequest('test_mode', 'In test mode, orders are made for a plan.');
+      const custom = await this.db.one(`SELECT 1 FROM plans WHERE code = $1 AND (features->>'customPricing')::boolean`, [plan.data.plan]);
+      if (custom) throw badRequest('contact_sales', 'This plan is arranged with the Orbit team. Please contact us.');
+      const o = await this.testOrder(t, plan.data.plan, 'monthly');
+      return { order_id: o.orderId, amount: o.amount, currency: o.currency, keyId: '', plan: o.plan, name: o.name, test: true };
+    }
     if (!billingReady()) throw badRequest('billing_not_configured', 'Online payment for plans is not set up yet. Please ask the Orbit team to change your plan.');
     const parsed = z
       .object({
@@ -188,9 +202,10 @@ export class BillingService {
     if (!b.success) throw badRequest('invalid_input', 'Please choose a plan and billing period.');
     const period = b.data.billingPeriod ?? 'monthly';
     if (period === 'yearly' && !hasBillingPeriods(b.data.plan)) throw badRequest('invalid_period', 'Yearly billing is available for Pro and Business.');
-    if (!billingReady()) throw badRequest('billing_not_configured', 'Online payment for plans is not set up yet. Please ask the Orbit team to change your plan.');
+    if (!billingTestMode() && !billingReady()) throw badRequest('billing_not_configured', 'Online payment for plans is not set up yet. Please ask the Orbit team to change your plan.');
     const custom = await this.db.one(`SELECT 1 FROM plans WHERE code = $1 AND (features->>'customPricing')::boolean`, [b.data.plan]);
     if (custom) throw badRequest('contact_sales', 'This plan is arranged with the Orbit team. Please contact us.');
+    if (billingTestMode()) return this.testOrder(t, b.data.plan, period, b.data.expectedAmountPaise);
     try {
       const { plan, providerPlanId, inr } = await this.providerPlan(b.data.plan, t.businessId, period, b.data.expectedAmountPaise);
       const s = await rzp('/subscriptions', { plan_id: providerPlanId, total_count: period === 'yearly' ? 10 : 120, quantity: 1, customer_notify: 1, notes: { business_id: t.businessId, plan_code: plan.code, billing_period: period } });
@@ -286,6 +301,52 @@ export class BillingService {
       subscriptionId: subscriptionId ?? null,
       ...result,
     };
+  }
+
+  /** Test mode: a plan order that only exists in Orbit (id test_…), at the real price. */
+  private async testOrder(t: Tenant, code: string, period: BillingPeriod, expectedAmountPaise?: number) {
+    const p = await this.db.one(`SELECT id, code, name FROM plans WHERE code = $1 AND active`, [code]);
+    if (!p) throw notFound('That plan does not exist.');
+    const inr = period === 'yearly' && hasBillingPeriods(code) ? YEARLY_PRICES_INR[code] : (await this.priceFor(t.businessId, code)).inr;
+    if (inr <= 0) throw badRequest('free_plan', 'The Free plan needs no payment.');
+    const amount = Math.round(inr * 100);
+    if (expectedAmountPaise !== undefined && amount !== expectedAmountPaise)
+      throw new AppError(409, 'price_changed', 'The price changed. Please review the new total before continuing.');
+    const id = `test_${randomUUID().replace(/-/g, '').slice(0, 20)}`;
+    await this.db.withTenant(t.businessId, (tx) =>
+      tx.q(`INSERT INTO subscriptions (plan_code, provider_subscription_id, status, created_by, billing_period, checkout_amount_paise) VALUES ($1, $2, 'created', $3, $4, $5)`, [p.code, id, t.userId, period, amount]),
+    t.userId);
+    await this.audit.write({ businessId: t.businessId, actorId: t.userId, action: 'billing.test_order', entity: 'subscription', after: { plan: p.code, order: id, billingPeriod: period, amount } });
+    return { test: true as const, url: null, orderId: id, keyId: '', plan: p.code as string, name: `Orbit ${p.name}`, billingPeriod: period, amount, currency: 'INR' };
+  }
+
+  /**
+   * Test mode: the owner's answer on the test payment screen. "paid" runs exactly what a
+   * verified Razorpay payment runs (plan change, Crew, charge record, welcome message);
+   * "failed" leaves the plan as it is.
+   */
+  async testPay(t: Tenant, raw: unknown) {
+    if (!billingTestMode()) throw notFound();
+    const b = z.object({ orderId: z.string().regex(/^test_[a-z0-9]{6,40}$/), outcome: z.enum(['paid', 'failed']).default('paid') }).safeParse(raw ?? {});
+    if (!b.success) throw badRequest('invalid_input', 'That test order is not valid.');
+    const { orderId, outcome } = b.data;
+    const result = await this.db.withTenant(t.businessId, async (tx) => {
+      const sub = await tx.one(`SELECT * FROM subscriptions WHERE provider_subscription_id = $1 FOR UPDATE`, [orderId]);
+      if (!sub) throw notFound('This test order does not belong to this workspace.');
+      if (sub.status === 'active') return { plan: sub.plan_code as string, paymentId: null as string | null };
+      if (sub.status !== 'created') throw badRequest('order_closed', 'This test order is already closed.');
+      if (outcome === 'failed') {
+        await tx.q(`UPDATE subscriptions SET status = 'failed' WHERE id = $1`, [sub.id]);
+        return { plan: null, paymentId: null };
+      }
+      const paymentId = `test_pay_${randomUUID().replace(/-/g, '').slice(0, 16)}`;
+      await tx.q(`UPDATE subscriptions SET status = 'active', current_end = COALESCE(current_end, now() +
+        CASE billing_period WHEN 'yearly' THEN interval '1 year' ELSE interval '1 month' END) WHERE id = $1`, [sub.id]);
+      await this.activateSubscription(tx, t.businessId, sub, { id: paymentId, amountInr: Number(sub.checkout_amount_paise) / 100, currency: 'INR' });
+      return { plan: sub.plan_code as string, paymentId };
+    }, t.userId);
+    await this.audit.write({ businessId: t.businessId, actorId: t.userId, action: 'billing.test_payment', entity: 'subscription', after: { order: orderId, outcome, plan: result.plan, paymentId: result.paymentId } });
+    return { ok: outcome === 'paid', test: true, outcome, orderId, ...result };
   }
 
   async contactSales(t: Tenant, raw: unknown) {
@@ -493,6 +554,13 @@ export class BillingController {
   @HttpCode(200)
   verifyPaymentAlias(@CurrentTenant() t: Tenant, @Body() body: unknown) {
     return this.billing.verifyPayment(t, body);
+  }
+
+  @Roles('owner')
+  @Post('billing/test-pay')
+  @HttpCode(200)
+  testPay(@CurrentTenant() t: Tenant, @Body() body: unknown) {
+    return this.billing.testPay(t, body);
   }
 
   @Roles('owner')

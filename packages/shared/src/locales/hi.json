@@ -1952,5 +1952,11 @@
  "getgoing.whatsapp": "WhatsApp जोड़ें",
  "getgoing.whatsapp_sub": "ताकि आपकी Crew वहीं जवाब दे जहाँ ग्राहक हैं।",
  "getgoing.team": "अपनी टीम जोड़ें",
- "getgoing.team_sub": "हर व्यक्ति अपनी बुकिंग देखता है।"
+ "getgoing.team_sub": "हर व्यक्ति अपनी बुकिंग देखता है।",
+ "plan.test_mode": "टेस्ट मोड · कोई असली पैसा नहीं कटता",
+ "plan.test_title": "टेस्ट पेमेंट",
+ "plan.test_body": "यह एक टेस्ट है। कोई पैसा नहीं कटेगा और Razorpay इस्तेमाल नहीं होगा। चुनें क्या होना चाहिए:",
+ "plan.test_pay": "पेमेंट सफल",
+ "plan.test_fail": "पेमेंट फेल",
+ "plan.test_failed": "टेस्ट पेमेंट फेल हुआ। आपका प्लान नहीं बदला।"
 }

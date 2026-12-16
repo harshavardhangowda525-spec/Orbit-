@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import type { BillingPeriod } from '@orbit/shared';
@@ -13,8 +13,9 @@ interface Meter { used: number; cap: number | null; resetsAt?: string }
 interface Billing {
   plan: Plan; plans: Plan[]; usage: { aiConversations: number; staff: number; tasks: number };
   meters: { today: Meter; month: Meter; assistantToday: Meter; wallet: number } | null;
-  subscription: { planCode: string; billingPeriod?: BillingPeriod; status: string; url: string | null; currentEnd: string | null; cancelAtCycleEnd: boolean } | null; billing: boolean;
+  subscription: { planCode: string; billingPeriod?: BillingPeriod; status: string; url: string | null; currentEnd: string | null; cancelAtCycleEnd: boolean } | null; billing: boolean; testMode?: boolean;
 }
+interface TestOrder { orderId: string; code: string; name: string; amount: number; period?: BillingPeriod }
 
 /** Plan: what the business is on, this month's use, and upgrading via Razorpay Standard Checkout. */
 export function PlanView() {
@@ -26,6 +27,7 @@ export function PlanView() {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
+  const [testOrder, setTestOrder] = useState<TestOrder | null>(null);
   const load = useCallback(() => api<Billing>('/billing').then(setB).catch((e) => setMsg((e as ApiError).message)), []);
   useEffect(() => {
     load();
@@ -47,8 +49,14 @@ export function PlanView() {
         name?: string;
         amount?: number;
         currency?: string;
+        test?: boolean;
       }>('/billing/upgrade', { body: { plan: code, billingPeriod, expectedAmountPaise } });
       const chosen = b?.plans.find((p) => p.code === code);
+      // Test mode: Orbit's own test payment screen instead of Razorpay. No money moves.
+      if (r.test && r.orderId) {
+        setTestOrder({ orderId: r.orderId, code, name: chosen?.name ?? r.name ?? code, amount: r.amount ?? 0, period: billingPeriod });
+        return;
+      }
       const out = await openRazorpayCheckout({
         keyId: r.keyId,
         orderId: r.orderId,
@@ -100,6 +108,26 @@ export function PlanView() {
       setBusy(null);
     }
   };
+  const finishTest = async (outcome: 'paid' | 'failed' | 'cancelled') => {
+    const o = testOrder;
+    if (!o) return;
+    try {
+      if (outcome === 'cancelled') {
+        setOkMsg(t('plan.cancelled_checkout'));
+      } else {
+        await api('/billing/test-pay', { body: { orderId: o.orderId, outcome } });
+        if (outcome === 'paid') {
+          await load();
+          await refresh().catch(() => null);
+          setOkMsg(t('plan.upgraded', { plan: o.name }));
+        } else setMsg(t('plan.test_failed'));
+      }
+    } catch (e) {
+      setMsg((e as ApiError).message);
+    }
+    setTestOrder(null);
+    setBusy(null);
+  };
   const cancel = async () => {
     if (!confirm(t('plan.cancel_confirm'))) return;
     try {
@@ -127,7 +155,9 @@ export function PlanView() {
       <div>
         <h2>{t('view.plan')}</h2>
         <p className="muted small">{t('plan.current', { plan: b.plan.name })}{b.subscription?.status === 'active' && b.subscription.billingPeriod ? ` · ${t(`plan.option_${b.subscription.billingPeriod}`)}` : ''}{b.subscription?.status === 'active' && b.subscription.currentEnd ? ` · ${t(b.subscription.cancelAtCycleEnd ? 'plan.ends' : 'plan.renews', { date: new Date(b.subscription.currentEnd).toLocaleDateString() })}` : ''}</p>
+        {b.testMode && <span className="chip test-mode-chip" data-testid="billing-test-mode">{t('plan.test_mode')}</span>}
       </div>
+      {testOrder && <TestCheckout order={testOrder} onDone={finishTest} />}
       {selected && <BillingPeriodDialog plan={selected} onClose={() => setSelected(null)}
         onCheckout={(period, amount) => { setSelected(null); void upgrade(selected.code, period, amount); }}
         onRequested={() => { setSelected(null); setMsg(null); setOkMsg(t('plan.quote_sent')); }} />}
@@ -183,6 +213,38 @@ export function PlanView() {
       {!b.billing && <p className="note small">{t('plan.no_billing')}</p>}
       {owner && b.subscription?.status === 'active' && !b.subscription.cancelAtCycleEnd && <button className="link-btn small" onClick={cancel}>{t('plan.cancel')}</button>}
     </section>
+  );
+}
+
+/** Test mode only: stands in for the Razorpay window. The owner picks the outcome; nothing is charged. */
+function TestCheckout({ order, onDone }: { order: TestOrder; onDone: (outcome: 'paid' | 'failed' | 'cancelled') => Promise<void> }) {
+  const { t, money } = useI18n();
+  const ref = useRef<HTMLDialogElement>(null);
+  const [sending, setSending] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (el && !el.open) el.showModal?.();
+    return () => el?.close();
+  }, []);
+  const pick = async (outcome: 'paid' | 'failed' | 'cancelled') => {
+    setSending(true);
+    await onDone(outcome);
+  };
+  return (
+    <dialog ref={ref} className="billing-period-dialog test-checkout" aria-labelledby="test-checkout-title" data-testid="test-checkout"
+      onCancel={(e) => { e.preventDefault(); if (!sending) void pick('cancelled'); }}>
+      <div className="stack">
+        <div className="billing-period-head">
+          <h3 id="test-checkout-title">{t('plan.test_title')}</h3>
+          <button type="button" className="link-btn" aria-label={t('common.close')} disabled={sending} onClick={() => pick('cancelled')}>×</button>
+        </div>
+        <span className="chip test-mode-chip">{t('plan.test_mode')}</span>
+        <p><b>{order.name}</b>{order.period ? ` · ${t(`plan.option_${order.period}`)}` : ''} · {money(order.amount / 100)}</p>
+        <p className="small muted">{t('plan.test_body')}</p>
+        <button type="button" className="btn primary" disabled={sending} data-testid="test-pay" onClick={() => pick('paid')}>{t('plan.test_pay')}</button>
+        <button type="button" className="btn" disabled={sending} data-testid="test-fail" onClick={() => pick('failed')}>{t('plan.test_fail')}</button>
+      </div>
+    </dialog>
   );
 }
 

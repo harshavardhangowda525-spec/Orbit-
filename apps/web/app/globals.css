@@ -289,6 +289,8 @@ textarea.input { min-height: 220px; font-family: ui-monospace, Menlo, monospace;
 .billing-period-dialog { width: min(29rem, calc(100% - 2rem)); max-height: 90dvh; padding: 0; border: 1px solid var(--border); border-radius: var(--r-card); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
 .billing-period-dialog::backdrop { background: rgba(12, 11, 27, .65); }
 .billing-period-dialog form { padding: clamp(18px, 4vw, 28px); }
+.billing-period-dialog.test-checkout > .stack { padding: clamp(18px, 4vw, 28px); }
+span.chip.test-mode-chip { display: inline-block; width: fit-content; padding: 4px 10px; border-radius: 999px; background: #fff4d6 !important; color: #7a4b00 !important; border: 1px solid #f0c56a !important; font-size: 13px; font-weight: 600; }
 .billing-period-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .billing-period-head h2, .billing-period-dialog p { margin: 0; }
 .billing-period-head button { font-size: 1.5rem; min-width: 44px; min-height: 44px; }

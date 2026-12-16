@@ -1952,5 +1952,11 @@
  "getgoing.whatsapp": "Connect WhatsApp",
  "getgoing.whatsapp_sub": "So your Crew can reply where customers already are.",
  "getgoing.team": "Add your team",
- "getgoing.team_sub": "Each person sees their own bookings."
+ "getgoing.team_sub": "Each person sees their own bookings.",
+ "plan.test_mode": "Test mode · no real money moves",
+ "plan.test_title": "Test payment",
+ "plan.test_body": "This is a test. Nothing is charged and Razorpay is not used. Choose what should happen:",
+ "plan.test_pay": "Payment succeeds",
+ "plan.test_fail": "Payment fails",
+ "plan.test_failed": "Test payment failed. Your plan has not changed."
 }
