@@ -95,9 +95,9 @@ export function MeButton({ name, size = 40 }: { name?: string | null; size?: num
  * "Ask Orbit" button. Tap a tab, or press anywhere on the bar and slide: the
  * glass bubble follows the finger (stretching with speed, the icon under it
  * growing) and springs onto the tab where you let go. While sliding, the page
- * behind stays still: a glass lens rises above the finger with the icon and name
- * of the tab under it, and that page opens when you let go. A page swipe still
- * drives the bubble (live).
+ * gives way to a plain screen with only the big icon of the tab under the finger
+ * in the middle; on release that page opens and the icon fades away. A page swipe
+ * still drives the bubble (live).
  */
 export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = false, live = null, onLive, onAsk, asking = false }: {
   active: NavKey; onSelect?: (v: View) => void; business?: string; badges?: Partial<Record<NavKey, number>>; whiteLabel?: boolean;
@@ -129,6 +129,8 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
   const press = useRef<{ x0: number; moved: boolean; pos: number; at: number } | null>(null);
   const justDragged = useRef(false);
   const [drag, setDrag] = useState<{ pos: number; speed: number } | null>(null);
+  // After letting go: the tab's icon fades out over the page it opened.
+  const [landing, setLanding] = useState<NavKey | null>(null);
   const slotAt = (x: number) => {
     const r = barRef.current!.getBoundingClientRect();
     const inner = r.width - 12; // 6px padding each side
@@ -155,6 +157,8 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
       setTimeout(() => (justDragged.current = false), 0);
       setDrag(null);
       const i = Math.round(p.pos);
+      setLanding(DOCK_TABS[i]);
+      setTimeout(() => setLanding(null), 420);
       if (DOCK_TABS[i] !== active) go(DOCK_TABS[i]);
     };
     window.addEventListener('pointermove', move, true);
@@ -224,6 +228,14 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
         <div className="side-foot"><LanguagePicker compact /></div>
       </aside>
 
+      {(drag || landing) && (
+        <div className={`tab-stage ${drag ? '' : 'leaving'}`} data-testid="tab-stage" aria-hidden>
+          <div key={drag ? DOCK_TABS[near] : landing!} className="tab-stage-mark">
+            <Icon k={(drag ? DOCK_TABS[near] : landing!) as NavKey} size={64} />
+            <span>{label((drag ? DOCK_TABS[near] : landing!) as NavKey)}</span>
+          </div>
+        </div>
+      )}
       <div className="dock">
         <nav ref={barRef} className={`tabbar ${drag ? 'dragging' : ''} ${lifted ? 'lifted' : ''}`} aria-label={t('nav.label')} data-testid="tab-bar" onPointerDown={onBarDown}>
           <span className="tab-pill-track" aria-hidden style={{ ['--slots' as string]: slots }}>
@@ -235,12 +247,6 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
                 transition: lifted ? 'transform .14s ease-out, background .2s' : undefined,
               }}
             />
-            {drag && (
-              <span className="tab-lens" style={{ left: `calc(${(pc + 0.5) * 100}% / var(--slots, 5))` }} data-testid="tab-lens" aria-hidden>
-                <Icon k={DOCK_TABS[near]} size={34} />
-                <span>{label(DOCK_TABS[near])}</span>
-              </span>
-            )}
           </span>
           {DOCK_TABS.map((k, i) => (
             <button key={k} className={`tab ${near === i ? 'near' : ''}`} aria-current={active === k ? 'page' : undefined} onClick={tap(() => go(k))} data-nav={k}>

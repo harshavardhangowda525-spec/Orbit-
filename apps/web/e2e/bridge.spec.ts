@@ -120,8 +120,8 @@ test('asking Orbit shows each step, opens the screen, and answers', async ({ pag
 });
 
 /**
- * Sliding along the tab bar: the page behind stays still, a lens above the finger shows the
- * icon and name of the tab under it, and that page opens on release.
+ * Sliding along the tab bar: the page behind stays still and gives way to a plain screen with
+ * only the icon of the tab under the finger, centred; that page opens on release and the icon fades.
  */
 test.describe('sliding along the tab bar', () => {
   test.use({ viewport: { width: 393, height: 851 }, isMobile: false, hasTouch: false });
@@ -135,10 +135,10 @@ test.describe('sliding along the tab bar', () => {
     await page.mouse.move(bar.x + slot * 0.5, y);
     await page.mouse.down();
     for (let i = 1; i <= 12; i++) await page.mouse.move(bar.x + slot * 0.5 + (slot * 3 * i) / 12, y);
-    await expect(page.getByTestId('tab-lens')).toContainText('Money');
+    await expect(page.getByTestId('tab-stage')).toContainText('Money');
     expect(await shift()).toBe(0);
     await page.mouse.up();
     await expect(page).toHaveURL(/view=money/);
-    await expect(page.getByTestId('tab-lens')).toHaveCount(0);
+    await expect(page.getByTestId('tab-stage')).toHaveCount(0);
   });
 });

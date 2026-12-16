@@ -26,18 +26,25 @@
   transition: transform 0.58s cubic-bezier(0.2, 1.5, 0.3, 1), background 0.3s, opacity 0.2s;
 }
 .tabbar.lifted .tab-pill { background: rgba(255, 255, 255, 0.92); }
-/* Sliding along the bar: a glass lens above the finger shows the tab you would open. */
-.tab-lens {
-  position: absolute; bottom: calc(100% + 16px); width: 86px; height: 86px; margin-left: -43px; border-radius: 30px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
-  color: #0a64ff; font-size: 12px; font-weight: 650;
-  background: rgba(255, 255, 255, 0.9); -webkit-backdrop-filter: blur(28px) saturate(220%); backdrop-filter: blur(28px) saturate(220%);
-  border: 0.5px solid rgba(255, 255, 255, 0.85);
-  box-shadow: inset 0 1px 1px #fff, inset 0 0 14px rgba(255, 255, 255, 0.45), 0 18px 40px -10px rgba(20, 40, 90, 0.35);
-  transition: left 0.12s ease-out; animation: lens-in 0.32s cubic-bezier(0.2, 1.5, 0.3, 1);
+/* Sliding along the bar: the page gives way to the icon of the tab under the finger, centred. */
+.tab-stage {
+  position: fixed; inset: 0; z-index: 44; display: grid; place-items: center; pointer-events: none;
+  background: radial-gradient(120% 80% at 50% 40%, #fbfbfd 0%, #eef0f6 70%, #e7eaf3 100%);
+  animation: stage-in 0.18s ease-out;
 }
-@keyframes lens-in { from { opacity: 0; transform: translateY(18px) scale(0.6); } to { opacity: 1; transform: none; } }
-.sky-dark .tab-lens { background: rgba(40, 36, 80, 0.9); color: #c9c1ff; border-color: rgba(255, 255, 255, 0.18); }
+.tab-stage.leaving { animation: stage-out 0.42s ease forwards; }
+.tab-stage-mark { display: flex; flex-direction: column; align-items: center; gap: 14px; color: #0a64ff; font-size: 17px; font-weight: 650; letter-spacing: -0.01em;
+  margin-bottom: 70px; animation: mark-in 0.34s cubic-bezier(0.2, 1.5, 0.3, 1); }
+.tab-stage-mark svg { width: 64px; height: 64px; }
+.tab-stage.leaving .tab-stage-mark { animation: mark-out 0.42s ease forwards; }
+@keyframes stage-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes stage-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes mark-in { from { opacity: 0; transform: scale(0.7); } to { opacity: 1; transform: none; } }
+@keyframes mark-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(1.25); } }
+.sky-dark .tab-stage { background: radial-gradient(120% 80% at 50% 40%, #1d1a3d 0%, #121028 75%); }
+.sky-dark .tab-stage-mark { color: #c9c1ff; }
+.space-theme > div.tab-stage { position: fixed; z-index: 44; }
+@media (min-width: 1024px) { .tab-stage { display: none; } }
 .tabbar .tab {
   position: relative; flex: 1; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
   color: #3c3c43; font: inherit; font-size: 10.5px; font-weight: 500; cursor: inherit; transition: color 0.25s; padding: 0;
