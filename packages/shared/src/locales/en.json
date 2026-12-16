@@ -1958,5 +1958,7 @@
  "plan.test_body": "This is a test. Nothing is charged and Razorpay is not used. Choose what should happen:",
  "plan.test_pay": "Payment succeeds",
  "plan.test_fail": "Payment fails",
- "plan.test_failed": "Test payment failed. Your plan has not changed."
+ "plan.test_failed": "Test payment failed. Your plan has not changed.",
+ "meta.finishing": "Finishing the connection with Meta…",
+ "meta.back_to_powers": "Back to Powers"
 }

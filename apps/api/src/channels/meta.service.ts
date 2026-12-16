@@ -58,6 +58,12 @@ const Connect = {
  * hours of the customer's last message, an approved template (WhatsApp) or a
  * person's reply (Messenger/Instagram, up to 7 days) after that.
  */
+/** Where Meta's sign-in page sent the owner back to: Orbit's own /connect/meta page. */
+const RedirectUri = z.string().max(300).url().refine((u) => {
+  const x = new URL(u);
+  return x.pathname === '/connect/meta' && !x.search && (x.protocol === 'https:' || x.hostname === 'localhost');
+});
+
 @Injectable()
 export class MetaChannelsService implements OnModuleInit {
   constructor(
@@ -154,14 +160,19 @@ export class MetaChannelsService implements OnModuleInit {
   async connectWhatsAppSignup(t: Tenant, raw: unknown) {
     await this.ready(t, 'whatsapp');
     if (!meta.metaConfig.oneClick.whatsapp) throw badRequest('power_not_configured', 'One-click WhatsApp is not set up on this server yet (META_APP_ID and META_WA_CONFIG_ID).');
-    const b = z.object({ code: z.string().min(10).max(2000), phoneNumberId: z.string().regex(/^\d{5,30}$/), wabaId: z.string().regex(/^\d{5,30}$/) }).safeParse(raw);
+    const b = z.object({
+      code: z.string().min(10).max(2000), redirectUri: RedirectUri.optional(),
+      phoneNumberId: z.string().regex(/^\d{5,30}$/).optional(), wabaId: z.string().regex(/^\d{5,30}$/).optional(),
+    }).safeParse(raw);
     if (!b.success) throw badRequest('invalid_input', 'WhatsApp setup did not finish. Please try again.');
-    const { code, phoneNumberId, wabaId } = b.data;
+    const { code, redirectUri } = b.data;
+    let { phoneNumberId, wabaId } = b.data;
     let token: string;
     let label: string;
     const pin = String(randomInt(0, 1_000_000)).padStart(6, '0');
     try {
-      token = await meta.exchangeCode(code);
+      token = await meta.exchangeCode(code, redirectUri);
+      if (!phoneNumberId || !wabaId) ({ phoneNumberId, wabaId } = await meta.findWhatsAppNumber(token));
       await meta.subscribeWaba(wabaId, token);
       // A number already on Cloud API (or on the WhatsApp Business app) is already registered: not an error.
       await meta.registerNumber(phoneNumberId, token, pin).catch((e) => logger.warn(`register ${phoneNumberId}: ${(e as Error).message}`, 'Channels'));
@@ -178,11 +189,11 @@ export class MetaChannelsService implements OnModuleInit {
    */
   async pagesFromLogin(t: Tenant, raw: unknown) {
     if (!meta.metaConfig.oneClick.pages) throw badRequest('power_not_configured', 'One-click Facebook and Instagram is not set up on this server yet (META_APP_ID and META_LOGIN_CONFIG_ID).');
-    const b = z.object({ code: z.string().min(10).max(2000) }).safeParse(raw);
+    const b = z.object({ code: z.string().min(10).max(2000), redirectUri: RedirectUri.optional() }).safeParse(raw);
     if (!b.success) throw badRequest('invalid_input', 'Facebook sign-in did not finish. Please try again.');
     let pages: meta.PageChoice[];
     try {
-      pages = await meta.listPages(await meta.exchangeCode(b.data.code));
+      pages = await meta.listPages(await meta.exchangeCode(b.data.code, b.data.redirectUri));
     } catch (e) {
       throw badRequest('meta_check_failed', `Facebook did not share your Pages: ${(e as Error).message}`);
     }

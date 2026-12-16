@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { pagesLogin, whatsappSignup, type MetaSetup } from '@/lib/meta';
+import { PAGE_PICK, pagesLogin, preferRedirect, startMetaRedirect, whatsappSignup, type MetaFlow, type MetaSetup } from '@/lib/meta';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import type { BridgeData } from '@/lib/bridge-types';
@@ -138,9 +138,17 @@ export function PowersView({ onUpgrade }: { onUpgrade: () => void }) {
   const [tpl, setTpl] = useState(false);
   const onPlan = (type: string) => !!data?.find((x) => x.type === type)?.onPlan;
   const oneClick = (type: string) => !!metaSetup && (type === 'whatsapp' ? metaSetup.oneClick.whatsapp : metaSetup.oneClick.pages);
+  // Back from Meta's sign-in page (phones): the Pages the owner shared, to pick from.
+  useEffect(() => {
+    const raw = sessionStorage.getItem(PAGE_PICK);
+    if (!raw) return;
+    sessionStorage.removeItem(PAGE_PICK);
+    try { setPagePick(JSON.parse(raw)); } catch { /* ignore */ }
+  }, []);
   const connectMeta = async (type: string) => {
     setBusy(type);
     setMsg(null);
+    if (preferRedirect()) return startMetaRedirect(metaSetup!, type as MetaFlow);
     try {
       if (type === 'whatsapp') {
         const r = await whatsappSignup(metaSetup!);

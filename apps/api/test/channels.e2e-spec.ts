@@ -22,6 +22,7 @@ describe('Meta channels (WhatsApp, Messenger, Instagram)', () => {
   let jobs: JobsService;
   let db: DbService;
   const realFetch = global.fetch;
+  const oauthUrls: string[] = [];
   let sent: { url: string; body: any }[] = [];
   let seq = 0;
   let a: Awaited<ReturnType<typeof onboard>>;
@@ -55,6 +56,9 @@ describe('Meta channels (WhatsApp, Messenger, Instagram)', () => {
       const body = init?.body ? JSON.parse(init.body) : null;
       if (init?.method === 'POST') sent.push({ url: u, body });
       const ok = (d: object) => new Response(JSON.stringify(d), { status: 200 });
+      if (u.includes('/oauth/access_token')) oauthUrls.push(u);
+      if (u.includes('/debug_token?')) return ok({ data: { granular_scopes: [{ scope: 'whatsapp_business_management', target_ids: ['8890009'] }, { scope: 'business_management' }] } });
+      if (u.includes('/8890009/phone_numbers')) return ok({ data: [{ id: '7790009', display_phone_number: '+91 98450 11111' }] });
       if (/\/subscribed_apps$/.test(u)) return ok({ success: true });
       if (/\/messages$/.test(u)) return ok(body?.messaging_product ? { messages: [{ id: `wamid.out${++seq}` }] } : { recipient_id: body.recipient.id, message_id: `mid.out${++seq}` });
       if (/fields=display_phone_number/.test(u)) {
@@ -306,6 +310,25 @@ describe('Meta channels (WhatsApp, Messenger, Instagram)', () => {
     expect(n.n).toBe(1);
     // The reminder template can be set afterwards.
     await b.api.post('/channels/whatsapp/settings', { templateName: 'orbit_update', templateLanguage: 'en' }).expect(201);
+  });
+
+  it('one-click WhatsApp on a phone: back from Meta\'s sign-in page, Orbit finds the number itself', async () => {
+    const back = 'https://orbit.example/connect/meta';
+    // Only Orbit's own return page is accepted as the address Meta came back to.
+    for (const bad of ['https://evil.example/steal', 'http://orbit.example/connect/meta', `${back}?x=1`]) {
+      expect((await a.api.post('/channels/whatsapp/signup', { code: 'good-code-789', redirectUri: bad })).body.error.code).toBe('invalid_input');
+    }
+    const r = await a.api.post('/channels/whatsapp/signup', { code: 'good-code-789', redirectUri: back }).expect(201);
+    expect(r.body.ok).toBe(true);
+    // The code is swapped with the same return address, as Meta requires for a redirect sign-in.
+    expect(new URL(oauthUrls[oauthUrls.length - 1]).searchParams.get('redirect_uri')).toBe(back);
+    expect(sent.some((x) => x.url.endsWith('/8890009/subscribed_apps'))).toBe(true);
+    expect(sent.some((x) => x.url.endsWith('/7790009/register'))).toBe(true);
+    const powers = (await a.api.get('/powers').expect(200)).body;
+    expect(powers.find((p: any) => p.type === 'whatsapp').connection).toMatchObject({ status: 'connected' });
+    // Facebook sign-in by redirect works the same way.
+    const login = (await a.api.post('/channels/pages/login', { code: 'good-code-790', redirectUri: back }).expect(201)).body;
+    expect(login.pages[0]).toMatchObject({ id: '3330003' });
   });
 
   it('one-click Facebook: pick a Page, connect Messenger and Instagram together', async () => {

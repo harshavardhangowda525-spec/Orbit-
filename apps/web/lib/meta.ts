@@ -97,3 +97,53 @@ export async function pagesLogin(setup: MetaSetup): Promise<string> {
   const FB = await loadSdk(setup.appId!, setup.version);
   return login(FB, setup.loginConfigId!);
 }
+
+// ---------- sign-in by redirect (phones and the installed app) ----------
+
+export type MetaFlow = 'whatsapp' | 'messenger' | 'instagram';
+const PENDING = 'orbit.metaConnect';
+/** The Page list from a Facebook sign-in that came back by redirect, for the Powers screen to show. */
+export const PAGE_PICK = 'orbit.metaPagePick';
+
+/**
+ * Pop-ups from a phone browser or the installed app open Facebook as a full page that never
+ * returns. There, Orbit sends the owner to Meta's sign-in page instead, and Meta sends them
+ * back to /connect/meta with a code.
+ */
+export function preferRedirect(): boolean {
+  if (typeof window === 'undefined') return false;
+  const installed = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as any).standalone === true;
+  const phone = window.matchMedia?.('(pointer: coarse)').matches && Math.min(window.innerWidth, window.innerHeight) < 820;
+  return !!(installed || phone);
+}
+
+export const metaReturnUrl = () => `${window.location.origin}/connect/meta`;
+
+export function startMetaRedirect(setup: MetaSetup, flow: MetaFlow) {
+  const nonce = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+  localStorage.setItem(PENDING, JSON.stringify({ flow, nonce, at: Date.now() }));
+  const q = new URLSearchParams({
+    client_id: setup.appId!,
+    config_id: (flow === 'whatsapp' ? setup.whatsappConfigId : setup.loginConfigId)!,
+    redirect_uri: metaReturnUrl(),
+    response_type: 'code',
+    override_default_response_type: 'true',
+    state: `${flow}.${nonce}`,
+  });
+  if (flow === 'whatsapp') q.set('extras', JSON.stringify({ setup: {}, featureType: '', sessionInfoVersion: '3' }));
+  window.location.assign(`https://www.facebook.com/${setup.version}/dialog/oauth?${q}`);
+}
+
+/** The sign-in this browser started (and only that one: the state must match), once. */
+export function takeMetaPending(state: string | null): MetaFlow | null {
+  const raw = localStorage.getItem(PENDING);
+  localStorage.removeItem(PENDING);
+  if (!raw || !state) return null;
+  try {
+    const p = JSON.parse(raw) as { flow: MetaFlow; nonce: string; at: number };
+    if (Date.now() - p.at > 30 * 60_000 || state !== `${p.flow}.${p.nonce}`) return null;
+    return p.flow;
+  } catch {
+    return null;
+  }
+}
