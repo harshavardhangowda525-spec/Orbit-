@@ -111,3 +111,60 @@ test('an admin tries every plan on the preview salon, never touching a customer'
   expect(after).toBe(before);
   expect(sandbox).toBe('enterprise');
 });
+
+/**
+ * On a computer, Try a plan shows the sample salon on a phone, a laptop and a desktop side by
+ * side, each laid out as that screen really would be; plans switch without leaving the screen.
+ */
+test.describe('on a computer', () => {
+  test.use({ viewport: { width: 1600, height: 1000 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 });
+  test('an admin sees a plan on phone, laptop and desktop at once, and switches plans there', async ({ page }) => {
+    const email = `admin${Date.now().toString(36)}d@example.com`;
+    await signIn(page, email);
+    const db = new Client({ connectionString: process.env.DATABASE_MIGRATION_URL ?? 'postgres://orbit_admin:orbit_admin_dev@localhost:5432/orbit' });
+    await db.connect();
+    await db.query(`UPDATE users SET is_platform_admin = true WHERE email = $1`, [email]);
+    await db.query(`INSERT INTO admin_users (user_id, role) SELECT id, 'support' FROM users WHERE email = $1`, [email]);
+    await db.end();
+    await page.evaluate(() => localStorage.clear());
+
+    await consoleSignIn(page, email);
+    const gate = page.getByTestId('admin-gate');
+    await expect(gate.locator('svg')).toBeVisible();
+    const key = (await gate.locator('.mono').first().innerText()).replace(/\s+/g, '');
+    await page.getByTestId('admin-code').fill(codeAt(key, stepAt()));
+    await page.getByRole('button', { name: 'Open', exact: true }).click();
+    await page.getByRole('button', { name: 'Try a plan' }).click();
+    await page.getByTestId('preview-pro').click();
+    await page.waitForURL(/\/admin\/preview\?plan=pro/);
+
+    const preview = page.getByTestId('device-preview');
+    await expect(preview).toBeVisible();
+    for (const d of ['phone', 'laptop', 'desktop']) await expect(page.getByTestId(`dp-frame-${d}`)).toBeVisible();
+    // Each frame is the real app, laid out for its own size: the phone gets the dock, the desktop does not.
+    const phone = page.frameLocator('[data-testid="dp-frame-phone"]');
+    const desktop = page.frameLocator('[data-testid="dp-frame-desktop"]');
+    await expect(desktop.getByText('Plan Preview Salon').locator('visible=true').first()).toBeVisible({ timeout: 30_000 });
+    await expect(phone.getByTestId('pro-hero')).toBeVisible({ timeout: 30_000 });
+    await expect(phone.getByTestId('ask-orbit')).toBeVisible();
+    // The console has its own Exit: no "viewing as owner" banner inside the frames.
+    await expect(phone.getByText('Stop viewing')).toHaveCount(0);
+    await expect(desktop.getByTestId('ask-orbit')).toBeHidden();
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/dp-all-pro.png` : undefined });
+
+    // One screen at a time, then another plan without leaving.
+    await page.getByTestId('dp-view-laptop').click();
+    await expect(page.getByTestId('dp-frame-phone')).toHaveCount(0);
+    await page.getByTestId('dp-plan-enterprise').click();
+    const laptop = page.frameLocator('[data-testid="dp-frame-laptop"]');
+    await expect(laptop.getByText('Plan Preview Salon').locator('visible=true').first()).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/dp-laptop-enterprise.png` : undefined });
+
+    // Exit goes back to the console, signed in as the admin again.
+    await page.getByTestId('dp-exit').click();
+    await page.waitForURL(/\/admin\?tab=preview/);
+    await expect(page.getByTestId('plan-preview')).toBeVisible();
+  });
+});

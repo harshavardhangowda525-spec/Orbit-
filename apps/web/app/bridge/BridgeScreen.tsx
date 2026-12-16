@@ -82,6 +82,9 @@ function Bridge({ initialView }: { initialView?: View }) {
   const router = useRouter();
   const params = useSearchParams();
   const [data, setData] = useState<BridgeData | null>(null);
+  // Shown inside the admin console's device preview: the console has its own Exit, so no banner.
+  const [framed, setFramed] = useState(false);
+  useEffect(() => setFramed(window.top !== window.self), []);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>(initialView ?? ((VIEWS as readonly string[]).includes(params.get('view') ?? '') ? (params.get('view') as View) : 'today'));
   const [agent, setAgent] = useState<string | null>(params.get('agent'));
@@ -335,14 +338,16 @@ function Bridge({ initialView }: { initialView?: View }) {
         asking={asking}
       />
       <MaintenanceBanner />
-      {me?.impersonation && (
+      {me?.impersonation && !framed && (
         <p className="note small row between">
           <span>{t('bridge.impersonating')}</span>
           <button className="link-btn" onClick={() => {
             const admin = sessionStorage.getItem('orbit.admin.token');
             session.setToken(admin || null);
             session.setBusinessId(null);
-            window.location.href = admin ? '/admin' : '/login';
+            // Inside the console's device preview, leave the whole preview, not just this frame.
+            const framed = window.top && window.top !== window;
+            (framed ? window.top! : window).location.href = admin ? (framed ? '/admin?tab=preview' : '/admin') : '/login';
           }}>{t('bridge.stop_viewing')}</button>
         </p>
       )}

@@ -105,8 +105,16 @@ export class AdminController {
   @Post('preview')
   async preview(@CurrentUser() u: AuthUser, @Body(new ZodPipe(PreviewBody)) body: z.infer<typeof PreviewBody>, @ClientIp() ip: string) {
     const existing = await this.db.adminTx((tx) => tx.one<{ id: string }>(`SELECT id FROM businesses WHERE slug = $1`, [PREVIEW.slug]));
-    // A fresh sandbox (first use or reset) starts on the chosen plan without a "you upgraded" moment.
-    if (!existing || body.reset) await seedPreview(body.plan);
+    // The sample's "today" (bookings, wins, messages) is relative to when it was built: rebuild it once it is stale.
+    const seeded = await this.db.adminTx((tx) => tx.one<{ stale: boolean }>(`SELECT (value #>> '{}')::timestamptz < now() - interval '12 hours' AS stale FROM platform_settings WHERE key = 'preview.seeded_at'`));
+    const refreshed = !existing || !!body.reset || !seeded || seeded.stale;
+    // A fresh sandbox (first use, reset or stale) starts on the chosen plan without a "you upgraded" moment.
+    if (refreshed) {
+      await seedPreview(body.plan);
+      await this.db.adminTx((tx) =>
+        tx.q(`INSERT INTO platform_settings (key, value) VALUES ('preview.seeded_at', to_jsonb(now()::text)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`),
+      );
+    }
     const id = await this.db.adminTx(async (tx) => {
       const plan = await tx.one<{ id: string }>(`SELECT id FROM plans WHERE code = $1`, [body.plan]);
       if (!plan) throw badRequest('unknown_plan', 'That plan does not exist.');
@@ -120,7 +128,7 @@ export class AdminController {
     });
     this.ai.invalidate(id);
     await this.audit.write({ businessId: id, actorId: u.id, actorKind: 'admin', action: 'admin.preview', entity: 'business', entityId: id, after: { plan: body.plan, reset: !!body.reset }, ip });
-    return { token: this.auth.issue({ sub: u.id, imp: { adminId: u.id, businessId: id, readOnly: false } }, '1h'), businessId: id, plan: body.plan };
+    return { token: this.auth.issue({ sub: u.id, imp: { adminId: u.id, businessId: id, readOnly: false } }, '1h'), businessId: id, plan: body.plan, refreshed };
   }
 
   /** Short-lived token that acts as owner of exactly one business. Audited. */

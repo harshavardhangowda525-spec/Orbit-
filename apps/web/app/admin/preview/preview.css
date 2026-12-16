@@ -1,0 +1,26 @@
+/* Console › Try a plan on every screen */
+.dp { max-width: none !important; }
+.dp-wrap { display: flex; flex-direction: column; gap: 12px; }
+.dp-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 12px 16px; position: sticky; top: 8px; z-index: 5; }
+.dp-title { display: flex; flex-direction: column; margin-right: auto; }
+.dp-plans, .dp-devices { display: flex; flex-wrap: wrap; gap: 6px; }
+.dp-plans .chip[aria-selected='true'], .dp-devices .chip[aria-selected='true'] { background: #0a84ff; color: #fff; border-color: #0a84ff; }
+.dp-actions { gap: 6px; flex-wrap: wrap; }
+.dp-tip, .dp-note { margin: 0 4px; }
+.dp-stage { display: flex; gap: 28px; align-items: flex-start; justify-content: center; padding: 8px 0 40px; }
+.dp-stage.all { display: grid; grid-template-columns: minmax(200px, 0.55fr) 1fr 1.2fr; align-items: end; }
+.dp-device { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 0; min-width: 0; width: 100%; }
+.dp-stage.one .dp-device { max-width: 1500px; }
+.dp-stage.one .dp-device.phone { max-width: 420px; }
+.dp-shell { position: relative; overflow: hidden; background: #f2f3f7; box-sizing: content-box; }
+.dp-shell iframe { border: 0; transform-origin: 0 0; display: block; background: #f2f3f7; }
+.dp-device.phone .dp-shell { border: 10px solid #15161c; border-radius: 44px; box-shadow: 0 24px 60px -20px rgba(20, 30, 70, 0.45); }
+.dp-device.laptop .dp-shell { border: 12px solid #1c1d23; border-bottom-width: 16px; border-radius: 16px 16px 4px 4px; }
+.dp-device.desktop .dp-shell { border: 14px solid #1c1d23; border-radius: 14px; box-shadow: 0 24px 60px -24px rgba(20, 30, 70, 0.4); }
+.dp-base { width: 112%; max-width: calc(100% + 40px); height: 12px; border-radius: 0 0 14px 14px; background: linear-gradient(#c9ccd4, #9fa3ad); box-shadow: 0 14px 30px -12px rgba(20, 30, 70, 0.4); }
+.dp-stand { width: 110px; height: 46px; background: linear-gradient(90deg, #b6bac3, #d9dce2, #b6bac3); clip-path: polygon(22% 0, 78% 0, 100% 100%, 0 100%); }
+.dp-device figcaption { margin-top: 10px; }
+@media (max-width: 900px) {
+  .dp-stage.all { display: flex; flex-direction: column; align-items: center; }
+}
+.dp .dp-bar .chip[aria-selected='true'] { background: #0a84ff !important; color: #fff !important; border-color: #0a84ff !important; box-shadow: 0 6px 16px -6px rgba(10, 132, 255, 0.6); }

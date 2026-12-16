@@ -65,6 +65,12 @@ export function AdminGate({ children }: { children: (role: string) => React.Reac
   useEffect(() => {
     let cancelled = false;
     (async () => {
+      // Back from a plan preview (or reloaded during one): the console's own sign-in was kept aside.
+      const kept = sessionStorage.getItem('orbit.admin.token');
+      if (kept && adminSession.get()) {
+        session.setToken(kept);
+        session.setBusinessId(null);
+      }
       if (adminSession.get() && session.token()) {
         try {
           const r = (await api<{ role: string }>('/admin/team/me', { business: false })).role;
@@ -202,7 +208,7 @@ export function Overview({ onError, go }: { onError: OnError; go: (tab: string) 
   );
 }
 
-const PREVIEW_PLANS: { code: string; name: string; what: string }[] = [
+export const PREVIEW_PLANS: { code: string; name: string; what: string }[] = [
   { code: 'free', name: 'Free', what: 'Orbit, Aria and Khata. The starting experience.' },
   { code: 'plus', name: 'Plus', what: 'Weekly Wins card and milestones.' },
   { code: 'pro', name: 'Pro', what: 'Vox and Spark, Pro Today (aurora hero, wins, rings), Morning Story, upgrade celebration.' },
@@ -216,6 +222,15 @@ const PREVIEW_PLANS: { code: string; name: string; what: string }[] = [
  */
 export function PlanPreview({ onError }: { onError: OnError }) {
   const [busy, setBusy] = useState<string | null>(null);
+  // Big screens get the phone / laptop / desktop preview; a phone opens the app full screen.
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia('(min-width: 900px)');
+    const on = () => setWide(m.matches);
+    on();
+    m.addEventListener('change', on);
+    return () => m.removeEventListener('change', on);
+  }, []);
   const open = async (plan: string, reset = false) => {
     setBusy(plan);
     try {
@@ -233,14 +248,15 @@ export function PlanPreview({ onError }: { onError: OnError }) {
     <section className="stack" data-testid="plan-preview">
       <div className="card stack">
         <h3>Try a plan</h3>
-        <p className="small muted">Opens “Plan Preview Salon”, a sample business only the Orbit team uses, on the plan you pick. You use it as the owner would, with sample customers, bookings and money. No customer is touched and nothing is charged. Pick a higher plan to see the upgrade moment; use “Exit” on the Bridge to come back here.</p>
+        <p className="small muted">Opens “Plan Preview Salon”, a sample business only the Orbit team uses, on the plan you pick. You use it as the owner would, with sample customers, bookings and money. No customer is touched and nothing is charged. On a computer you see it on a phone, a laptop and a desktop side by side and can switch plans there; on a phone it opens full screen. Pick a higher plan to see the upgrade moment; “Stop viewing” on the Bridge brings you back.</p>
       </div>
       <div className="grid" style={{ alignItems: 'stretch' }}>
         {PREVIEW_PLANS.map((p) => (
           <div key={p.code} className="card stack" data-plan={p.code}>
             <h3>{p.name}</h3>
             <p className="small muted" style={{ flex: 1 }}>{p.what}</p>
-            <button className="btn primary" disabled={!!busy} onClick={() => open(p.code)} data-testid={`preview-${p.code}`}>{busy === p.code ? 'Opening…' : `Open as ${p.name}`}</button>
+            <button className="btn primary" disabled={!!busy} onClick={() => (wide ? (window.location.href = `/admin/preview?plan=${p.code}`) : open(p.code))} data-testid={`preview-${p.code}`}>{busy === p.code ? 'Opening…' : wide ? `See ${p.name} on every screen` : `Open as ${p.name}`}</button>
+            {wide && <button className="btn ghost small" disabled={!!busy} onClick={() => open(p.code)} data-testid={`preview-full-${p.code}`}>Full screen</button>}
           </div>
         ))}
       </div>
