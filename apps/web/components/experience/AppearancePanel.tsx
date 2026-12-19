@@ -6,6 +6,7 @@ import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import type { ExperienceData } from '@/lib/bridge-types';
 import { FeatureLockSheet } from './FeatureLockSheet';
+import { themeWipe, useToast } from '@/components/motion/Kit';
 
 const BRAND_SWATCHES = ['#D97706', '#E11D48', '#0D9488', '#2563EB', '#7C3AED', '#059669'];
 
@@ -16,9 +17,10 @@ export function AppearancePanel({
   onUpgrade,
 }: {
   experience: ExperienceData;
-  onChanged: () => void;
+  onChanged: () => unknown;
   onUpgrade: () => void;
 }) {
+  const toast = useToast();
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -36,7 +38,7 @@ export function AppearancePanel({
     try {
       await api('/experience/appearance', { method: 'PATCH', body });
       setSaved(true);
-      onChanged();
+      await onChanged();
     } catch (e) {
       setErr((e as ApiError).message);
     } finally {
@@ -73,7 +75,11 @@ export function AppearancePanel({
                 disabled={busy}
                 data-testid={`theme-${th}`}
                 data-locked={allowed ? 'false' : 'true'}
-                onClick={() => (allowed ? patch({ theme: th }) : setLockedFeature(th))}
+                onClick={(e) => {
+                  if (!allowed) return setLockedFeature(th);
+                  const at = { clientX: e.clientX, clientY: e.clientY };
+                  themeWipe(at.clientX || at.clientY ? at : null, () => patch({ theme: th })).then(() => toast.show({ title: t('exp.theme_set', { theme: t(`exp.theme.${th}`) }) }));
+                }}
               >
                 <span className={`preview swatch-${th}`} aria-hidden />
                 <b className="small">{t(`exp.theme.${th}`)}</b>

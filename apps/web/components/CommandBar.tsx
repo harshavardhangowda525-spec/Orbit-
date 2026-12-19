@@ -1,5 +1,6 @@
 'use client';
 
+import { DecodeText } from '@/components/motion/Kit';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { Sentence } from '@orbit/shared';
 import { apiStream, ApiError } from '@/lib/api';
@@ -130,7 +131,7 @@ export function CommandBar({ suggestions, onDone, onOpen, running = true, whiteL
             {steps.length > 0 && (
               <ul className="steps">
                 {steps.map((s, i) => (
-                  <li key={i} className={busy && i === steps.length - 1 ? 'now' : 'done'}>{ts(s)}</li>
+                  <li key={i} className={busy && i === steps.length - 1 ? 'now' : 'done'}><DecodeText text={ts(s)} /></li>
                 ))}
               </ul>
             )}

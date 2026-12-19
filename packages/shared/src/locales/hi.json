@@ -1958,5 +1958,12 @@
  "plan.test_body": "यह एक टेस्ट है। कोई पैसा नहीं कटेगा और Razorpay इस्तेमाल नहीं होगा। चुनें क्या होना चाहिए:",
  "plan.test_pay": "पेमेंट सफल",
  "plan.test_fail": "पेमेंट फेल",
- "plan.test_failed": "टेस्ट पेमेंट फेल हुआ। आपका प्लान नहीं बदला।"
+ "plan.test_failed": "टेस्ट पेमेंट फेल हुआ। आपका प्लान नहीं बदला।",
+ "exp.theme_set": "{{theme}} लग गया",
+ "motion.order_saved": "क्रम सेव हो गया",
+ "motion.order_saved_sub": "Aria आपकी सेवाएँ इसी क्रम में बताएगी",
+ "motion.drag_hint": "{{name}} को खिसकाएँ: खींचें या ऊपर-नीचे तीर दबाएँ",
+ "motion.crew_on_shift": "आपकी टीम · {{n}} काम पर",
+ "motion.show_crew": "मेरी टीम दिखाएँ",
+ "motion.chat_done": "हो गया"
 }

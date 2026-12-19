@@ -12,6 +12,7 @@
   "dependencies": {
     "@orbit/shared": "0.1.0",
     "@supabase/supabase-js": "^2.119.0",
+    "motion": "^15.0.3",
     "next": "^15.1.0",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.0.0",

@@ -1958,5 +1958,12 @@
  "plan.test_body": "This is a test. Nothing is charged and Razorpay is not used. Choose what should happen:",
  "plan.test_pay": "Payment succeeds",
  "plan.test_fail": "Payment fails",
- "plan.test_failed": "Test payment failed. Your plan has not changed."
+ "plan.test_failed": "Test payment failed. Your plan has not changed.",
+ "exp.theme_set": "{{theme}} is on",
+ "motion.order_saved": "Order saved",
+ "motion.order_saved_sub": "Aria will list your services in this order",
+ "motion.drag_hint": "Move {{name}}: drag, or use the up and down arrow keys",
+ "motion.crew_on_shift": "Your Crew · {{n}} on shift",
+ "motion.show_crew": "Show my Crew",
+ "motion.chat_done": "Marked done"
 }

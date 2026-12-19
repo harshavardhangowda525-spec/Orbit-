@@ -1,6 +1,8 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Reorder, useDragControls, useMotionValue, useTransform, useVelocity } from 'motion/react';
+import { haptic, useToast } from '@/components/motion/Kit';
 import { WEEKDAYS, type WeeklyHours } from '@orbit/shared';
 import { api, apiUpload, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -17,6 +19,30 @@ export function ServicesCard() {
   const [mode, setMode] = useState<'list' | 'snap' | 'details'>('list');
   const load = useCallback(() => api<Service[]>('/snap/services').then(setList).catch(() => setList([])), []);
   useEffect(() => void load(), [load]);
+  const toast = useToast();
+  const saved = useRef<string>('');
+  // Drag to reorder: Aria quotes the price list in this order.
+  const saveOrder = useCallback(async (l: Service[]) => {
+    const ids = l.map((x) => x.id);
+    if (ids.join() === saved.current) return;
+    try {
+      await api('/snap/services/order', { method: 'PATCH', body: { ids } });
+      saved.current = ids.join();
+      toast.show({ title: t('motion.order_saved'), sub: t('motion.order_saved_sub') });
+    } catch (e) {
+      toast.show({ title: (e as ApiError).message });
+    }
+  }, [t, toast]);
+  useEffect(() => {
+    if (list && !saved.current) saved.current = list.map((x) => x.id).join();
+  }, [list]);
+  const move = (i: number, d: number) => {
+    if (!list || i + d < 0 || i + d >= list.length) return;
+    const l = [...list];
+    [l[i], l[i + d]] = [l[i + d], l[i]];
+    setList(l);
+    saveOrder(l);
+  };
   const price = (s: Service) =>
     s.price == null ? t('snap.on_request') : s.priceType === 'range' && s.priceMax ? `${money(s.price)} – ${money(s.priceMax)}` : s.priceType === 'from' ? `${t('snap.from')} ${money(s.price)}` : s.priceType === 'per_hour' ? `${money(s.price)} ${t('snap.per_hour')}` : money(s.price);
 
@@ -35,21 +61,62 @@ export function ServicesCard() {
           </button>
           <div className="card">
             {list && list.length === 0 && <p className="muted">{t('snap.no_services')}</p>}
-            {list?.map((s) => (
-              <div key={s.id} className="list-item">
-                <div className="grow">
-                  <b>{s.name}</b>
-                  {s.nameEn && <div className="small muted">{s.nameEn}</div>}
-                </div>
-                <span className="small muted">{t('snap.minutes_n', { count: s.durationMin })}</span>
-                <b style={{ minWidth: 90, textAlign: 'right' }}>{price(s)}</b>
-              </div>
-            ))}
+            {list && list.length > 0 && (
+              <Reorder.Group as="ol" axis="y" values={list} onReorder={setList} className="mk-reorder" aria-label={t('snap.services')}>
+                {list.map((s, i) => (
+                  <ServiceRow key={s.id} s={s} price={price(s)} last={i === list.length - 1} onSettle={() => saveOrder(list)} onMove={(d) => move(i, d)} />
+                ))}
+              </Reorder.Group>
+            )}
           </div>
           <button className="link-btn small" style={{ alignSelf: 'flex-start' }} onClick={() => setMode('details')}>{t('snap.card_cta')}</button>
         </>
       )}
     </section>
+  );
+}
+
+/** One price-list row. Hold the grip to lift it (it rises, tilts with your speed and casts a deeper shadow). */
+function ServiceRow({ s, price, last, onSettle, onMove }: { s: Service; price: string; last: boolean; onSettle: () => void; onMove: (d: number) => void }) {
+  const { t } = useI18n();
+  const controls = useDragControls();
+  const y = useMotionValue(0);
+  const rotate = useTransform(useVelocity(y), [-1600, 0, 1600], [-2.5, 0, 2.5], { clamp: true });
+  return (
+    <Reorder.Item
+      value={s}
+      as="li"
+      dragListener={false}
+      dragControls={controls}
+      className="list-item mk-lift"
+      style={{ y, rotate, borderBottom: last ? 0 : undefined }}
+      whileDrag={{ scale: 1.035, zIndex: 5, borderRadius: 16, backgroundColor: 'var(--surface, #fff)', boxShadow: '0 28px 48px -18px rgba(20,40,90,.45), 0 8px 16px -8px rgba(20,40,90,.2)' }}
+      transition={{ type: 'spring', stiffness: 520, damping: 38 }}
+      onDragStart={() => haptic(6)}
+      onDragEnd={onSettle}
+    >
+      <div className="grow">
+        <b>{s.name}</b>
+        {s.nameEn && <div className="small muted">{s.nameEn}</div>}
+      </div>
+      <span className="small muted">{t('snap.minutes_n', { count: s.durationMin })}</span>
+      <b style={{ minWidth: 90, textAlign: 'right' }}>{price}</b>
+      <button
+        type="button"
+        className="mk-grip"
+        aria-label={t('motion.drag_hint', { name: s.name })}
+        onPointerDown={(e) => controls.start(e)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+            e.preventDefault();
+            onMove(e.key === 'ArrowUp' ? -1 : 1);
+            requestAnimationFrame(() => (document.activeElement as HTMLElement | null)?.focus());
+          }
+        }}
+      >
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden><circle cx="5" cy="3" r="1.4" /><circle cx="11" cy="3" r="1.4" /><circle cx="5" cy="8" r="1.4" /><circle cx="11" cy="8" r="1.4" /><circle cx="5" cy="13" r="1.4" /><circle cx="11" cy="13" r="1.4" /></svg>
+      </button>
+    </Reorder.Item>
   );
 }
 

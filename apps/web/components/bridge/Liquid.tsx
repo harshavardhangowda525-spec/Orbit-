@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { CoverFlow, Odometer } from '@/components/motion/Kit';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import type { AvatarStyle, Sentence } from '@orbit/shared';
 import { useI18n } from '@/lib/i18n';
@@ -120,13 +121,11 @@ export function HeroOrbit({ crew, score, sentence, onAgent, animate, avatarStyle
 /** Money today, bookings today, need you: three small glass tiles. */
 export function LiquidStats({ money, bookings, needYou, currency, animate }: { money: number; bookings: number; needYou: number; currency: string; animate: boolean }) {
   const { t, money: fmt } = useI18n();
-  const m = useCountUp(money, animate);
-  const b = useCountUp(bookings, animate);
   return (
     <div className="lq-stats tiles phone rv" data-testid="tiles">
-      <div className="lq-stat"><b>{fmt(Math.round(m), currency)}</b><span>{t('tiles.money_today')}</span></div>
-      <div className="lq-stat"><b>{Math.round(b)}</b><span>{t('tiles.bookings_today')}</span></div>
-      <div className="lq-stat attn" data-testid="tile-need-you"><b>{needYou}</b><span>{t('tiles.need_you')}</span></div>
+      <div className="lq-stat"><b><Odometer value={money} from0={animate} format={(v) => fmt(Math.round(v), currency)} /></b><span>{t('tiles.money_today')}</span></div>
+      <div className="lq-stat"><b><Odometer value={bookings} from0={animate} /></b><span>{t('tiles.bookings_today')}</span></div>
+      <div className="lq-stat attn" data-testid="tile-need-you"><b><Odometer value={needYou} /></b><span>{t('tiles.need_you')}</span></div>
     </div>
   );
 }
@@ -180,9 +179,25 @@ export function CrewTiles({ crew, selected, onSelect, doing, locked, onUnlock, i
   const rank = { work: 0, idle: 1, off: 2 } as const;
   // Busy agents first, in their colour; resting ones in white; ones not on the plan last.
   const sorted = [...crew].sort((x, y) => rank[toneOf(x)] - rank[toneOf(y)]);
+  // Swipe through the Crew in a cover flow; the card in the middle is the one whose settings show below.
+  const pick = useRef(onSelect);
+  pick.current = onSelect;
+  const first = useRef(true);
+  const onCenter = useCallback((i: number) => {
+    if (first.current) { first.current = false; return; }
+    const a = sorted[i];
+    if (a) pick.current(a.agent);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sorted.map((a) => a.agent).join()]);
   return (
-    <div className="lq-tiles rv">
-      {sorted.map((a) => {
+    <div className="lq-tiles-flow rv">
+      <CoverFlow
+        items={sorted}
+        label={t('view.crew')}
+        cardWidth={188}
+        startIndex={Math.max(0, sorted.findIndex((a) => a.agent === selected))}
+        onCenter={onCenter}
+        render={(a) => {
         const tone = toneOf(a);
         return (
           <div
@@ -207,7 +222,8 @@ export function CrewTiles({ crew, selected, onSelect, doing, locked, onUnlock, i
             )}
           </div>
         );
-      })}
+        }}
+      />
     </div>
   );
 }

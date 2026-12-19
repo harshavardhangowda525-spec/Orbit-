@@ -8,6 +8,7 @@ import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useLive, ownerLiveQuery } from '@/lib/live';
 import { timeAgo } from '@/components/bridge/Feed';
+import { AnimatePresence, Collapse, haptic, useToast } from '@/components/motion/Kit';
 
 interface Row {
   id: string; channel: string; status: string; handledBy: string; lastMessageAt: string | null; customer: string | null; preview: string | null; isLead?: boolean;
@@ -20,7 +21,7 @@ const tint = (id: string) => TINTS[[...id].reduce((a, ch) => a + ch.charCodeAt(0
 
 /**
  * The Inbox: every channel in one list. All / Waiting / Leads at the top.
- * Swipe a conversation left to reply or mark it done; tap to open it.
+ * Swipe a conversation right to mark it done, left for Done and Reply; tap to open it.
  */
 export function InboxView() {
   const { t } = useI18n();
@@ -37,7 +38,10 @@ export function InboxView() {
   const waiting = (rows ?? []).filter((r) => r.status === 'waiting_staff');
   const leads = (rows ?? []).filter((r) => r.isLead && r.status !== 'closed');
   const shown = seg === 'waiting' ? waiting : seg === 'leads' ? leads : rows ?? [];
+  const toast = useToast();
   const done = async (id: string) => {
+    const who = rows?.find((r) => r.id === id)?.customer;
+    toast.show({ title: t('motion.chat_done'), sub: who ?? undefined, color: '#1e9e5a', initial: '✓' });
     setRows((rs) => (rs ?? []).map((r) => (r.id === id ? { ...r, status: 'closed' } : r)));
     try {
       await api(`/inbox/${id}/close`, { body: {} });
@@ -62,9 +66,11 @@ export function InboxView() {
       {shown.length > 0 && (
         <>
           <ul className="lq-list lq-convs rv" data-testid="inbox-list">
-            {shown.map((c) => (
-              <SwipeRow key={c.id} row={c} onOpen={() => router.push(`/inbox/${c.id}`)} onDone={() => done(c.id)} />
-            ))}
+            <AnimatePresence initial={false}>
+              {shown.map((c) => (
+                <SwipeRow key={c.id} row={c} onOpen={() => router.push(`/inbox/${c.id}`)} onDone={() => done(c.id)} />
+              ))}
+            </AnimatePresence>
           </ul>
           <p className="lq-hint rv">{t('inbox.swipe_hint')}</p>
         </>
@@ -81,7 +87,9 @@ function SwipeRow({ row: c, onOpen, onDone }: { row: Row; onOpen: () => void; on
   const [open, setOpen] = useState(false);
   const g = useRef<{ x: number; y: number; base: number; axis: 'x' | 'y' | null } | null>(null);
   const moved = useRef(false);
+  const armed = useRef(false);
   const W = 152;
+  const R = 110;
   const onDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     g.current = { x: e.clientX, y: e.clientY, base: open ? -W : 0, axis: null };
@@ -99,14 +107,24 @@ function SwipeRow({ row: c, onOpen, onDone }: { row: Row; onOpen: () => void; on
     if (s.axis !== 'x') return;
     moved.current = true;
     let v = s.base + mx;
-    if (v > 0) v = v / 4;
+    // Rubber band past each edge: right pulls to Done, left reveals Done and Reply.
+    if (v > R) v = R + (v - R) / 4;
     if (v < -W) v = -W + (v + W) / 4;
+    if ((v > R * 0.8) !== armed.current) { armed.current = v > R * 0.8; haptic(armed.current ? 10 : 4); }
     setDx(v);
   };
   const onUp = () => {
     const s = g.current;
     g.current = null;
     if (!s || s.axis !== 'x') return;
+    if (dx > R * 0.8 && c.status !== 'closed') {
+      armed.current = false;
+      setOpen(false);
+      setDx(0);
+      onDone();
+      return;
+    }
+    armed.current = false;
     const isOpen = dx < -W / 2;
     setOpen(isOpen);
     setDx(0);
@@ -116,8 +134,12 @@ function SwipeRow({ row: c, onOpen, onDone }: { row: Row; onOpen: () => void; on
   const typing = c.handledBy === 'aria' && c.status === 'open';
   const [bg, fg] = tint(c.id);
   return (
-    <li className={`lq-conv ${open ? 'open' : ''} ${c.status === 'closed' ? 'closed' : ''}`} data-status={c.status}>
-      <div className="lq-conv-acts" aria-hidden={!open}>
+    <Collapse as="li" className={`lq-conv ${open ? 'open' : ''} ${c.status === 'closed' ? 'closed' : ''}`} data-status={c.status}>
+      <div className={`lq-conv-right ${x > R * 0.8 ? 'armed' : ''}`} aria-hidden style={{ visibility: x > 0 ? 'visible' : 'hidden' }}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+        <span>{t('inbox.swipe.done')}</span>
+      </div>
+      <div className="lq-conv-acts" aria-hidden={!open} style={{ visibility: x < 0 ? 'visible' : 'hidden' }}>
         <button className="done" onClick={() => { setOpen(false); onDone(); }} tabIndex={open ? 0 : -1}>{t('inbox.swipe.done')}</button>
         <button className="reply" onClick={onOpen} tabIndex={open ? 0 : -1}>{t('inbox.swipe.reply')}</button>
       </div>
@@ -142,6 +164,6 @@ function SwipeRow({ row: c, onOpen, onDone }: { row: Row; onOpen: () => void; on
           <span className="lq-conv-meta">{t(`channel.${c.channel}`)} · {c.handledBy === 'aria' ? 'Aria' : t('inbox.you')}{waiting ? ` · ${t('conv.waiting_staff')}` : ''}</span>
         </span>
       </Link>
-    </li>
+    </Collapse>
   );
 }

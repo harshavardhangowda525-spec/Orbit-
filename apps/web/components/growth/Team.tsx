@@ -1,5 +1,6 @@
 'use client';
 
+import { AnimatePresence, Collapse } from '@/components/motion/Kit';
 import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -82,8 +83,9 @@ export function TeamView({ myRole }: { myRole: string }) {
 
       <div className="card stack g-rise" style={{ animationDelay: '.08s' }}>
         <b>{t('team.members')}</b>
+        <AnimatePresence initial={false}>
         {data?.members.map((m) => (
-          <div key={m.userId} className="list-item" style={{ gap: 12 }}>
+          <Collapse key={m.userId} className="list-item" style={{ gap: 12 }}>
             <span className="agent-dot a-nudge" aria-hidden>{(m.name ?? m.email ?? '?')[0]?.toUpperCase()}</span>
             <div className="grow" style={{ minWidth: 0 }}>
               <b>{m.name ?? m.email ?? m.phone}</b>
@@ -92,18 +94,21 @@ export function TeamView({ myRole }: { myRole: string }) {
             {m.role !== 'owner' && (myRole === 'owner' || m.role === 'staff') && (
               <button className="link-btn small" onClick={async () => { if (confirm(t('team.remove_confirm', { name: m.name ?? '' }))) { await api(`/team/members/${m.userId}`, { method: 'DELETE' }); reload(); } }}>{t('team.remove')}</button>
             )}
-          </div>
+          </Collapse>
         ))}
+        </AnimatePresence>
         {!!data?.invites.length && (
           <>
             <b className="small" style={{ marginTop: 6 }}>{t('team.waiting')}</b>
+            <AnimatePresence initial={false}>
             {data.invites.map((i) => (
-              <div key={i.id} className="list-item" style={{ gap: 12 }}>
+              <Collapse key={i.id} className="list-item" style={{ gap: 12 }}>
                 <span className="agent-dot" aria-hidden>…</span>
                 <div className="grow"><b>{i.name ?? t('team.someone')}</b><div className="small muted">{t(`team.role.${i.role}`)} · {t('team.not_joined')}</div></div>
                 <button className="link-btn small" onClick={async () => { await api(`/team/invites/${i.id}`, { method: 'DELETE' }); reload(); }}>{t('team.cancel_invite')}</button>
-              </div>
+              </Collapse>
             ))}
+            </AnimatePresence>
           </>
         )}
       </div>

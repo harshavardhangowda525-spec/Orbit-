@@ -15,14 +15,15 @@ import { useCountUp, useCycle, useIntroOnce, usePageVisible } from '@/lib/motion
 import { AppNav, MeButton, PHONE_TABS, type TabKey } from '@/components/AppNav';
 import { ProHero, WinsToday, MilestoneRings } from '@/components/experience/ProToday';
 import { CommandBar, closeAsk, openAsk, prefillCommand, toggleAsk, useAskOpen, type OrbitScreen } from '@/components/CommandBar';
-import { HeroOrbit, LiquidStats, LiquidTicker, PageHead, TodayHead, UpNext } from '@/components/bridge/Liquid';
+import { AGENT_COLOR, HeroOrbit, LiquidStats, LiquidTicker, PageHead, TodayHead, UpNext } from '@/components/bridge/Liquid';
+import { AvatarFan, Odometer } from '@/components/motion/Kit';
 import { InboxView } from '@/components/InboxView';
 import { UndoBar } from '@/components/trust/UndoBar';
 import { WhySheetHost } from '@/components/trust/WhySheet';
 import { KhataMini } from '@/components/khata/KhataMini';
 import { MoneyView } from '@/components/MoneyView';
 import { PlanView } from '@/components/PlanCrew';
-import { StatTiles } from '@/components/bridge/Hero';
+import { AGENT_INITIAL, StatTiles } from '@/components/bridge/Hero';
 import { NeedsYou } from '@/components/bridge/NeedsYou';
 import { CrewFeed, Earnings } from '@/components/bridge/Feed';
 import { CrewView, PeopleView, PowersView, DetailsView, ComingView } from '@/components/Views';
@@ -551,6 +552,15 @@ function Today({ data, intro, running, names, dayName, dateLine, greeting, owner
           {exp?.planChange && exp.planChange.direction === 'up' && exp.planChange.seenAt && (
             <WhatsNewCard planChange={exp.planChange} onAction={handleWhatsNew} onReload={reload} />
           )}
+          {data.crew.filter((c) => c.enabled).length > 1 && (
+            <section className="lq-group" data-testid="crew-fan">
+              <div className="lq-group-head"><h2>{t('motion.crew_on_shift', { n: data.crew.filter((c) => c.enabled).length })}</h2></div>
+              <AvatarFan
+                label={t('motion.show_crew')}
+                people={data.crew.filter((c) => c.enabled).map((c) => ({ key: c.agent, name: c.name, initial: AGENT_INITIAL[c.agent] ?? c.name.charAt(0), color: AGENT_COLOR[c.agent] ?? '#0B0B0F', onClick: () => onAgent(c.agent) }))}
+              />
+            </section>
+          )}
           <NeedsYou cards={data.needsYou} onDecided={reload} onOpen={onOpen} dayName={dayName} variant="list" />
           <UpNext items={data.upNext ?? []} timezone={data.business.timezone} onOpen={() => onSelectView('details')} />
           {!phone && data.earnings.total === 0 && (data.feed?.length ?? 0) < 6 && (
@@ -601,13 +611,12 @@ function Today({ data, intro, running, names, dayName, dateLine, greeting, owner
 /** The rest of the desktop key-numbers row: Orbit's earnings this month, hours saved, and the Pulse. */
 function KpiExtra({ earned, minutes, score, currency, byAgent, animate }: { earned: number; minutes: number; score: number; currency: string; byAgent: { name: string; value: number }[]; animate: boolean }) {
   const { t, money } = useI18n();
-  const e = useCountUp(earned, animate);
   const hours = Math.round((minutes / 60) * 10) / 10;
   const top = byAgent.slice(0, 3).map((r) => `${r.name} ${money(r.value, currency)}`).join(' · ');
   return (
     <>
       <div className="tile kpi-earn" title={top} data-testid="kpi-earned">
-        <b>{money(Math.round(e), currency)}</b>
+        <b><Odometer value={earned} from0={animate} format={(v) => money(Math.round(v), currency)} /></b>
         <span>{t('kpi.earned_month')}</span>
       </div>
       <div className="tile kpi-hours">

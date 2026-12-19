@@ -1,5 +1,6 @@
 'use client';
 
+import { AnimatePresence, Collapse } from '@/components/motion/Kit';
 import { useCallback, useEffect, useState } from 'react';
 import { pagesLogin, whatsappSignup, type MetaSetup } from '@/lib/meta';
 import { api, ApiError } from '@/lib/api';
@@ -236,7 +237,7 @@ export function PowersView({ onUpgrade }: { onUpgrade: () => void }) {
 }
 
 /** Details: upcoming bookings, conversations and what Orbit knows (the knowledge editor). */
-export function DetailsView({ experience, onReload, onUpgrade }: { experience?: BridgeData['experience']; onReload?: () => void; onUpgrade?: () => void }) {
+export function DetailsView({ experience, onReload, onUpgrade }: { experience?: BridgeData['experience']; onReload?: () => unknown; onUpgrade?: () => void }) {
   const { t, lang } = useI18n();
   const { data: cal } = useLoad<{ bookings: any[] }>('/calendar');
   const { data: convs } = useLoad<any[]>('/inbox');
@@ -300,12 +301,14 @@ function KnowledgeEditor() {
         {err && <p className="error small">{err}</p>}
       </div>
       <div className="card">
+        <AnimatePresence initial={false}>
         {(data ?? []).map((k) => (
-          <div key={k.id} className="list-item" style={{ alignItems: 'flex-start' }}>
+          <Collapse key={k.id} className="list-item" style={{ alignItems: 'flex-start' }}>
             <div className="grow"><b>{k.title}</b><div className="small muted">{k.content}</div></div>
             <button className="icon-btn" aria-label={t('common.remove')} onClick={() => api(`/knowledge/${k.id}`, { method: 'DELETE' }).then(reload)}>×</button>
-          </div>
+          </Collapse>
         ))}
+        </AnimatePresence>
       </div>
     </>
   );

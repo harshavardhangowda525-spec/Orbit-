@@ -1,5 +1,6 @@
 'use client';
 
+import { DecodeText } from '@/components/motion/Kit';
 import './chat.css';
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -383,7 +384,7 @@ function Conversation({ initialAgent }: { initialAgent: string }) {
             const body = m.pending ? (
               <div className="think">
                 <div className="think-row"><span className="think-dot" aria-hidden /><span className="shim">{t('crewchat.thinking')}</span></div>
-                {!!m.steps?.length && <small>{ts(m.steps[m.steps.length - 1])}</small>}
+                {!!m.steps?.length && <small><DecodeText key={m.steps.length} text={ts(m.steps[m.steps.length - 1])} /></small>}
               </div>
             ) : (
               <>
