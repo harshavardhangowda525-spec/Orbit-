@@ -118,6 +118,24 @@ export class AuthService {
     return user!.id;
   }
 
+  private links = new Map<string, number>();
+  /** Is this linked computer still allowed (not logged out from the phone)? Checked at most once a minute. */
+  async linkActive(id: string, userId: string): Promise<boolean> {
+    const at = this.links.get(id);
+    if (at && Date.now() - at < 60_000) return true;
+    const r = await this.db.one(`UPDATE linked_devices SET last_seen_at = now() WHERE id = $1 AND user_id = $2 AND revoked_at IS NULL RETURNING id`, [id, userId]);
+    if (!r) {
+      this.links.delete(id);
+      return false;
+    }
+    if (this.links.size > 5000) this.links.clear();
+    this.links.set(id, Date.now());
+    return true;
+  }
+  forgetLink(id: string) {
+    this.links.delete(id);
+  }
+
   issue(payload: JwtPayload, expiresIn: string | number = '30d') {
     return this.jwt.sign(payload, { expiresIn: expiresIn as any });
   }

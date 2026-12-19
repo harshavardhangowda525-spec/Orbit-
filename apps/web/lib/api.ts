@@ -38,6 +38,7 @@ export const adminSession = {
   },
 };
 const BUSINESS = 'orbit.business';
+const DEVICE = 'orbit.device';
 
 function read(key: string): string | null {
   try {
@@ -60,15 +61,19 @@ export const session = {
   setToken: (t: string | null) => write(TOKEN, t),
   businessId: () => read(BUSINESS),
   setBusinessId: (id: string | null) => write(BUSINESS, id),
+  /** This computer was signed in from the owner's phone (its own Orbit token, not a hosted sign-in). */
+  linked: () => read(DEVICE) === '1',
+  setLinked: (on: boolean) => write(DEVICE, on ? '1' : null),
   clear: () => {
     write(TOKEN, null);
     write(BUSINESS, null);
+    write(DEVICE, null);
   },
 };
 
 /** A sign-in token that is still valid (refreshed first with Supabase Auth), or null. */
 export async function freshToken(force = false): Promise<string | null> {
-  if (getSupabase()) {
+  if (getSupabase() && !session.linked()) {
     const fresh = await supabaseToken(force);
     if (fresh !== session.token()) session.setToken(fresh);
     return fresh;
@@ -94,7 +99,7 @@ export function sessionEnded() {
 /** Call the Orbit API. Errors come back as ApiError with a plain-language message. */
 async function authHeaders(business = true, path = ''): Promise<Record<string, string>> {
   const headers: Record<string, string> = { 'content-type': 'application/json' };
-  if (getSupabase()) await freshToken();
+  if (getSupabase() && !session.linked()) await freshToken();
   const token = session.token();
   if (token) headers.authorization = `Bearer ${token}`;
   const biz = session.businessId();

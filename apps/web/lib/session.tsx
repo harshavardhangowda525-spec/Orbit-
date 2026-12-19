@@ -63,7 +63,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const sb = getSupabase();
-    if (!sb) {
+    // A computer linked from the phone keeps its own Orbit sign-in.
+    if (!sb || session.linked()) {
       refresh();
       return;
     }

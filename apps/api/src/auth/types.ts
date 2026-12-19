@@ -35,4 +35,6 @@ export interface JwtPayload {
   pre?: 'admin';
   /** Admin console: a remembered computer (30 days), checked against admin_devices. */
   dev?: string;
+  /** A computer signed in from the phone ("Use on computer"), checked against linked_devices. */
+  lnk?: string;
 }

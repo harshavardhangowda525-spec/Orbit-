@@ -8,10 +8,12 @@ import type { BridgeData } from '@/lib/bridge-types';
 import { AGENT_COLOR } from '@/components/bridge/Liquid';
 import { MeButton } from '@/components/AppNav';
 import { timeAgo } from '@/components/bridge/Feed';
+import { Odometer } from '@/components/motion/Kit';
+import { ChatsDrawer } from './ChatsDrawer';
 
 type Stored = { id: string; role: 'me' | 'bot' | 'call'; text: string };
 /** The last line of a thread kept on this phone (ids carry the time they were written). */
-function lastStored(biz: string, agent: string): { text: string; at: string | null; mine: boolean } | null {
+export function lastStored(biz: string, agent: string): { text: string; at: string | null; mine: boolean } | null {
   try {
     const raw = localStorage.getItem(`orbit.chat.v1.${biz}.${agent}`);
     const list = raw ? (JSON.parse(raw) as Stored[]).filter((m) => m.text) : [];
@@ -30,8 +32,9 @@ function lastStored(biz: string, agent: string): { text: string; at: string | nu
  * agent; a green dot shows who is working right now.
  */
 export function ChatsList({ data, bizId, owner }: { data: BridgeData | null; bizId: string | null; owner: string | null }) {
-  const { t, ts } = useI18n();
+  const { t, ts, money } = useI18n();
   const [need, setNeed] = useState(false);
+  const [drawer, setDrawer] = useState(false);
   const [q, setQ] = useState('');
   const orbitName = data?.experience?.plan.whiteLabel ? t('crewchat.assistant') : 'Orbit';
   const rows = useMemo(() => {
@@ -48,14 +51,42 @@ export function ChatsList({ data, bizId, owner }: { data: BridgeData | null; biz
     });
   }, [data, bizId, orbitName, t, ts]);
   const needCount = rows.filter((r) => r.badge > 0).length;
+  const needTotal = data?.needsYou.length ?? 0;
+  const onShift = rows.length;
   const shown = rows.filter((r) => (!need || r.badge > 0) && (!q.trim() || `${r.name} ${r.last}`.toLowerCase().includes(q.trim().toLowerCase())));
 
   return (
     <div className="chats" data-testid="chats">
       <div className="chats-head">
-        <h1>{t('chats.title')}</h1>
+        <button type="button" className="chats-menu" onClick={() => setDrawer(true)} aria-label={t('crewchat.drawer.open')} aria-expanded={drawer} data-testid="drawer-open">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" aria-hidden><path d="M4 7h16M4 12h11M4 17h16" /></svg>
+        </button>
         <MeButton name={owner} size={36} />
       </div>
+      <div className="chats-hello" data-testid="chats-hello">
+        <h1>{data ? t(`greet.${data.dayPart}`, { name: owner ?? data.business.name }) : t('chats.title')}</h1>
+        {data && (
+          <p><i className="live-dot" aria-hidden />{t('crewchat.home.on_shift', { count: onShift })}{needTotal > 0 && <> · <b>{t('crewchat.home.need', { count: needTotal })}</b></>}</p>
+        )}
+      </div>
+      {data && (
+        <div className="chats-cards" data-testid="chats-cards">
+          <button type="button" className="chats-card attn" onClick={() => { setNeed(true); document.querySelector('.chats-seg')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>
+            <b><Odometer value={needTotal} /></b><span>{t('tiles.need_you')}</span>
+          </button>
+          <Link href="/bridge?view=money" className="chats-card money">
+            <b><Odometer value={data.pulse.numbers.moneyToday} from0 format={(v) => money(Math.round(v), data.business.currency)} /></b><span>{t('tiles.money_today')}</span>
+          </Link>
+          <Link href="/bridge?view=today" className="chats-card">
+            <b><Odometer value={data.pulse.numbers.bookingsToday} from0 /></b><span>{t('tiles.bookings_today')}</span>
+          </Link>
+          <Link href="/bridge?view=money" className="chats-card snap">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></svg>
+            <span>{t('crewchat.home.snap')}</span>
+          </Link>
+        </div>
+      )}
+      <h2 className="chats-sub">{t('chats.title')}</h2>
       <label className="chats-search">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('chats.search')} aria-label={t('chats.search')} />
@@ -95,6 +126,7 @@ export function ChatsList({ data, bizId, owner }: { data: BridgeData | null; biz
         ))}
       </div>
       <p className="chats-foot">{t('chats.foot')}</p>
+      <ChatsDrawer open={drawer} onClose={() => setDrawer(false)} data={data} bizId={bizId} orbitName={orbitName} />
     </div>
   );
 }

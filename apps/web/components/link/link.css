@@ -1,0 +1,124 @@
+/*
+ * Use Orbit on a computer: the computer's QR page (/pc), the phone's approve
+ * sheet (/link) and the phone's list of signed-in computers (/devices).
+ * Liquid: light glass over soft colour, Orbit blue, Inter.
+ */
+.lk-page{position:relative;min-height:100dvh;background:#F2F3F7;color:#0B0B0F;font-family:var(--font-inter),system-ui,sans-serif;overflow-x:hidden;color-scheme:light;box-sizing:border-box}
+.lk-page *{box-sizing:border-box}
+.lk-blob{position:fixed;border-radius:50%;pointer-events:none;z-index:0;filter:blur(60px)}
+.lk-blob.b1{top:-60px;left:-60px;width:320px;height:320px;background:#7FB2FF;opacity:.5}
+.lk-blob.b2{bottom:-80px;right:-60px;width:300px;height:300px;background:#7BE3B4;opacity:.38}
+.lk-glass{background:rgba(255,255,255,.62);-webkit-backdrop-filter:blur(24px) saturate(190%);backdrop-filter:blur(24px) saturate(190%);border:.5px solid rgba(255,255,255,.95);box-shadow:inset 0 1px 1px #fff,0 22px 48px -22px rgba(20,40,90,.38);border-radius:28px}
+.lk-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:50px;padding:0 22px;border:0;border-radius:16px;background:#0A64FF;color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer;text-decoration:none;transition:transform .3s cubic-bezier(.2,1.5,.3,1),background .2s}
+.lk-btn:hover{background:#0050D6}
+.lk-btn:active{transform:scale(.96)}
+.lk-btn:disabled{opacity:.55;cursor:default}
+.lk-btn.ghost{background:rgba(118,118,128,.12);color:#0B0B0F}
+.lk-btn.ghost:hover{background:rgba(118,118,128,.2)}
+.lk-btn.wide{width:100%}
+.lk-link{color:#0A64FF;font-weight:600;text-decoration:none}
+.lk-link:hover{text-decoration:underline}
+.lk-muted{color:#6C6C74}
+.lk-err{color:#D92D20;font-size:14px;font-weight:600}
+
+/* ---------- /pc: the computer ---------- */
+.pc-wrap{position:relative;z-index:1;max-width:1040px;margin:0 auto;padding:48px 28px 40px;min-height:100dvh;display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+.pc-brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.02em;margin-bottom:34px}
+.pc-brand i{width:30px;height:30px;border-radius:10px;background:#0B0B0F;color:#fff;font-style:normal;display:grid;place-items:center;font-size:15px}
+.pc-left h1{margin:0 0 14px;font-size:44px;line-height:1.05;font-weight:800;letter-spacing:-.035em}
+.pc-left>p{margin:0 0 30px;font-size:17px;line-height:1.5;color:#4A4A52;max-width:440px}
+.pc-steps{list-style:none;margin:0 0 34px;padding:0;display:grid;gap:14px}
+.pc-steps li{display:flex;align-items:center;gap:14px;font-size:15.5px;line-height:1.4}
+.pc-steps b{flex:none;width:30px;height:30px;border-radius:50%;background:#fff;color:#0A64FF;display:grid;place-items:center;font-size:14px;box-shadow:0 4px 12px -6px rgba(20,40,90,.4)}
+.pc-steps em{font-style:normal;font-weight:700}
+.pc-alt{font-size:14.5px;color:#6C6C74}
+.pc-card{padding:30px;display:flex;flex-direction:column;align-items:center;text-align:center}
+.pc-qr{position:relative;width:260px;height:260px;border-radius:22px;background:#fff;padding:16px;overflow:hidden;box-shadow:0 10px 30px -16px rgba(20,40,90,.4)}
+.pc-qr svg{width:100%;height:100%;display:block}
+.pc-qr.dim svg{opacity:.12;filter:blur(3px)}
+.pc-qr .beam{position:absolute;left:0;right:0;height:60px;top:-60px;background:linear-gradient(180deg,rgba(10,100,255,0),rgba(10,100,255,.16) 70%,rgba(10,100,255,.55));border-bottom:2px solid #0A64FF;animation:pcBeam 2.6s cubic-bezier(.5,0,.5,1) infinite;pointer-events:none}
+@keyframes pcBeam{0%{top:-60px}100%{top:100%}}
+.pc-qr .sk{position:absolute;inset:16px;border-radius:12px;background:linear-gradient(90deg,#F2F3F7,#fff,#F2F3F7);background-size:200% 100%;animation:lqsk 1.4s linear infinite}
+.pc-qr .over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:20px;font-size:15px;font-weight:600}
+.pc-code{margin:22px 0 4px;font:800 34px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em}
+.pc-code span{color:#B0B0B8;margin:0 .1em}
+.pc-codehint{font-size:13.5px;color:#6C6C74;margin:0 0 18px}
+.pc-timer{display:flex;align-items:center;gap:10px;font-size:13.5px;color:#4A4A52;font-variant-numeric:tabular-nums}
+.pc-ring{width:26px;height:26px;transform:rotate(-90deg)}
+.pc-ring circle{fill:none;stroke-width:3}
+.pc-ring .bg{stroke:rgba(118,118,128,.18)}
+.pc-ring .fg{stroke:#0A64FF;stroke-linecap:round;transition:stroke-dashoffset 1s linear}
+.pc-wait{display:flex;align-items:center;gap:8px;margin-top:16px;font-size:13.5px;color:#1E9E5A;font-weight:600}
+.pc-wait i{width:7px;height:7px;border-radius:50%;background:#1E9E5A;animation:chatPing 1.6s ease-out infinite}
+.pc-done{display:flex;flex-direction:column;align-items:center;gap:14px;padding:40px 10px}
+.pc-done h2{margin:0;font-size:24px;letter-spacing:-.02em}
+.pc-done p{margin:0;color:#4A4A52}
+.pc-done .mk-check{color:#1E9E5A}
+@media (max-width:860px){
+  .pc-wrap{grid-template-columns:1fr;gap:28px;padding:28px 16px 32px}
+  .pc-left h1{font-size:32px}
+  .pc-brand{margin-bottom:20px}
+  .pc-qr{width:220px;height:220px}
+}
+
+/* ---------- /link: the phone says yes ---------- */
+.lk-center{position:relative;z-index:1;min-height:100dvh;display:flex;align-items:flex-end;justify-content:center;padding:16px 16px calc(env(safe-area-inset-bottom,0px) + 16px)}
+@media (min-width:640px){.lk-center{align-items:center}}
+.lk-sheet{width:100%;max-width:440px;padding:26px 22px 22px;text-align:center;animation:lkUp .5s cubic-bezier(.2,1.2,.3,1) both}
+@keyframes lkUp{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
+.lk-pcicon{width:76px;height:76px;margin:0 auto 16px;border-radius:24px;background:#0A64FF;color:#fff;display:grid;place-items:center;box-shadow:0 14px 30px -12px rgba(10,100,255,.6)}
+.lk-pcicon.green{background:#1E9E5A;box-shadow:0 14px 30px -12px rgba(30,158,90,.6)}
+.lk-pcicon.grey{background:#8A8A93;box-shadow:none}
+.lk-sheet h1{margin:0 0 8px;font-size:24px;font-weight:800;letter-spacing:-.025em}
+.lk-sheet .what{display:inline-flex;align-items:center;gap:8px;margin:2px 0 14px;padding:8px 14px;border-radius:999px;background:rgba(118,118,128,.12);font-size:14.5px;font-weight:700}
+.lk-sheet p{margin:0 0 18px;font-size:14.5px;line-height:1.5;color:#4A4A52}
+.lk-warn{display:flex;gap:10px;text-align:left;padding:12px 14px;border-radius:16px;background:#FFF4E5;color:#8A4B06;font-size:13.5px;line-height:1.45;margin:0 0 18px}
+.lk-warn svg{flex:none;margin-top:1px}
+.lk-actions{display:grid;gap:10px}
+
+/* ---------- /devices: the phone's "Use on computer" ---------- */
+.dv-wrap{position:relative;z-index:1;max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 14px) 16px calc(env(safe-area-inset-bottom,0px) + 40px)}
+.dv-bar{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+.dv-bar h1{margin:0;font-size:26px;font-weight:800;letter-spacing:-.03em}
+.dv-round{width:40px;height:40px;flex:none;border-radius:50%;border:.5px solid rgba(255,255,255,.9);background:rgba(255,255,255,.65);color:#0B0B0F;display:grid;place-items:center;text-decoration:none;box-shadow:inset 0 1px 1px #fff,0 6px 16px -10px rgba(20,40,90,.4)}
+.dv-hero{padding:22px 20px 18px;margin-bottom:16px}
+.dv-hero h2{margin:0 0 6px;font-size:19px;letter-spacing:-.02em}
+.dv-hero>p{margin:0 0 14px;font-size:14px;color:#4A4A52;line-height:1.45}
+.dv-url{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;background:#fff;font:700 15px/1.2 ui-monospace,SFMono-Regular,Menlo,monospace;color:#0A64FF;word-break:break-all;margin-bottom:12px}
+.dv-share{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.dv-share .lk-btn{height:44px;padding:0 10px;font-size:14px;border-radius:14px}
+.dv-share .wa{background:#1E9E5A}
+.dv-scan{padding:18px 20px;margin-bottom:16px}
+.dv-scan h2{margin:0 0 4px;font-size:17px}
+.dv-scan p{margin:0 0 12px;font-size:13.5px;color:#6C6C74}
+.dv-type{display:flex;gap:8px;margin-top:10px}
+.dv-type input{flex:1;min-width:0;height:48px;border-radius:14px;border:.5px solid rgba(60,60,67,.2);background:#fff;padding:0 14px;font:800 20px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.2em;text-transform:uppercase;color:#0B0B0F}
+.dv-type input:focus{outline:2px solid #0A64FF;outline-offset:1px}
+.dv-type .lk-btn{height:48px}
+.dv-cam{position:fixed;inset:0;z-index:50;background:#000;display:flex;flex-direction:column}
+.dv-cam video{flex:1;width:100%;object-fit:cover}
+.dv-cam .frame{position:absolute;left:50%;top:44%;width:240px;height:240px;transform:translate(-50%,-50%);border-radius:28px;box-shadow:0 0 0 2000px rgba(0,0,0,.45);border:3px solid #fff}
+.dv-cam .frame::after{content:'';position:absolute;left:10px;right:10px;height:2px;top:10px;background:#0A64FF;box-shadow:0 0 12px #0A64FF;animation:dvScan 2s ease-in-out infinite alternate}
+@keyframes dvScan{to{top:calc(100% - 12px)}}
+.dv-cam .tip{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);text-align:center;color:#fff;font-weight:600;font-size:15px}
+.dv-cam .close{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 28px);transform:translateX(-50%)}
+.dv-list h2{margin:22px 4px 10px;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#8A8A93}
+.dv-list ul{list-style:none;margin:0;padding:0;border-radius:22px;background:#fff;overflow:hidden;box-shadow:0 10px 30px -18px rgba(20,40,90,.35)}
+.dv-row{display:flex;align-items:center;gap:12px;padding:14px 14px 14px 16px;border-bottom:.5px solid rgba(60,60,67,.14)}
+.dv-list li:last-child .dv-row{border-bottom:0}
+.dv-row .ic{width:40px;height:40px;flex:none;border-radius:12px;background:rgba(10,100,255,.1);color:#0A64FF;display:grid;place-items:center}
+.dv-row .mid{flex:1;min-width:0}
+.dv-row b{display:block;font-size:15px}
+.dv-row small{display:block;font-size:12.5px;color:#6C6C74;margin-top:2px}
+.dv-out{flex:none;height:34px;padding:0 12px;border-radius:999px;border:0;background:rgba(217,45,32,.1);color:#D92D20;font:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:background .2s,transform .3s cubic-bezier(.2,1.5,.3,1)}
+.dv-out.sure{background:#D92D20;color:#fff}
+.dv-out:active{transform:scale(.94)}
+.dv-empty{padding:20px;text-align:center;font-size:14px;color:#6C6C74;border-radius:22px;background:rgba(255,255,255,.55)}
+.dv-sk{height:68px;border-radius:22px;margin-bottom:8px;background:linear-gradient(90deg,#fff,#F2F3F7,#fff);background-size:200% 100%;animation:lqsk 1.4s linear infinite}
+@keyframes lqsk{from{background-position:200% 0}to{background-position:-200% 0}}
+@keyframes chatPing{0%{box-shadow:0 0 0 0 rgba(30,158,90,.55)}100%{box-shadow:0 0 0 8px rgba(30,158,90,0)}}
+
+@media (prefers-reduced-motion:reduce){
+  .pc-qr .beam,.dv-cam .frame::after,.pc-wait i{animation:none}
+  .lk-sheet{animation:none}
+}

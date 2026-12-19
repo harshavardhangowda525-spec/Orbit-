@@ -99,6 +99,8 @@ export class JwtAuthGuard implements CanActivate {
     try {
       const p = this.jwt.verify<JwtPayload>(token);
       if (p.adm || p.pre || p.dev) return null; // admin session, half-done admin sign-in or remembered computer: never a sign-in on its own
+      // A computer linked from the phone stops working the moment it is logged out there.
+      if (p.lnk && !(await this.authService.linkActive(p.lnk, p.sub))) return null;
       return { id: p.sub, impersonation: p.imp };
     } catch {
       return null;
