@@ -289,15 +289,15 @@ export function Subscriptions({ onError }: { onError: OnError }) {
   return <section className="card stack"><h3>Live subscriptions feed</h3><p className="small muted">Plans switch on the moment Razorpay confirms a payment; nothing to approve. Updates every 30 seconds.</p><FeedRows rows={data ?? []} /></section>;
 }
 
-export function AdminBell({ onError }: { onError: OnError }) {
+export function AdminBell({ onError, up }: { onError: OnError; up?: boolean }) {
   const [open, setOpen] = useState(false);
   const { data, load } = useLoad<any[]>('/admin/notifications', onError);
   const unread = (data ?? []).filter((n) => !n.read).length;
   return (
     <div style={{ position: 'relative' }}>
-      <button className="chip" onClick={() => { setOpen(!open); if (!open && unread) api('/admin/notifications/read', { body: {}, business: false }).then(load).catch(() => undefined); }}>🔔 {unread || ''}</button>
+      <button className="chip" aria-label={unread ? `${unread} new alerts` : 'Alerts'} aria-expanded={open} onClick={() => { setOpen(!open); if (!open && unread) api('/admin/notifications/read', { body: {}, business: false }).then(load).catch(() => undefined); }}>🔔 {unread || ''}</button>
       {open && (
-        <div className="card stack" style={{ position: 'absolute', right: 0, top: 44, width: 360, maxHeight: 420, overflow: 'auto', zIndex: 40, background: 'rgba(20,18,52,0.98)' }}>
+        <div className="card stack admin-bell-panel" style={{ position: 'absolute', ...(up ? { left: 0, bottom: 44 } : { right: 0, top: 44 }), width: 'min(360px, calc(100vw - 32px))', maxHeight: 420, overflow: 'auto', zIndex: 40 }}>
           {(data ?? []).length === 0 && <p className="small muted">No alerts.</p>}
           {(data ?? []).map((n) => <a key={n.id} href={n.link ?? '#'} className="small" style={{ color: 'inherit', fontWeight: n.read ? 400 : 800 }}>{n.title}<div className="muted">{when(n.created_at)}</div></a>)}
         </div>
@@ -712,7 +712,7 @@ export function Reports({ onError }: { onError: OnError }) {
 
 // ------------------------------------------------------------ settings, feature switches, team
 
-export function Settings({ onError, role }: { onError: OnError; role: string }) {
+export function Settings({ onError, role, hideSwitches }: { onError: OnError; role: string; hideSwitches?: boolean }) {
   const { data, load } = useLoad<Record<string, any>>('/admin/settings', onError);
   const { data: flags, load: reloadF } = useLoad<any[]>('/admin/features', onError);
   const [draft, setDraft] = useState<Record<string, string>>({});
@@ -736,6 +736,7 @@ export function Settings({ onError, role }: { onError: OnError; role: string }) 
   const [flag, setFlag] = useState({ key: '', description: '', enabled: true });
   return (
     <section className="stack">
+      {!hideSwitches && <>
       <div className="card stack">
         <h3>Maintenance mode</h3>
         <label className="field"><span>Message to all owners</span><input className="input" disabled={!owner} defaultValue={m.message} onBlur={(e) => owner && e.target.value !== m.message && setMaint({ message: e.target.value })} /></label>
@@ -753,6 +754,7 @@ export function Settings({ onError, role }: { onError: OnError; role: string }) 
           <div className="row"><input className="input mono" placeholder="feature.key" value={flag.key} onChange={(e) => setFlag({ ...flag, key: e.target.value })} /><input className="input grow" placeholder="What it does" value={flag.description} onChange={(e) => setFlag({ ...flag, description: e.target.value })} /><button className="btn small" disabled={!flag.key} onClick={() => api(`/admin/features/${flag.key}`, { method: 'PUT', body: { enabled: flag.enabled, description: flag.description }, business: false }).then(reloadF).catch((x) => onError(x.message))}>Add</button></div>
         )}
       </div>
+      </>}
       <div className="card stack">
         <h3>Thresholds and rules</h3>
         <p className="small muted">approval.rules: which cases need approval, the daily AI cost that pauses a business (ai_cost.dailyInr), top-ups above an amount, and the hours before the safe default applies. admin.notify: channels per alert type. costs.units: speech and messaging unit costs and the budget safety margin. billing.grace_days: days after a failed payment before Free. AI tiers and free/paid limits live in AI &amp; margins and Plans.</p>

@@ -4,7 +4,12 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { SpaceBackdrop } from '@/components/SpaceBackdrop';
 import './admin.css';
-import { AdminBell, AdminGate, adminSignOut, Approvals, BusinessesCentre, Budgets, Coupons, Messaging, Overview, PlanPreview, Reports, Settings, Subscriptions, Team } from './centre';
+import './liquid-admin.css';
+import { Icon, ICON } from './lib';
+import { Insight } from './insight';
+import { Businesses } from './businesses';
+import { Switches } from './switches';
+import { AdminBell, AdminGate, adminSignOut, Approvals, Budgets, Coupons, Messaging, Overview, PlanPreview, Reports, Settings, Subscriptions, Team } from './centre';
 
 const AGENT_KEYS = ['orbit', 'aria', 'vox', 'nudge', 'ledger', 'spark'] as const;
 const LIMIT_FIELDS: { key: string; label: string; nullable: boolean }[] = [
@@ -26,66 +31,170 @@ const FEATURE_FLAGS: [string, string][] = [
   ['multiBranch', 'Multi-branch'], ['googleBusinessProfile', 'Google Business Profile'], ['prioritySupport', 'Priority support'],
 ];
 
-/** Platform admin panel (Orbit team). English only — internal tool. */
-const TABS: { key: string; label: string; roles?: string[] }[] = [
-  { key: 'overview', label: 'Overview' }, { key: 'preview', label: 'Try a plan' }, { key: 'businesses', label: 'Businesses' }, { key: 'subscriptions', label: 'Subscriptions' },
-  { key: 'approvals', label: 'Approvals' }, { key: 'budgets', label: 'Budgets' }, { key: 'ai', label: 'AI & margins' },
-  { key: 'plans', label: 'Plans' }, { key: 'coupons', label: 'Coupons' }, { key: 'messaging', label: 'Messaging' },
-  { key: 'reports', label: 'Reports' }, { key: 'settings', label: 'Settings' }, { key: 'team', label: 'Team', roles: ['owner'] },
-  { key: 'templates', label: 'Business templates' }, { key: 'health', label: 'Health' }, { key: 'audit', label: 'Audit' },
+type NavItem = { key: string; label: string; icon: string; roles?: string[] };
+/** The panel's sections, grouped the way the team thinks: understand, run, guard. */
+const NAV: { label: string; items: NavItem[] }[] = [
+  { label: 'Understand', items: [
+    { key: 'insight', label: 'Insight', icon: ICON.insight }, { key: 'businesses', label: 'Businesses', icon: ICON.biz },
+    { key: 'overview', label: 'Overview', icon: ICON.overview }, { key: 'reports', label: 'Reports', icon: ICON.reports },
+    { key: 'subscriptions', label: 'Subscriptions', icon: ICON.subs },
+  ] },
+  { label: 'Run', items: [
+    { key: 'plans', label: 'Plans', icon: ICON.plans }, { key: 'preview', label: 'Try a plan', icon: ICON.preview },
+    { key: 'coupons', label: 'Coupons', icon: ICON.coupons }, { key: 'ai', label: 'AI & margins', icon: ICON.ai },
+    { key: 'budgets', label: 'Budgets', icon: ICON.budgets }, { key: 'messaging', label: 'Messaging', icon: ICON.msg },
+    { key: 'templates', label: 'Business templates', icon: ICON.templates },
+  ] },
+  { label: 'Guard', items: [
+    { key: 'approvals', label: 'Approvals', icon: ICON.ok }, { key: 'switches', label: 'Switches', icon: ICON.sw },
+    { key: 'settings', label: 'Settings', icon: ICON.settings }, { key: 'team', label: 'Team', icon: ICON.team, roles: ['owner'] },
+    { key: 'health', label: 'Health', icon: ICON.health }, { key: 'audit', label: 'Audit', icon: ICON.log },
+  ] },
 ];
+const TABBAR = ['insight', 'businesses', 'approvals', 'switches'];
+const ALL = NAV.flatMap((g) => g.items);
+const LEGACY_TITLE: Record<string, string> = Object.fromEntries(ALL.map((i) => [i.key, i.label]));
 
 /** Platform admin centre (Orbit team). English only — internal tool. */
 export default function Admin() {
-  const [tab, setTab] = useState<string>(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab')) || 'overview');
-  const [error, setError] = useState<string | null>(null);
-
-  const go = (t: string) => {
-    setTab(t);
-    setError(null);
-    window.history.replaceState(null, '', `/admin?tab=${t}`);
-  };
-
   return (
     <div className="space-theme">
       <SpaceBackdrop variant="app" />
-      <main className="page wide admin">
-        {(
-          <AdminGate>
-            {(role) => (
-              <>
-                <div className="topbar">
-                  <div className="name">Orbit admin <span className="chip small">{role}</span></div>
-                  <div className="row"><AdminBell onError={setError} /><button className="chip" onClick={() => adminSignOut()} data-testid="admin-signout">Sign out</button><button className="chip" onClick={() => adminSignOut(true)} title="The next sign-in on this computer asks for the authenticator code again">Forget this computer</button></div>
-                </div>
-                <nav className="views">
-                  {TABS.filter((t) => !t.roles || t.roles.includes(role)).map((t) => (
-                    <button key={t.key} className="chip" aria-current={tab === t.key} onClick={() => go(t.key)}>{t.label}</button>
-                  ))}
-                </nav>
-                {error && <p className="error">{error}</p>}
-                {tab === 'overview' && <Overview onError={setError} go={go} />}
-                {tab === 'preview' && <PlanPreview onError={setError} />}
-                {tab === 'businesses' && <BusinessesCentre onError={setError} role={role} />}
-                {tab === 'subscriptions' && <Subscriptions onError={setError} />}
-                {tab === 'approvals' && <Approvals onError={setError} role={role} />}
-                {tab === 'budgets' && <Budgets onError={setError} role={role} />}
-                {tab === 'ai' && <AiAdmin onError={setError} />}
-                {tab === 'plans' && <Plans onError={setError} />}
-                {tab === 'coupons' && <Coupons onError={setError} role={role} />}
-                {tab === 'messaging' && <Messaging onError={setError} role={role} />}
-                {tab === 'reports' && <Reports onError={setError} />}
-                {tab === 'settings' && <Settings onError={setError} role={role} />}
-                {tab === 'team' && <Team onError={setError} />}
-                {tab === 'templates' && <Templates onError={setError} />}
-                {tab === 'health' && <Health />}
-                {tab === 'audit' && <Audit />}
-              </>
-            )}
-          </AdminGate>
-        )}
+      <main className="admin la">
+        <AdminGate>{(role) => <Shell role={role} />}</AdminGate>
       </main>
     </div>
+  );
+}
+
+function Shell({ role }: { role: string }) {
+  const [tab, setTab] = useState<string>(() => {
+    const t = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') : null;
+    return t && ALL.some((i) => i.key === t) ? t : 'insight';
+  });
+  const [month, setMonth] = useState<string | null>(() => (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('month') : null));
+  const [error, setError] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
+  const [pending, setPending] = useState(0);
+  const allowed = (i: NavItem) => !i.roles || i.roles.includes(role);
+
+  const go = useCallback((t: string, opts?: { month?: string | null }) => {
+    setTab(t);
+    setError(null);
+    setMore(false);
+    const m = opts?.month ?? null;
+    setMonth(m);
+    window.history.replaceState(null, '', `/admin?tab=${t}${m ? `&month=${m}` : ''}`);
+    window.scrollTo({ top: 0 });
+  }, []);
+  useEffect(() => {
+    api<any[]>('/admin/approvals?status=pending', { business: false }).then((r) => setPending(r.length)).catch(() => undefined);
+  }, [tab]);
+
+  const item = (i: NavItem, cls = 'la-item') => (
+    <button key={i.key} type="button" className={cls} aria-current={tab === i.key ? 'page' : undefined} onClick={() => go(i.key)}>
+      <Icon d={i.icon} />
+      <span>{i.label}</span>
+      {i.key === 'approvals' && pending > 0 && <span className="la-badge" aria-label={`${pending} waiting`}>{pending}</span>}
+    </button>
+  );
+  const legacy = !['insight', 'businesses', 'switches'].includes(tab);
+
+  return (
+    <>
+      <aside className="la-side" aria-label="Admin">
+        <div className="la-brand">
+          <span className="la-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="#fff" /><ellipse cx="12" cy="12" rx="9.5" ry="4.2" transform="rotate(-25 12 12)" /></svg></span>
+          <div><b>Orbit</b><span>Admin</span></div>
+        </div>
+        <nav className="la-nav">
+          {NAV.map((g) => (
+            <div key={g.label}>
+              <div className="la-group-label">{g.label}</div>
+              {g.items.filter(allowed).map((i) => item(i))}
+            </div>
+          ))}
+        </nav>
+        <div className="la-me">
+          <div className="la-me-row">
+            <span className="la-avatar">{role[0]?.toUpperCase()}</span>
+            <div style={{ flex: 1, minWidth: 0 }}><b>You</b><small>{role[0]?.toUpperCase() + role.slice(1)}</small></div>
+            <AdminBell onError={setError} up />
+          </div>
+          <div className="la-me-actions">
+            <button className="la-link" onClick={() => adminSignOut()} data-testid="admin-signout">Sign out</button>
+            <button className="la-link quiet" onClick={() => adminSignOut(true)} title="The next sign-in on this computer asks for the authenticator code again">Forget this computer</button>
+          </div>
+        </div>
+      </aside>
+
+      <div className="la-main">
+        <div className="la-phone-only" style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginBottom: 6 }}>
+          <AdminBell onError={setError} />
+          <span className="la-avatar" aria-label={`Signed in as ${role}`}>{role[0]?.toUpperCase()}</span>
+        </div>
+        {error && <p className="la-error" role="alert">{error}</p>}
+        {tab === 'insight' && <Insight onError={setError} role={role} openBusinesses={(m) => go('businesses', { month: m ?? null })} />}
+        {tab === 'businesses' && <Businesses onError={setError} role={role} month={month} clearMonth={() => go('businesses')} />}
+        {tab === 'switches' && <Switches onError={setError} role={role} />}
+        {legacy && (
+          <>
+            <header className="la-head la-rv"><div><div className="la-kicker">Orbit admin</div><h1>{LEGACY_TITLE[tab]}</h1></div></header>
+            <div className="admin-legacy stack">
+              {tab === 'overview' && <Overview onError={setError} go={go} />}
+              {tab === 'preview' && <PlanPreview onError={setError} />}
+              {tab === 'subscriptions' && <Subscriptions onError={setError} />}
+              {tab === 'approvals' && <Approvals onError={setError} role={role} />}
+              {tab === 'budgets' && <Budgets onError={setError} role={role} />}
+              {tab === 'ai' && <AiAdmin onError={setError} />}
+              {tab === 'plans' && <Plans onError={setError} />}
+              {tab === 'coupons' && <Coupons onError={setError} role={role} />}
+              {tab === 'messaging' && <Messaging onError={setError} role={role} />}
+              {tab === 'reports' && <Reports onError={setError} />}
+              {tab === 'settings' && <Settings onError={setError} role={role} hideSwitches />}
+              {tab === 'team' && <Team onError={setError} />}
+              {tab === 'templates' && <Templates onError={setError} />}
+              {tab === 'health' && <Health />}
+              {tab === 'audit' && <Audit />}
+            </div>
+          </>
+        )}
+      </div>
+
+      <nav className="la-tabbar" aria-label="Admin sections">
+        {TABBAR.map((k) => {
+          const i = ALL.find((x) => x.key === k)!;
+          return (
+            <button key={k} type="button" className="la-tab" aria-current={tab === k ? 'page' : undefined} onClick={() => go(k)}>
+              <Icon d={i.icon} size={22} />{i.label}
+              {k === 'approvals' && pending > 0 && <span className="la-badge">{pending}</span>}
+            </button>
+          );
+        })}
+        <button type="button" className="la-tab" aria-current={!TABBAR.includes(tab) ? 'page' : undefined} aria-expanded={more} onClick={() => setMore(true)}>
+          <Icon d={ICON.more} size={22} />More
+        </button>
+      </nav>
+      {more && (
+        <>
+          <div className="la-scrim" onClick={() => setMore(false)} />
+          <div className="la-more" role="dialog" aria-label="All sections">
+            <div className="la-more-grab" />
+            {NAV.map((g) => (
+              <div key={g.label}>
+                <h3>{g.label}</h3>
+                <div className="la-more-list">{g.items.filter(allowed).filter((i) => !TABBAR.includes(i.key)).map((i) => item(i))}</div>
+              </div>
+            ))}
+            <h3>You · {role}</h3>
+            <div className="la-more-list">
+              <button className="la-item" onClick={() => adminSignOut()} data-testid="admin-signout"><span>Sign out</span></button>
+              <button className="la-item" onClick={() => adminSignOut(true)}><span>Forget this computer</span></button>
+            </div>
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
