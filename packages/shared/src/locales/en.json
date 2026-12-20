@@ -2044,5 +2044,8 @@
  "crewnames.save.one": "Save 1 name",
  "crewnames.no_changes": "No changes yet",
  "crewnames.saved": "Names saved",
- "crewnames.failed": "Couldn't save. Please try again."
+ "crewnames.failed": "Couldn't save. Please try again.",
+ "meta.window_closed": "Meta's window closed before WhatsApp was connected. If no window opened, allow pop-ups for this site and tap Connect again.",
+ "meta.pages_window_closed": "Facebook's window closed before a Page was chosen. If no window opened, allow pop-ups for this site and tap Connect again.",
+ "meta.loading": "Getting Meta ready… tap Connect again in a moment."
 }

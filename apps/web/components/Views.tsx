@@ -2,7 +2,7 @@
 
 import { AnimatePresence, Collapse } from '@/components/motion/Kit';
 import { useCallback, useEffect, useState } from 'react';
-import { pagesLogin, whatsappSignup, type MetaSetup } from '@/lib/meta';
+import { MetaNotReady, pagesLogin, preloadMeta, whatsappSignup, type MetaSetup } from '@/lib/meta';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import type { BridgeData } from '@/lib/bridge-types';
@@ -135,6 +135,7 @@ export function PowersView({ onUpgrade }: { onUpgrade: () => void }) {
   const { data, error, reload } = useLoad<{ type: string; group: string; available: boolean; onPlan: boolean; form: 'meta' | 'microsoft' | 'sms' | 'razorpay' | 'zoho' | 'exotel' | null; connection: { id: string; status: string; account: string | null; error: string | null; lastSyncAt: string | null } | null }[]>('/powers');
   const [form, setForm] = useState<string | null>(null);
   const { data: metaSetup } = useLoad<MetaSetup>('/channels/meta/setup');
+  useEffect(() => preloadMeta(metaSetup), [metaSetup]);
   const [pagePick, setPagePick] = useState<{ selection: string; pages: { id: string; name: string; instagram: { id: string; username: string | null } | null }[]; want: 'messenger' | 'instagram' } | null>(null);
   const [tpl, setTpl] = useState(false);
   const onPlan = (type: string) => !!data?.find((x) => x.type === type)?.onPlan;
@@ -153,7 +154,10 @@ export function PowersView({ onUpgrade }: { onUpgrade: () => void }) {
         setPagePick({ ...r, want: type as 'messenger' | 'instagram' });
       }
     } catch (e) {
-      if ((e as Error).message !== 'cancelled') setMsg((e as ApiError).message);
+      // Never silent: a closed or blocked window says so, with what to do next.
+      if (e instanceof MetaNotReady) setMsg(t('meta.loading'));
+      else if ((e as Error).message === 'cancelled') setMsg(t(type === 'whatsapp' ? 'meta.window_closed' : 'meta.pages_window_closed'));
+      else setMsg((e as ApiError).message);
     } finally {
       setBusy(null);
     }

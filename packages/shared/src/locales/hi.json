@@ -2044,5 +2044,8 @@
  "crewnames.save.one": "1 नाम सेव करें",
  "crewnames.no_changes": "अभी कोई बदलाव नहीं",
  "crewnames.saved": "नाम सेव हो गए",
- "crewnames.failed": "सेव नहीं हुआ। फिर कोशिश करें।"
+ "crewnames.failed": "सेव नहीं हुआ। फिर कोशिश करें।",
+ "meta.window_closed": "WhatsApp जुड़ने से पहले Meta की विंडो बंद हो गई। अगर कोई विंडो नहीं खुली, तो इस साइट के लिए पॉप-अप चालू करें और फिर से Connect दबाएँ।",
+ "meta.pages_window_closed": "पेज चुनने से पहले Facebook की विंडो बंद हो गई। अगर कोई विंडो नहीं खुली, तो इस साइट के लिए पॉप-अप चालू करें और फिर से Connect दबाएँ।",
+ "meta.loading": "Meta तैयार हो रहा है… थोड़ी देर में फिर से Connect दबाएँ।"
 }
