@@ -252,6 +252,42 @@ describe('Admin control centre', () => {
     expect((await http().get('/status').expect(200)).body.maintenance).toBeNull();
   });
 
+  it('insight: cohorts, drivers, funnel and money from real tables; businesses carry a health score and its reasons', async () => {
+    const fresh = await onboard(app, 'clinic', 'Insight Clinic');
+    // A WhatsApp connection and an Aria booking on day one, and a payment this month.
+    await tenant(fresh.businessId, async (tx) => {
+      await tx.q(`INSERT INTO power_connections (power_type, status, account_label) VALUES ('whatsapp', 'connected', '+91 90000 00000')`);
+      await tx.q(`INSERT INTO bookings (start_at, end_at, status, source) VALUES (now() + interval '1 day', now() + interval '1 day 30 minutes', 'confirmed', 'aria:whatsapp')`);
+      await tx.q(`INSERT INTO subscription_charges (plan_code, provider_payment_id, amount) VALUES ('pro', $1, 2499)`, [`pay_ins_${Date.now()}`]);
+    });
+    const r = (await owner.get('/admin/insight?fresh=1').expect(200)).body;
+    expect(Object.keys(r)).toEqual(expect.arrayContaining(['truths', 'cohorts', 'drivers', 'funnel', 'bridge', 'stuck']));
+    const now = r.cohorts.find((c: any) => c.month === r.months.current);
+    expect(now.size).toBeGreaterThan(0);
+    expect(now.paying).toEqual([]); // the month has not finished
+    expect(r.funnel.steps.map((s: any) => s.key)).toEqual(['signed_up', 'set_up', 'whatsapp', 'first_booking', 'paid']);
+    expect(r.drivers.items.map((d: any) => d.key)).toEqual(['aria_week1', 'whatsapp_day1', 'replies_week1', 'second_staff', 'coupon']);
+    expect(r.stuck.ids).toContain(biz.businessId); // signed up this month, no WhatsApp
+    expect(r.stuck.ids).not.toContain(fresh.businessId);
+
+    const list = (await owner.get('/admin/insight/businesses?q=Insight Clinic').expect(200)).body;
+    const row = list.items.find((b: any) => b.id === fresh.businessId);
+    expect(row).toMatchObject({ whatsapp: true, bookings14: 1 });
+    expect(row.health).toBeGreaterThan(0);
+    expect(row.reasons.find((x: any) => x.key === 'wa_on').good).toBe(true);
+    const stuck = (await owner.get('/admin/insight/businesses?filter=stuck').expect(200)).body;
+    expect(stuck.items.every((b: any) => !b.whatsapp)).toBe(true);
+    expect(stuck.counts.stuck).toBe(stuck.items.length);
+    const cohort = (await owner.get(`/admin/insight/businesses?month=${r.months.current}`).expect(200)).body;
+    expect(cohort.items.map((b: any) => b.id)).toContain(fresh.businessId);
+    expect((await owner.get('/admin/insight/businesses?month=2001-01').expect(200)).body.items).toEqual([]);
+
+    // A reason given with an action goes into the audit log with it.
+    await owner.post(`/admin/centre/businesses/${fresh.businessId}/coupon`, { code: null, reason: 'Testing the reason field' }).expect(201);
+    const logged = await admin(`SELECT after FROM audit_log WHERE action = 'admin.business.coupon' AND business_id = $1 ORDER BY at DESC LIMIT 1`, [fresh.businessId]);
+    expect(logged[0].after.reason).toBe('Testing the reason field');
+  });
+
   it('every admin action is in the audit log, and the log cannot be changed or deleted', async () => {
     const actions = (await admin(`SELECT DISTINCT action FROM audit_log WHERE actor_kind = 'admin'`)).map((r: any) => r.action);
     expect(actions).toEqual(expect.arrayContaining([

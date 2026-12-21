@@ -4,6 +4,12 @@ import { codeAt, stepAt } from '../../api/src/admin/totp';
 import type { Page } from '@playwright/test';
 import { signIn, TEST_PASSWORD } from './helpers';
 
+/** Opens a section of the console; on a phone the ones not in the tab bar sit under More. */
+async function openSection(page: Page, name: string) {
+  if ((page.viewportSize()?.width ?? 0) < 1024) await page.locator('.la-tab', { hasText: 'More' }).click();
+  await page.locator('button.la-item:visible', { hasText: name }).first().click();
+}
+
 /** The admin console's own sign-in (apart from the business app): email + password. */
 async function consoleSignIn(page: Page, email: string) {
   await page.goto('/admin');
@@ -38,23 +44,36 @@ test('a new admin signs in to the console, sets up the authenticator once, and t
   await expect(gate).toContainText('not right');
   await page.getByTestId('admin-code').fill(codeAt(key, stepAt()));
   await page.getByRole('button', { name: 'Open', exact: true }).click();
-  await expect(page.getByTestId('admin-overview')).toBeVisible();
+  await expect(page.getByTestId('admin-insight')).toBeVisible();
+  await openSection(page, 'Overview');
   await expect(page.getByTestId('admin-overview')).toContainText('monthly recurring revenue');
 
-  // Tabs work and the session survives a reload (this tab only).
-  await page.getByRole('button', { name: 'Messaging' }).click();
+  // Sections work and the session survives a reload (this tab only).
+  await openSection(page, 'Messaging');
   await expect(page.getByText('Automatic messages')).toBeVisible();
   await expect(page.getByText('Renewal reminder (7 days before)')).toBeVisible();
   await page.reload();
   await expect(page.getByTestId('admin-gate')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Team' }).click();
+  await openSection(page, 'Team');
   await expect(page.getByText(email)).toBeVisible();
 
+  // Businesses: health with its reasons, and an action from the sheet lands with a notice.
+  await page.locator('.la-tab', { hasText: 'Businesses' }).click();
+  await page.locator('.la-brow').first().click();
+  const detail = page.getByTestId('business-detail');
+  await expect(detail).toContainText('Why');
+  await detail.locator('.la-tile', { hasText: 'Note' }).click();
+  await detail.getByPlaceholder('What happened, what you agreed').fill('Called the owner about WhatsApp');
+  await detail.getByRole('button', { name: 'Add note' }).click();
+  await expect(page.getByText('Note added')).toBeVisible();
+  await page.locator('.la-detail-close').click();
+
   // Sign out, sign back in: this computer is remembered, so no code.
-  await page.getByTestId('admin-signout').click();
+  if ((page.viewportSize()?.width ?? 0) < 1024) await page.locator('.la-tab', { hasText: 'More' }).click();
+  await page.getByTestId('admin-signout').locator('visible=true').click();
   await expect(page.getByTestId('admin-gate')).toBeVisible();
   await consoleSignIn(page, email);
-  await expect(page.getByTestId('admin-overview')).toBeVisible();
+  await expect(page.getByTestId('admin-insight')).toBeVisible();
   await expect(page.getByTestId('admin-code')).toHaveCount(0);
 });
 
@@ -77,7 +96,7 @@ test('an admin tries every plan on the preview salon, never touching a customer'
   const key = (await gate.locator('.mono').first().innerText()).replace(/\s+/g, '');
   await page.getByTestId('admin-code').fill(codeAt(key, stepAt()));
   await page.getByRole('button', { name: 'Open', exact: true }).click();
-  await page.getByRole('button', { name: 'Try a plan' }).click();
+  await openSection(page, 'Try a plan');
 
   // Reset so the run starts from a known sandbox on Free.
   page.once('dialog', (d) => d.accept());
@@ -89,7 +108,7 @@ test('an admin tries every plan on the preview salon, never touching a customer'
   await page.waitForURL(/\/admin/);
 
   // Up to Pro: the customer's upgrade moment, then Pro Today.
-  await page.getByRole('button', { name: 'Try a plan' }).click();
+  await openSection(page, 'Try a plan');
   await page.getByTestId('preview-pro').click();
   await page.waitForURL(/\/bridge/);
   await expect(page.getByTestId('upgrade-celebration')).toBeVisible();
@@ -99,7 +118,7 @@ test('an admin tries every plan on the preview salon, never touching a customer'
   await page.waitForURL(/\/admin/);
 
   // Enterprise is white-label.
-  await page.getByRole('button', { name: 'Try a plan' }).click();
+  await openSection(page, 'Try a plan');
   await page.getByTestId('preview-enterprise').click();
   await page.waitForURL(/\/bridge/);
   await expect(page.locator('main.space-theme')).toHaveAttribute('data-whitelabel', 'true');
@@ -134,7 +153,7 @@ test.describe('on a computer', () => {
     const key = (await gate.locator('.mono').first().innerText()).replace(/\s+/g, '');
     await page.getByTestId('admin-code').fill(codeAt(key, stepAt()));
     await page.getByRole('button', { name: 'Open', exact: true }).click();
-    await page.getByRole('button', { name: 'Try a plan' }).click();
+    await openSection(page, 'Try a plan');
     await page.getByTestId('preview-pro').click();
     await page.waitForURL(/\/admin\/preview\?plan=pro/);
 

@@ -1,7 +1,8 @@
 'use client';
 
+import { AnimatePresence, Collapse } from '@/components/motion/Kit';
 import { useCallback, useEffect, useState } from 'react';
-import { PAGE_PICK, pagesLogin, preferRedirect, startMetaRedirect, whatsappSignup, type MetaFlow, type MetaSetup } from '@/lib/meta';
+import { MetaNotReady, PAGE_PICK, pagesLogin, preferRedirect, preloadMeta, startMetaRedirect, whatsappSignup, type MetaFlow, type MetaSetup } from '@/lib/meta';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import type { BridgeData } from '@/lib/bridge-types';
@@ -134,6 +135,7 @@ export function PowersView({ onUpgrade }: { onUpgrade: () => void }) {
   const { data, error, reload } = useLoad<{ type: string; group: string; available: boolean; onPlan: boolean; form: 'meta' | 'microsoft' | 'sms' | 'razorpay' | 'zoho' | 'exotel' | null; connection: { id: string; status: string; account: string | null; error: string | null; lastSyncAt: string | null } | null }[]>('/powers');
   const [form, setForm] = useState<string | null>(null);
   const { data: metaSetup } = useLoad<MetaSetup>('/channels/meta/setup');
+  useEffect(() => preloadMeta(metaSetup), [metaSetup]);
   const [pagePick, setPagePick] = useState<{ selection: string; pages: { id: string; name: string; instagram: { id: string; username: string | null } | null }[]; want: 'messenger' | 'instagram' } | null>(null);
   const [tpl, setTpl] = useState(false);
   const onPlan = (type: string) => !!data?.find((x) => x.type === type)?.onPlan;
@@ -160,7 +162,10 @@ export function PowersView({ onUpgrade }: { onUpgrade: () => void }) {
         setPagePick({ ...r, want: type as 'messenger' | 'instagram' });
       }
     } catch (e) {
-      if ((e as Error).message !== 'cancelled') setMsg((e as ApiError).message);
+      // Never silent: a closed or blocked window says so, with what to do next.
+      if (e instanceof MetaNotReady) setMsg(t('meta.loading'));
+      else if ((e as Error).message === 'cancelled') setMsg(t(type === 'whatsapp' ? 'meta.window_closed' : 'meta.pages_window_closed'));
+      else setMsg((e as ApiError).message);
     } finally {
       setBusy(null);
     }
@@ -244,7 +249,7 @@ export function PowersView({ onUpgrade }: { onUpgrade: () => void }) {
 }
 
 /** Details: upcoming bookings, conversations and what Orbit knows (the knowledge editor). */
-export function DetailsView({ experience, onReload, onUpgrade }: { experience?: BridgeData['experience']; onReload?: () => void; onUpgrade?: () => void }) {
+export function DetailsView({ experience, onReload, onUpgrade }: { experience?: BridgeData['experience']; onReload?: () => unknown; onUpgrade?: () => void }) {
   const { t, lang } = useI18n();
   const { data: cal } = useLoad<{ bookings: any[] }>('/calendar');
   const { data: convs } = useLoad<any[]>('/inbox');
@@ -308,12 +313,14 @@ function KnowledgeEditor() {
         {err && <p className="error small">{err}</p>}
       </div>
       <div className="card">
+        <AnimatePresence initial={false}>
         {(data ?? []).map((k) => (
-          <div key={k.id} className="list-item" style={{ alignItems: 'flex-start' }}>
+          <Collapse key={k.id} className="list-item" style={{ alignItems: 'flex-start' }}>
             <div className="grow"><b>{k.title}</b><div className="small muted">{k.content}</div></div>
             <button className="icon-btn" aria-label={t('common.remove')} onClick={() => api(`/knowledge/${k.id}`, { method: 'DELETE' }).then(reload)}>×</button>
-          </div>
+          </Collapse>
         ))}
+        </AnimatePresence>
       </div>
     </>
   );

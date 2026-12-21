@@ -1,4 +1,5 @@
 import { AdminCentreController } from './admin-centre.controller';
+import { AdminInsightController } from './admin-insight.controller';
 import { AdminAuthController, AdminTeamController } from './admin-auth.controller';
 import { AdminAiController } from './admin-ai.controller';
 import { syncCrewToPlan } from '../billing/crew-plan';
@@ -134,12 +135,12 @@ export class AdminController {
   /** Short-lived token that acts as owner of exactly one business. Audited. */
   @AdminRoles('support')
   @Post('businesses/:id/impersonate')
-  async impersonate(@CurrentUser() u: AuthUser, @CurrentAdmin() adm: AdminSession, @Param('id', ParseUUIDPipe) id: string, @Body() body: { write?: boolean }, @ClientIp() ip: string) {
+  async impersonate(@CurrentUser() u: AuthUser, @CurrentAdmin() adm: AdminSession, @Param('id', ParseUUIDPipe) id: string, @Body() body: { write?: boolean; reason?: string }, @ClientIp() ip: string) {
     const b = await this.db.one(`SELECT id, name FROM businesses WHERE id = $1`, [id]);
     if (!b) throw notFound();
     // Read-only by default; only an Owner may act as the business.
     const readOnly = !(body?.write && adm.role === 'owner');
-    await this.audit.write({ businessId: id, actorId: u.id, actorKind: 'admin', action: 'admin.impersonate', entity: 'business', entityId: id, after: { readOnly }, ip });
+    await this.audit.write({ businessId: id, actorId: u.id, actorKind: 'admin', action: 'admin.impersonate', entity: 'business', entityId: id, after: { readOnly, reason: typeof body?.reason === 'string' ? body.reason.trim().slice(0, 300) || undefined : undefined }, ip });
     return { token: this.auth.issue({ sub: u.id, imp: { adminId: u.id, businessId: id, readOnly } }, '1h'), businessId: id, expiresInSec: 3600, readOnly };
   }
 
@@ -203,5 +204,5 @@ export class AdminController {
   }
 }
 
-@Module({ controllers: [AdminController, AdminAiController, AdminAuthController, AdminTeamController, AdminCentreController] })
+@Module({ controllers: [AdminController, AdminAiController, AdminAuthController, AdminTeamController, AdminCentreController, AdminInsightController] })
 export class AdminModule {}

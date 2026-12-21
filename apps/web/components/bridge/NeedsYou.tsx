@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { AnimatePresence, CheckDraw, Collapse, haptic } from '@/components/motion/Kit';
 import type { Sentence } from '@orbit/shared';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -34,22 +35,31 @@ export function NeedsYou({ cards, onDecided, onOpen, dayName, variant = 'card' }
   const [dx, setDx] = useState(0);
   const start = useRef<{ x: number; y: number; id: number } | null>(null);
 
+  // A decided card stays put (drawing its tick) even if a live refresh drops it first.
+  const leaving = useRef(new Map<string, Decision>());
   // Keep the local order (cards moved "for later" go to the back) in step with the server list.
   useEffect(() => {
-    setOrder((prev) => [...prev.filter((id) => cards.some((c) => c.id === id)), ...cards.map((c) => c.id).filter((id) => !prev.includes(id))]);
+    setOrder((prev) => [...prev.filter((id) => cards.some((c) => c.id === id) || leaving.current.has(id)), ...cards.map((c) => c.id).filter((id) => !prev.includes(id))]);
   }, [cards]);
-  const list = order.map((id) => cards.find((c) => c.id === id)).filter(Boolean) as Decision[];
+  const list = order.map((id) => cards.find((c) => c.id === id) ?? leaving.current.get(id)).filter(Boolean) as Decision[];
   const card = list[0];
   const count = cards.length;
   const countLabel = count === 0 ? t('needs.all_clear') : t('needs.decisions', { count });
 
   const [value, setValue] = useState('');
+  const [done, setDone] = useState<string[]>([]);
   async function decide(c: Decision, key: string) {
     setBusy(true);
     setError(null);
     try {
       const r = await api<{ open?: string | null }>(`/bridge/cards/${c.id}/decide`, { body: { option: key, ...(c.type === 'cash_checkin' && value ? { value } : {}) } });
       setValue('');
+      // Draw the tick, then let the row fold away.
+      leaving.current.set(c.id, c);
+      setDone((d) => [...d, c.id]);
+      haptic([8, 40, 8]);
+      await new Promise((z) => setTimeout(z, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 720));
+      leaving.current.delete(c.id);
       setOrder((o) => o.filter((id) => id !== c.id));
       onDecided();
       if (r.open) onOpen(r.open);
@@ -92,11 +102,12 @@ export function NeedsYou({ cards, onDecided, onOpen, dayName, variant = 'card' }
         </div>
         {!card ? (
           <div className="lq-list lq-clear" data-testid="needs-empty">
-            <svg width="34" height="34" viewBox="0 0 64 64" aria-hidden><circle cx="32" cy="32" r="30" fill="#1E9E5A" /><path d="M20 33l8 8 16-17" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <CheckDraw done size={34} />
             <span className="lq-grow"><b>{t('needs.nothing')}</b><span className="lq-muted">{t('needs.handled', { day: dayName })}</span></span>
           </div>
         ) : (
           <div className="lq-list">
+            <AnimatePresence initial={false}>
             {list.map((c) => {
               const isOpen = c.id === current?.id;
               const ctx = c.context ?? {};
@@ -106,9 +117,10 @@ export function NeedsYou({ cards, onDecided, onOpen, dayName, variant = 'card' }
               const mark = c.type === 'review_reply' ? '★' : (who?.trim()[0] ?? c.agentName[0] ?? '•').toUpperCase();
               const sub = (ctx.suggestion as string | undefined) ?? (c.type === 'handover' ? t('needs.suggest.handover') : c.type === 'review_reply' ? t('needs.suggest.review') : c.type === 'discount' ? t('needs.suggest.discount') : c.agentName);
               return (
-                <article key={c.id} className={`lq-need ${isOpen ? 'decision open' : ''}`} data-card-type={c.type}>
+                <Collapse key={c.id} className="mk-c">
+                <article className={`lq-need ${isOpen ? 'decision open' : ''} ${done.includes(c.id) ? 'mk-done' : ''}`} data-card-type={c.type}>
                   <button type="button" className="lq-need-row" aria-expanded={isOpen} onClick={() => setOpenId(isOpen ? null : c.id)}>
-                    <span className="lq-ico" style={{ background: bg, color: fg }} aria-hidden>{mark}</span>
+                    {done.includes(c.id) ? <CheckDraw done size={32} /> : <span className="lq-ico" style={{ background: bg, color: fg }} aria-hidden>{mark}</span>}
                     <span className="lq-grow">
                       <b>{ts(c.title)}</b>
                       <span className="lq-muted">{sub} · {timeAgo(c.createdAt, t)}</span>
@@ -137,8 +149,10 @@ export function NeedsYou({ cards, onDecided, onOpen, dayName, variant = 'card' }
                     </div>
                   )}
                 </article>
+                </Collapse>
               );
             })}
+            </AnimatePresence>
           </div>
         )}
       </section>

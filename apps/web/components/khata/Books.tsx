@@ -1,5 +1,6 @@
 'use client';
 
+import { Odometer } from '@/components/motion/Kit';
 import { useCallback, useEffect, useState } from 'react';
 import { CATEGORY_COLORS, EXPENSE_CATEGORIES, type Sentence } from '@orbit/shared';
 import { api, apiBlobUrl, apiDownload, ApiError } from '@/lib/api';
@@ -28,8 +29,7 @@ const shift = (m: string, by: number) => {
 
 function Big({ value, currency, tone, animate }: { value: number; currency: string; tone: string; animate: boolean }) {
   const { money } = useI18n();
-  const shown = useCountUp(value, animate);
-  return <div className="lq-profit-big" data-testid={`books-${tone}`}>{money(Math.round(shown), currency)}</div>;
+  return <div className="lq-profit-big" data-testid={`books-${tone}`}><Odometer value={value} from0={animate} format={(v) => money(Math.round(v), currency)} /></div>;
 }
 
 const DONUT = ['#0A64FF', '#F26B1D', '#1E9E5A'];

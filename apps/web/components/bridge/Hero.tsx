@@ -1,5 +1,6 @@
 'use client';
 
+import { Odometer } from '@/components/motion/Kit';
 import type { AvatarStyle, Sentence } from '@orbit/shared';
 import { useI18n } from '@/lib/i18n';
 import { useCountUp, useCycle } from '@/lib/motion';
@@ -150,16 +151,14 @@ export function Ticker({ items, running, empty }: { items: TickerItem[]; running
 /** Money today, bookings today, need-you. Numbers count up on first load. */
 export function StatTiles({ money, bookings, needYou, currency, animate, className = '' }: { money: number; bookings: number; needYou: number; currency: string; animate: boolean; className?: string }) {
   const { t, money: fmt } = useI18n();
-  const m = useCountUp(money, animate);
-  const b = useCountUp(bookings, animate);
   return (
     <div className={className} data-testid="tiles">
       <div className="tile rise" style={{ ['--d' as any]: '0.2s' }}>
-        <b>{fmt(Math.round(m), currency)}</b>
+        <b><Odometer value={money} from0={animate} format={(v) => fmt(Math.round(v), currency)} /></b>
         <span>{t('tiles.money_today')}</span>
       </div>
       <div className="tile rise" style={{ ['--d' as any]: '0.28s' }}>
-        <b>{Math.round(b)}</b>
+        <b><Odometer value={bookings} from0={animate} /></b>
         <span>{t('tiles.bookings_today')}</span>
       </div>
       <div className="tile attn rise" style={{ ['--d' as any]: '0.36s' }} data-testid="tile-need-you">

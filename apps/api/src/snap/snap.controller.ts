@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Module, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Module, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { z } from 'zod';
 import { isValidWeeklyHours } from '@orbit/shared';
 import { DbService } from '../db/db.service';
@@ -25,6 +25,7 @@ const Item = z.object({
   action: z.enum(['add', 'update', 'skip']),
   updateId: z.string().uuid().optional(),
 });
+const Order = z.object({ ids: z.array(z.string().uuid()).min(1).max(500) });
 const ApplyServices = z.object({ items: z.array(Item).min(1).max(200) });
 const ApplyDetails = z.object({
   name: z.string().trim().min(1).max(120).optional(),
@@ -57,6 +58,16 @@ export class SnapController {
          FROM services WHERE deleted_at IS NULL AND active ORDER BY sort_order, created_at`,
       ),
     );
+  }
+
+  /** Drag to reorder the price list: Aria lists services in this order. */
+  @Roles('owner', 'manager')
+  @Patch('services/order')
+  orderServices(@CurrentTenant() t: Tenant, @Body(new ZodPipe(Order)) b: z.infer<typeof Order>) {
+    return this.db.withTenant(t.businessId, async (tx) => {
+      await tx.q(`UPDATE services s SET sort_order = o.n FROM unnest($1::uuid[]) WITH ORDINALITY AS o(id, n) WHERE s.id = o.id AND s.deleted_at IS NULL`, [b.ids]);
+      return { ok: true };
+    }, t.userId);
   }
 
   @Get(':id')

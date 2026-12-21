@@ -1,0 +1,71 @@
+/* Orbit motion kit. Transform and opacity only; everything goes still under reduced motion. */
+
+/* 1. Night wipe: the new theme grows in a circle over the old one. */
+::view-transition-old(root),
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { z-index: 2; }
+
+/* 2. Rolling numbers (doubled classes so a host's `span` rules can't restyle the reels) */
+.mk-odo.mk-odo, .mk-odo.mk-odo .mk-odo-col, .mk-odo.mk-odo .mk-odo-reel, .mk-odo.mk-odo .mk-odo-sep { font: inherit; color: inherit; letter-spacing: inherit; margin: 0; padding: 0; background: none; opacity: 1; }
+.mk-odo.mk-odo .mk-odo-col, .mk-odo.mk-odo .mk-odo-sep { display: inline-block; }
+.mk-odo.mk-odo .mk-odo-reel { display: block; }
+.mk-odo { position: relative; display: inline-flex; align-items: baseline; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mk-odo-col { display: inline-block; height: 1.15em; line-height: 1.15em; overflow: hidden; position: relative; vertical-align: bottom; }
+.mk-odo-reel { display: block; transition: transform 0.95s cubic-bezier(0.2, 1.3, 0.3, 1); will-change: transform; }
+.mk-odo-reel::before { content: '0\A 1\A 2\A 3\A 4\A 5\A 6\A 7\A 8\A 9'; white-space: pre; display: block; line-height: 1.15em; text-align: center; }
+.mk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.mk-odo-sep { display: inline-block; }
+.mk-odo-sep::before { content: attr(data-c); white-space: pre; }
+
+/* 3. Text decode */
+.mk-noise { opacity: 0.55; color: var(--primary, #0a64ff); }
+.mk-fadein { animation: mk-fade 0.45s ease both; }
+@keyframes mk-fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+
+/* 8. Checkmark draw */
+.mk-check { flex: none; overflow: visible; }
+.mk-check .ring { fill: none; stroke: currentColor; opacity: 0.25; stroke-width: 2; }
+.mk-check .fill { fill: var(--live, #1fb87a); transform-origin: 15px 15px; transform: scale(0); transition: transform 0.45s cubic-bezier(0.2, 1.45, 0.3, 1) 0.22s; }
+.mk-check .arc { fill: none; stroke: var(--live, #1fb87a); stroke-width: 2.4; stroke-dasharray: 100; stroke-dashoffset: 100; transform: rotate(-90deg); transform-origin: 15px 15px; transition: stroke-dashoffset 0.32s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.mk-check .tick { fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 100; stroke-dashoffset: 100; transition: stroke-dashoffset 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) 0.36s; }
+.mk-check.on .arc, .mk-check.on .tick { stroke-dashoffset: 0; }
+.mk-check.on .fill { transform: scale(1); }
+
+/* 6. Toast stack */
+.mk-toasts { position: fixed; z-index: 80; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); width: min(420px, calc(100vw - 32px)); transform: translateX(-50%); height: 0; }
+@media (min-width: 900px) { .mk-toasts { left: auto; right: 28px; bottom: 28px; transform: none; } }
+.mk-toast { position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 18px; background: var(--surface, #fff); color: var(--ink, #0b0b0f); box-shadow: 0 24px 48px -18px rgba(20, 40, 90, 0.45), 0 0 0 0.5px var(--border, rgba(60, 60, 67, 0.14)); transform-origin: 50% 100%; touch-action: pan-y; cursor: grab; user-select: none; }
+.mk-toast-ic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 800; flex: none; }
+.mk-toast-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.3; font-size: 14px; }
+.mk-toast-txt small { color: var(--muted, #6c6c74); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mk-toast-act { border: 0; background: transparent; color: var(--primary, #0a64ff); font: inherit; font-weight: 800; font-size: 14px; min-height: 36px; padding: 0 8px; cursor: pointer; }
+.mk-toast-x { width: 32px; height: 32px; flex: none; border-radius: 50%; border: 0; background: var(--soft, rgba(118, 118, 128, 0.12)); color: inherit; font-size: 18px; line-height: 1; cursor: pointer; }
+
+/* 5. Crew fan-out */
+.mk-fan { position: relative; width: 100%; transition: height 0.4s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.mk-fan-hit { position: absolute; inset: 0; z-index: 30; border: 0; background: transparent; cursor: pointer; border-radius: 99px; }
+.mk-fan-av { position: absolute; left: 50%; top: 2px; border-radius: 50%; border: 2.5px solid var(--surface, #fff); display: grid; place-items: center; font: inherit; font-weight: 800; font-size: 15px; cursor: pointer; box-shadow: 0 6px 16px -8px rgba(20, 40, 90, 0.5); padding: 0; }
+.mk-fan-name { position: absolute; top: calc(100% + 5px); left: 50%; transform: translate(-50%, -4px); font-size: 11.5px; font-weight: 700; color: var(--ink, #0b0b0f); white-space: nowrap; opacity: 0; transition: opacity 0.25s, transform 0.4s cubic-bezier(0.2, 1.45, 0.3, 1); pointer-events: none; }
+.mk-fan.open .mk-fan-name { opacity: 1; transform: translate(-50%, 0); transition-delay: 0.18s; }
+.mk-fan-close { position: absolute; right: 0; top: -6px; z-index: 31; width: 28px; height: 28px; border-radius: 50%; border: 0; background: var(--soft, rgba(118, 118, 128, 0.12)); color: inherit; cursor: pointer; }
+
+/* 10. Cover flow */
+.mk-cf-wrap { display: flex; flex-direction: column; gap: 10px; }
+.mk-cf { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; padding: 14px calc(50% - var(--cw) / 2); perspective: 900px; scrollbar-width: none; overscroll-behavior-x: contain; }
+.mk-cf::-webkit-scrollbar { display: none; }
+.mk-cf:focus-visible { outline-offset: -2px; }
+.mk-cf-card { flex: none; width: var(--cw); scroll-snap-align: center; will-change: transform; transition: opacity 0.2s; }
+.mk-cf-nav { display: flex; justify-content: center; gap: 10px; }
+.mk-cf-nav button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--surface, #fff); color: var(--ink, #0b0b0f); box-shadow: var(--shadow, 0 10px 30px -14px rgba(20, 40, 90, 0.28)); font-size: 20px; cursor: pointer; }
+.mk-cf-nav button:disabled { opacity: 0.35; cursor: default; }
+
+/* 4. Drag lift */
+.mk-reorder { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.mk-lift { position: relative; touch-action: pan-y; }
+.mk-grip { display: grid; place-items: center; width: 36px; height: 40px; margin: -8px -8px -8px 0; color: var(--muted, #6c6c74); cursor: grab; touch-action: none; border: 0; background: transparent; border-radius: 10px; }
+.mk-grip:active { cursor: grabbing; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-odo-reel, .mk-check *, .mk-fan, .mk-fan-name, .mk-cf-card { transition: none !important; }
+  .mk-fadein { animation: none; }
+}

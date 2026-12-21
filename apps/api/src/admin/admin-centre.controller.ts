@@ -253,7 +253,7 @@ export class AdminCentreController {
 
   @AdminRoles('finance')
   @Post('centre/businesses/:id/trial')
-  trial(@CurrentAdmin() a: AdminSession, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ plan: z.string(), days: z.number().int().min(1).max(90) }))) b: { plan: string; days: number }, @ClientIp() ip: string) {
+  trial(@CurrentAdmin() a: AdminSession, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ plan: z.string(), days: z.number().int().min(1).max(90), reason: z.string().trim().max(300).optional() }))) b: { plan: string; days: number }, @ClientIp() ip: string) {
     return this.logged(a, id, 'admin.business.trial', b, ip, () =>
       this.db.withTenant(id, async (tx) => {
         const cur = await tx.one(`SELECT b.plan_id, b.trial_ends_at, b.trial_return_plan, p.code FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.id = app_current_business()`);
@@ -296,7 +296,7 @@ export class AdminCentreController {
   /** Custom limits: within the plan's allowances apply at once; above them need approval. Support may request. */
   @AdminRoles('support', 'finance')
   @Post('centre/businesses/:id/limits')
-  limits(@CurrentAdmin() a: AdminSession, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ limits: z.record(z.union([z.number().min(0), z.null()])) }))) b: { limits: Record<string, number | null> }, @ClientIp() ip: string) {
+  limits(@CurrentAdmin() a: AdminSession, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ limits: z.record(z.union([z.number().min(0), z.null()])), reason: z.string().trim().max(300).optional() }))) b: { limits: Record<string, number | null> }, @ClientIp() ip: string) {
     return this.logged(a, id, 'admin.business.limits_requested', b, ip, async () => {
       const r = await this.db.one(`SELECT b.name, p.limits FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.id = $1`, [id]);
       if (!r) throw notFound();
@@ -323,7 +323,7 @@ export class AdminCentreController {
 
   @AdminRoles('finance')
   @Post('centre/businesses/:id/coupon')
-  applyCoupon(@CurrentAdmin() a: AdminSession, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ code: z.string().trim().toUpperCase().nullable() }))) b: { code: string | null }, @ClientIp() ip: string) {
+  applyCoupon(@CurrentAdmin() a: AdminSession, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ code: z.string().trim().toUpperCase().nullable(), reason: z.string().trim().max(300).optional() }))) b: { code: string | null }, @ClientIp() ip: string) {
     return this.logged(a, id, 'admin.business.coupon', b, ip, async () => {
       if (b.code && !(await this.db.adminTx((tx) => tx.one(`SELECT 1 FROM coupons WHERE code = $1 AND active`, [b.code])))) throw badRequest('unknown_coupon', 'That coupon does not exist or is switched off.');
       await this.db.adminTx((tx) => tx.q(`UPDATE businesses SET applied_coupon = $2 WHERE id = $1`, [id, b.code]));
@@ -334,9 +334,10 @@ export class AdminCentreController {
   /** Founding-customer price: keeps this price for the plan (optionally until a date). */
   @AdminRoles('finance')
   @Post('centre/businesses/:id/price-lock')
-  priceLock(@CurrentAdmin() a: AdminSession, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ plan: z.string(), INR: z.number().min(0), until: z.string().datetime().nullable().optional() }).nullable())) b: any, @ClientIp() ip: string) {
+  priceLock(@CurrentAdmin() a: AdminSession, @Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(z.object({ plan: z.string(), INR: z.number().min(0), until: z.string().datetime().nullable().optional(), reason: z.string().trim().max(300).optional() }).nullable())) b: any, @ClientIp() ip: string) {
     return this.logged(a, id, 'admin.business.price_lock', b, ip, async () => {
-      await this.db.adminTx((tx) => tx.q(`UPDATE businesses SET price_lock = $2 WHERE id = $1`, [id, b ? JSON.stringify({ ...b, founding: true }) : null]));
+      const { reason: _reason, ...lock } = b ?? {};
+      await this.db.adminTx((tx) => tx.q(`UPDATE businesses SET price_lock = $2 WHERE id = $1`, [id, b ? JSON.stringify({ ...lock, founding: true }) : null]));
       return { ok: true };
     });
   }

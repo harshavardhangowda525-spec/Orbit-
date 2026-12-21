@@ -1,5 +1,6 @@
 'use client';
 
+import { Odometer } from '@/components/motion/Kit';
 import { useEffect, useRef, useState } from 'react';
 import type { Sentence } from '@orbit/shared';
 import { useI18n } from '@/lib/i18n';
@@ -90,7 +91,6 @@ export function CrewFeed({ groups, names, animate, onOpen }: { groups: FeedGroup
 /** Orbit Earnings: total, hours saved, a bar per agent proportional to the best agent. */
 export function Earnings({ total, minutes, rows, currency, animate }: { total: number; minutes: number; rows: { agent: string; name: string; value: number }[]; currency: string; animate: boolean }) {
   const { t, money } = useI18n();
-  const shownTotal = useCountUp(total, animate);
   const hours = Math.round((minutes / 60) * 10) / 10;
   const shownHours = useCountUp(hours, animate);
   const max = Math.max(1, ...rows.map((r) => r.value));
@@ -99,7 +99,7 @@ export function Earnings({ total, minutes, rows, currency, animate }: { total: n
       <div className="top">
         <div>
           <div className="label">{t('earn.title')}</div>
-          <div className="total">{money(Math.round(shownTotal), currency)}</div>
+          <div className="total"><Odometer value={total} from0={animate} format={(v) => money(Math.round(v), currency)} /></div>
         </div>
         <div className="hours">
           {t('earn.hours', { count: Math.round(shownHours * 10) / 10 })}

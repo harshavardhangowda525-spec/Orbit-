@@ -37,6 +37,7 @@ import { TeamModule } from './team/team.service';
 import { GrowthModule } from './growth/growth.service';
 import { GuidesModule } from './guides/guides.controller';
 import { ExperienceModule } from './experience/experience.controller';
+import { LinkModule } from './link/link.controller';
 
 @Controller()
 class HealthController {
@@ -83,6 +84,7 @@ class HealthController {
     TemplatesModule,
     OnboardingModule,
     BridgeModule,
+    LinkModule,
     PublicModule,
     RecordsModule,
     AdminModule,

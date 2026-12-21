@@ -25,7 +25,7 @@ type Mode = 'login' | 'signup' | 'forgot' | 'reset';
 function afterSignIn(m: Parameters<typeof homeFor>[0]) {
   let next: string | null = null;
   try { next = sessionStorage.getItem('orbit.next'); } catch { /* private mode */ }
-  return next && /^\/join\/[A-Za-z0-9_-]{20,40}$/.test(next) ? next : homeFor(m);
+  return next && (/^\/join\/[A-Za-z0-9_-]{20,40}$/.test(next) || /^\/link\?c=[A-Z0-9]{6}$/.test(next)) ? next : homeFor(m);
 }
 function rememberNextAndRef() {
   if (typeof window === 'undefined') return;
