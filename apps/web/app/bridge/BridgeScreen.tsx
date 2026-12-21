@@ -187,6 +187,7 @@ function Bridge({ initialView }: { initialView?: View }) {
   const [morningGreet, setMorningGreet] = useState(false);
   const exp = data?.experience;
   const whiteLabel = !!exp?.plan.whiteLabel;
+  // A look tapped (look button or Appearance) shows at once through useLook, while it saves.
   const effectiveTheme = exp?.appearance.effectiveTheme;
   const sky = useSky(effectiveTheme);
   const look = useLook();

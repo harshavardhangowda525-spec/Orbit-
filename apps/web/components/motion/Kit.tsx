@@ -45,7 +45,8 @@ export async function themeWipe(at: { clientX: number; clientY: number } | null,
     await vt.ready;
     document.documentElement.animate(
       { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${r}px at ${x}px ${y}px)`] },
-      { duration: 680, easing: 'cubic-bezier(.65,0,.25,1)', pseudoElement: '::view-transition-new(root)' },
+      // Starts fast so the circle is visible from the first frame, then settles.
+      { duration: 560, easing: 'cubic-bezier(.22,.8,.24,1)', pseudoElement: '::view-transition-new(root)' },
     );
     await vt.finished;
   } catch {

@@ -4,7 +4,6 @@ import { useEffect, useSyncExternalStore } from 'react';
 import { DARK_THEMES, themeOf, type ThemeKey } from '@orbit/shared';
 
 const KEY = 'orbit.theme';
-
 /** Which backdrop a theme sits on: Liquid glass (default), a dark sky, or flat Orbit (light). */
 export function skyOf(theme?: string | null): 'liquid' | 'dark' | 'flat' {
   const th = themeOf(theme);

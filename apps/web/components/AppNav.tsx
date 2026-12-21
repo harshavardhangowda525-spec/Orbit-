@@ -147,16 +147,14 @@ export function LookButton({ size = 40 }: { size?: number }) {
     const prev = look;
     const r = btn.current?.getBoundingClientRect();
     const at = r ? { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 } : null;
-    themeWipe(at, async () => {
-      setLook(k);
-      try {
-        await api('/experience/appearance', { method: 'PATCH', body: { theme: k } });
-        window.dispatchEvent(new Event('orbit:look'));
-      } catch {
+    // The new look shows at once and sweeps in; it saves behind the animation.
+    themeWipe(at, () => setLook(k));
+    api('/experience/appearance', { method: 'PATCH', body: { theme: k } })
+      .then(() => window.dispatchEvent(new Event('orbit:look')))
+      .catch(() => {
         setLook(prev);
         toast.show({ title: t('look.failed') });
-      }
-    });
+      });
   };
   const arrow = (e: React.KeyboardEvent, i: number) => {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;

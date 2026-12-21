@@ -77,10 +77,12 @@ export function AppearancePanel({
                   if (active) return;
                   const prev = look;
                   const at = { clientX: e.clientX, clientY: e.clientY };
-                  themeWipe(at.clientX || at.clientY ? at : null, async () => {
-                    setLook(th);
-                    if (!(await patch({ theme: th }))) setLook(prev);
-                  }).then(() => toast.show({ title: t('exp.theme_set', { theme: t(`exp.theme.${th}`) }) }));
+                  // Show the new look at once and wipe it in; save it behind the animation.
+                  themeWipe(at.clientX || at.clientY ? at : null, () => setLook(th));
+                  patch({ theme: th }).then((ok) => {
+                    if (ok) toast.show({ title: t('exp.theme_set', { theme: t(`exp.theme.${th}`) }) });
+                    else setLook(prev);
+                  });
                 }}
               >
                 <span className={`look-sw look-sw-${th}`} aria-hidden />
