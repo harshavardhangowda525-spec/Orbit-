@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import type { ExperienceData } from '@/lib/bridge-types';
 import { AgentDot } from '@/components/bridge/Hero';
-import { MeButton } from '@/components/AppNav';
+import { LookButton, MeButton } from '@/components/AppNav';
 
 type ProData = NonNullable<ExperienceData['proToday']>;
 type Progress = ExperienceData['milestones']['progress'][number];
@@ -52,7 +52,7 @@ export function ProHero({ data, greeting, owner, planLabel, compact = false }: {
       <i className="pro-au a3" aria-hidden />
       <div className="pro-top">
         <span className="pro-shine">{planLabel}</span>
-        {!compact && <span className="pro-me"><MeButton name={owner} /></span>}
+        {!compact && <span className="me-pair"><LookButton /><span className="pro-me"><MeButton name={owner} look={false} /></span></span>}
       </div>
       {!compact && <h1 className="pro-greet" data-testid="greeting">{greeting}</h1>}
       <p className="pro-label">{t('pro.week_label')}</p>

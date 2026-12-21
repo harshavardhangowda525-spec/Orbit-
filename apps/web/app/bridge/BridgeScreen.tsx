@@ -39,7 +39,7 @@ import { TeamView } from '@/components/growth/Team';
 import { MyDay } from '@/components/growth/MyDay';
 import { GrowView } from '@/components/growth/Grow';
 import { BRIDGE_TOUR, GUIDES, LearnView, Tour, WelcomeOverlay, useGuides, type TourStep } from '@/components/growth/Welcome';
-import { useSky } from '@/lib/sky';
+import { useLook, useSky } from '@/lib/sky';
 
 /** The Bridge, optionally opened on one view (the Inbox route opens it on Inbox). */
 export function BridgeScreen({ view }: { view?: View }) {
@@ -119,6 +119,13 @@ function Bridge({ initialView }: { initialView?: View }) {
     load();
   }, [loading, me, business, router, load]);
 
+  // The look button saved a new look: read the Bridge again so every saved setting matches.
+  useEffect(() => {
+    const again = () => load();
+    window.addEventListener('orbit:look', again);
+    return () => window.removeEventListener('orbit:look', again);
+  }, [load]);
+
   // Live updates: any event refreshes The Bridge (debounced); a slow poll covers missed sockets.
   const liveQuery = useMemo(() => (me && (business || me.impersonation) ? ownerLiveQuery() : null), [me, business]);
   useLive(liveQuery, () => {
@@ -182,6 +189,7 @@ function Bridge({ initialView }: { initialView?: View }) {
   const whiteLabel = !!exp?.plan.whiteLabel;
   const effectiveTheme = exp?.appearance.effectiveTheme;
   const sky = useSky(effectiveTheme);
+  const look = useLook();
   const brandColor = exp?.appearance.effectiveBrandColor ?? null;
 
   // Business+: animated morning greeting on first open each local day.
@@ -319,7 +327,7 @@ function Bridge({ initialView }: { initialView?: View }) {
   return (
     <main
       className={`br has-nav space-theme ${sky} ${view === 'today' && data ? 'fit' : ''} ${intro ? 'intro' : ''} ${morningGreet ? 'morning-greet' : ''} ${visible ? '' : 'paused'} ${asking ? 'asking' : ''}`}
-      data-theme={effectiveTheme ?? 'liquid'}
+      data-theme={look}
       data-plan={exp?.plan.code ?? 'free'}
       data-brand={brandColor ? 'true' : undefined}
       data-whitelabel={whiteLabel ? 'true' : 'false'}

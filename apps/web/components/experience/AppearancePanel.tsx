@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { AVATAR_STYLES, FESTIVALS, THEMES, planFor, type AvatarStyle, type FestivalKey, type ThemeKey } from '@orbit/shared';
+import { AVATAR_STYLES, THEMES, planFor, type AvatarStyle, type ThemeKey } from '@orbit/shared';
+import { setLook, useLook } from '@/lib/sky';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import type { ExperienceData } from '@/lib/bridge-types';
@@ -30,6 +31,7 @@ export function AppearancePanel({
   const app = experience.appearance;
   const hasBrand = exp.perks.includes('brandColor');
   const hasAvatars = exp.perks.includes('avatarStyles');
+  const look = useLook();
 
   const patch = async (body: Record<string, unknown>) => {
     setBusy(true);
@@ -39,17 +41,15 @@ export function AppearancePanel({
       await api('/experience/appearance', { method: 'PATCH', body });
       setSaved(true);
       await onChanged();
+      return true;
     } catch (e) {
       setErr((e as ApiError).message);
+      return false;
     } finally {
       setBusy(false);
     }
   };
 
-  const toggleFestival = (f: FestivalKey) => {
-    const next = app.festivals.includes(f) ? app.festivals.filter((x) => x !== f) : [...app.festivals, f];
-    patch({ festivals: next });
-  };
 
   return (
     <section className="card stack" data-testid="appearance-panel">
@@ -58,64 +58,38 @@ export function AppearancePanel({
         <p className="muted small" style={{ margin: '4px 0 0' }}>{t('exp.appearance.sub')}</p>
       </div>
 
-      {/* Themes */}
+      {/* Look: Orbit, Liquid or Dark, on every plan (also on the round button beside the photo) */}
       <div className="stack" style={{ gap: 8 }}>
         <span className="label" style={{ color: 'var(--muted)' }}>{t('exp.appearance.themes')}</span>
-        <div className="theme-grid">
+        <div className="look-row" role="radiogroup" aria-label={t('exp.appearance.themes')}>
           {THEMES.map((th: ThemeKey) => {
-            const allowed = exp.themes.includes(th);
-            const active = app.effectiveTheme === th;
-            const req = !allowed ? planFor(experience.allPlans, th) : null;
-            const isPaid = th !== 'liquid' && th !== 'space' && th !== 'light';
+            const active = look === th;
             return (
               <button
                 key={th}
                 type="button"
-                className={`theme-swatch ${active ? 'sel' : ''}`}
+                role="radio"
+                aria-checked={active}
+                className={`look-opt ${active ? 'on' : ''}`}
                 disabled={busy}
                 data-testid={`theme-${th}`}
-                data-locked={allowed ? 'false' : 'true'}
                 onClick={(e) => {
-                  if (!allowed) return setLockedFeature(th);
+                  if (active) return;
+                  const prev = look;
                   const at = { clientX: e.clientX, clientY: e.clientY };
-                  themeWipe(at.clientX || at.clientY ? at : null, () => patch({ theme: th })).then(() => toast.show({ title: t('exp.theme_set', { theme: t(`exp.theme.${th}`) }) }));
+                  themeWipe(at.clientX || at.clientY ? at : null, async () => {
+                    setLook(th);
+                    if (!(await patch({ theme: th }))) setLook(prev);
+                  }).then(() => toast.show({ title: t('exp.theme_set', { theme: t(`exp.theme.${th}`) }) }));
                 }}
               >
-                <span className={`preview swatch-${th}`} aria-hidden />
-                <b className="small">{t(`exp.theme.${th}`)}</b>
-                {!allowed && req && <span className="lock-pill">🔒 {req.name}</span>}
-                {allowed && isPaid && <span className="included-pill">{t('exp.included')}</span>}
+                <span className={`look-sw look-sw-${th}`} aria-hidden />
+                {t(`exp.theme.${th}`)}
               </button>
             );
           })}
         </div>
       </div>
-
-      {/* Festivals for Festive theme */}
-      {exp.themes.includes('festive') && (
-        <div className="stack" style={{ gap: 6 }}>
-          <span className="label" style={{ color: 'var(--muted)' }}>{t('exp.festivals.title')}</span>
-          <p className="small muted" style={{ margin: 0 }}>{t('exp.festivals.hint')}</p>
-          <div className="fest-chips">
-            {FESTIVALS.map((f) => {
-              const on = app.festivals.includes(f);
-              return (
-                <button
-                  key={f}
-                  type="button"
-                  className={`fest-chip ${on ? 'on' : ''}`}
-                  aria-pressed={on}
-                  disabled={busy}
-                  onClick={() => toggleFestival(f)}
-                  data-testid={`festival-${f}`}
-                >
-                  {t(`exp.festival.${f}`)}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* Crew avatar style (Pro+) */}
       <div className="stack" style={{ gap: 6 }}>
@@ -166,7 +140,7 @@ export function AppearancePanel({
               aria-label={hex}
               disabled={busy}
               data-testid={`brand-color-${hex.slice(1)}`}
-              onClick={() => (hasBrand ? patch({ brandColor: hex, theme: 'brand' }) : setLockedFeature('brandColor'))}
+              onClick={() => (hasBrand ? patch({ brandColor: hex }) : setLockedFeature('brandColor'))}
               style={{
                 width: 34, height: 34, borderRadius: 999, background: hex, cursor: 'pointer',
                 border: app.brandColor === hex ? '3px solid #fff' : '2px solid rgba(255,255,255,0.25)',

@@ -4,10 +4,22 @@ import type { PlanCode } from './plans';
  * How each plan looks and feels (Phase 6). Stored on the plan (features.experience)
  * so admins can move perks between plans without code changes; these are the defaults.
  */
-export const THEMES = ['liquid', 'space', 'light', 'midnight', 'sunrise', 'forest', 'festive', 'brand'] as const;
+/**
+ * The three looks every owner can pick, on every plan: Orbit (light, key 'light'),
+ * Liquid (glass) and Dark (night sky, key 'space'). Keys stay as stored in the database.
+ */
+export const THEMES = ['light', 'liquid', 'space'] as const;
 export type ThemeKey = (typeof THEMES)[number];
-/** Themes drawn on the dark sky (the rest are light glass). */
-export const DARK_THEMES: readonly ThemeKey[] = ['space', 'midnight', 'sunrise', 'forest', 'festive'];
+/** Themes drawn on the dark sky (the rest are light). */
+export const DARK_THEMES: readonly ThemeKey[] = ['space'];
+/** Looks Orbit used to offer, and the one an owner who chose it now sees. Their stored choice is not rewritten. */
+export const RETIRED_THEMES: Readonly<Record<string, ThemeKey>> = { midnight: 'space', sunrise: 'space', forest: 'space', festive: 'space', brand: 'light' };
+/** A stored theme as one of the three looks (null when it is not a theme at all). */
+export function themeOf(raw: unknown): ThemeKey | null {
+  if (typeof raw !== 'string') return null;
+  if ((THEMES as readonly string[]).includes(raw)) return raw as ThemeKey;
+  return RETIRED_THEMES[raw] ?? null;
+}
 export const AVATAR_STYLES = ['initials', 'characters', 'photos'] as const;
 export type AvatarStyle = (typeof AVATAR_STYLES)[number];
 
@@ -21,23 +33,24 @@ export interface PlanExperience {
   accent: string;
   accent2: string;
   badge: 'none' | 'plain' | 'shine' | 'metal';
+  /** Always all three looks now; kept so stored plan settings still read. */
   themes: ThemeKey[];
   perks: Perk[];
 }
 
 export const DEFAULT_EXPERIENCE: Record<PlanCode, PlanExperience> = {
-  free: { label: 'Orbit', accent: '#5B4CE0', accent2: '#7A68FF', badge: 'none', themes: ['liquid', 'space', 'light'], perks: [] },
-  plus: { label: 'Orbit Plus', accent: '#5EE0B5', accent2: '#9AF0D2', badge: 'plain', themes: ['liquid', 'space', 'light', 'midnight'], perks: ['winsCard', 'milestones'] },
+  free: { label: 'Orbit', accent: '#5B4CE0', accent2: '#7A68FF', badge: 'none', themes: [...THEMES], perks: [] },
+  plus: { label: 'Orbit Plus', accent: '#5EE0B5', accent2: '#9AF0D2', badge: 'plain', themes: [...THEMES], perks: ['winsCard', 'milestones'] },
   pro: {
-    label: 'Orbit Pro', accent: '#5B4CE0', accent2: '#A99BFF', badge: 'shine', themes: ['liquid', 'space', 'light', 'midnight', 'sunrise', 'forest', 'festive'],
+    label: 'Orbit Pro', accent: '#5B4CE0', accent2: '#A99BFF', badge: 'shine', themes: [...THEMES],
     perks: ['winsCard', 'milestones', 'heroTrails', 'morningStory', 'avatarStyles'],
   },
   business: {
-    label: 'Orbit Business', accent: '#FFC857', accent2: '#5B4CE0', badge: 'metal', themes: ['liquid', 'space', 'light', 'midnight', 'sunrise', 'forest', 'festive', 'brand'],
+    label: 'Orbit Business', accent: '#FFC857', accent2: '#5B4CE0', badge: 'metal', themes: [...THEMES],
     perks: ['winsCard', 'milestones', 'heroTrails', 'morningStory', 'avatarStyles', 'constellation', 'morningGreeting', 'magazineReport', 'brandColor', 'successManager'],
   },
   enterprise: {
-    label: 'Orbit Enterprise', accent: '#FFC857', accent2: '#5B4CE0', badge: 'metal', themes: ['liquid', 'space', 'light', 'midnight', 'sunrise', 'forest', 'festive', 'brand'],
+    label: 'Orbit Enterprise', accent: '#FFC857', accent2: '#5B4CE0', badge: 'metal', themes: [...THEMES],
     perks: ['winsCard', 'milestones', 'heroTrails', 'morningStory', 'avatarStyles', 'constellation', 'morningGreeting', 'magazineReport', 'brandColor', 'successManager', 'whiteLabel'],
   },
 };
@@ -45,9 +58,8 @@ export const DEFAULT_EXPERIENCE: Record<PlanCode, PlanExperience> = {
 /** The plan's experience: what the admin set on the plan, filled in from the defaults. */
 export function experienceOf(code: string, stored?: Partial<PlanExperience> | null): PlanExperience {
   const base = DEFAULT_EXPERIENCE[(code in DEFAULT_EXPERIENCE ? code : 'free') as PlanCode];
-  const themes = stored?.themes ?? base.themes;
-  // Liquid is the base look on every plan, even when an admin stored an older theme list.
-  return { ...base, ...(stored ?? {}), themes: themes.includes('liquid') ? themes : ['liquid', ...themes], perks: stored?.perks ?? base.perks };
+  // Every plan has all three looks, whatever theme list an admin stored earlier.
+  return { ...base, ...(stored ?? {}), themes: [...THEMES], perks: stored?.perks ?? base.perks };
 }
 
 /** The cheapest plan (by sort order) whose experience has this theme or perk: for "Pro" lock labels. */

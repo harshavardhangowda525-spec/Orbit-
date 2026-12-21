@@ -34,26 +34,79 @@ test.describe('Phase 6: premium experience by plan', () => {
     psql(`DELETE FROM plan_changes WHERE business_id = (SELECT id FROM businesses WHERE slug = 'glow-studio');`);
   });
 
-  test('theme switching and locks on Free', async ({ page }) => {
+  test('three looks in Appearance on Free: Orbit, Liquid, Dark, no locks, no retired looks', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, SEED.salon);
     await page.goto('/bridge?view=details');
     await expect(page.getByTestId('appearance-panel')).toBeVisible();
+    const looks = page.getByTestId('appearance-panel').getByRole('radio');
+    await expect(looks).toHaveText(['Orbit', 'Liquid', 'Dark']);
+    for (const old of ['midnight', 'sunrise', 'forest', 'festive', 'brand']) await expect(page.getByTestId(`theme-${old}`)).toHaveCount(0);
 
-    // Free can switch to Light theme
+    // Free can switch to Orbit (light), saved for the business
     await page.getByTestId('theme-light').click();
     await expect(page.locator('main.space-theme')).toHaveAttribute('data-theme', 'light');
+    await expect(page.locator('main.space-theme')).toHaveClass(/sky-flat/);
+    await expect.poll(() => psql(`SELECT appearance->>'theme' FROM business_profiles WHERE business_id = (SELECT id FROM businesses WHERE slug = 'glow-studio')`)).toBe('light');
 
-    // Midnight is locked on Free and opens friendly preview sheet
-    await expect(page.getByTestId('theme-midnight')).toHaveAttribute('data-locked', 'true');
-    await page.getByTestId('theme-midnight').click();
-    await expect(page.getByTestId('feature-lock-sheet')).toBeVisible();
-    await expect(page.getByTestId('lock-upgrade-btn')).toBeVisible();
-
-    // Switch back to Space
-    await page.getByRole('button', { name: 'Maybe later' }).click();
+    // Back to Dark
     await page.getByTestId('theme-space').click();
     await expect(page.locator('main.space-theme')).toHaveAttribute('data-theme', 'space');
+    await expect(page.locator('main.space-theme')).toHaveClass(/sky-dark/);
+  });
+
+  test('look button beside the photo: pick a look on a phone, it sticks after reload; a retired look shows as Dark', async ({ page }) => {
+    // An owner who had picked Midnight before it was retired
+    psql(`UPDATE business_profiles SET appearance = jsonb_set(appearance, '{theme}', '"midnight"') WHERE business_id = (SELECT id FROM businesses WHERE slug = 'glow-studio');`);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signIn(page, SEED.salon);
+    await page.goto('/bridge');
+    const main = page.locator('main.space-theme');
+    await expect(main).toHaveAttribute('data-theme', 'space');
+    const btn = page.getByTestId('look-button').first();
+    await expect(btn).toBeVisible();
+    await expect(btn).toHaveAttribute('aria-label', 'Change look, now Dark');
+
+    // It sits right beside the photo
+    const pair = page.locator('.me-pair').first();
+    await expect(pair.getByTestId('me-button')).toBeVisible();
+
+    // Open: three looks, the current one ticked; Escape closes
+    await btn.click();
+    const pop = page.getByTestId('look-pop');
+    await expect(pop.getByRole('radio')).toHaveText(['Orbit', 'Liquid', 'Dark']);
+    await expect(pop.getByTestId('look-space')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+    await expect(pop).toHaveCount(0);
+
+    // Pick Liquid: the app changes at once and the choice is saved
+    await btn.click();
+    await page.getByTestId('look-liquid').click();
+    await expect(pop).toHaveCount(0);
+    await expect(main).toHaveAttribute('data-theme', 'liquid');
+    await expect(main).toHaveClass(/sky-liquid/);
+    await expect.poll(() => psql(`SELECT appearance->>'theme' FROM business_profiles WHERE business_id = (SELECT id FROM businesses WHERE slug = 'glow-studio')`)).toBe('liquid');
+
+    // Pick Orbit, then reload: still Orbit
+    await page.getByTestId('look-button').first().click();
+    await page.getByTestId('look-light').click();
+    await expect(main).toHaveAttribute('data-theme', 'light');
+    await expect.poll(() => psql(`SELECT appearance->>'theme' FROM business_profiles WHERE business_id = (SELECT id FROM businesses WHERE slug = 'glow-studio')`)).toBe('light');
+    await page.reload();
+    await expect(page.locator('main.space-theme')).toHaveAttribute('data-theme', 'light');
+    await expect(page.getByTestId('look-button').first()).toHaveAttribute('aria-label', 'Change look, now Orbit');
+
+    // A failed save puts the old look back
+    await page.route('**/experience/appearance', (r) => r.fulfill({ status: 500, body: '{}' }));
+    await page.getByTestId('look-button').first().click();
+    await page.getByTestId('look-space').click();
+    await expect(page.locator('main.space-theme')).toHaveAttribute('data-theme', 'light');
+    await page.unroute('**/experience/appearance');
+
+    // Also beside the photo on the Inbox tab
+    await page.goto('/bridge?view=inbox');
+    await expect(page.locator('.me-pair').getByTestId('look-button').first()).toBeVisible();
+    psql(`UPDATE business_profiles SET appearance = jsonb_set(appearance, '{theme}', '"space"') WHERE business_id = (SELECT id FROM businesses WHERE slug = 'glow-studio');`);
   });
 
   test('upgrade celebration once, Pro visuals & Morning Story, then calm downgrade', async ({ page }) => {
@@ -95,16 +148,16 @@ test.describe('Phase 6: premium experience by plan', () => {
     await expect(page.getByTestId('pulse')).toBeVisible();
     await expect(page.getByTestId('upgrade-celebration')).toHaveCount(0);
 
-    // Switch to Sunrise theme on Pro
+    // Switch to Dark on Pro
     await page.goto('/bridge?view=details');
-    await page.getByTestId('theme-sunrise').click();
-    await expect(page.locator('main.space-theme')).toHaveAttribute('data-theme', 'sunrise');
+    await page.getByTestId('theme-space').click();
+    await expect(page.locator('main.space-theme')).toHaveAttribute('data-theme', 'space');
 
-    // Downgrade Pro -> Free: calm summary appears, theme falls back to the default (Liquid)
+    // Downgrade Pro -> Free: calm summary appears, and the look stays (every plan has all three)
     setGlowPlan('free');
     await page.goto('/bridge');
     await expect(page.getByTestId('downgrade-summary')).toBeVisible();
-    await expect(page.locator('main.space-theme')).toHaveAttribute('data-theme', 'liquid');
+    await expect(page.locator('main.space-theme')).toHaveAttribute('data-theme', 'space');
     await page.getByTestId('downgrade-dismiss').click();
     await expect(page.getByTestId('downgrade-summary')).toBeHidden();
   });

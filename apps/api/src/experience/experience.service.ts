@@ -4,6 +4,7 @@ import {
   DEFAULT_APPEARANCE,
   FESTIVALS,
   THEMES,
+  themeOf,
   experienceOf,
   festivalOn,
   planFor,
@@ -49,7 +50,8 @@ function localDateIso(now: Date, tz: string): string {
 }
 
 function normalizeAppearance(raw: Partial<Appearance> | null | undefined): Appearance {
-  const theme = raw?.theme && (THEMES as readonly string[]).includes(raw.theme) ? raw.theme : DEFAULT_APPEARANCE.theme;
+  // Retired looks (Midnight, Sunrise, …) read as the nearest of the three.
+  const theme = themeOf(raw?.theme) ?? DEFAULT_APPEARANCE.theme;
   const avatarStyle = raw?.avatarStyle && (AVATAR_STYLES as readonly string[]).includes(raw.avatarStyle) ? raw.avatarStyle : DEFAULT_APPEARANCE.avatarStyle;
   const brandColor = typeof raw?.brandColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(raw.brandColor) ? raw.brandColor : null;
   const festivals = Array.isArray(raw?.festivals)
@@ -122,7 +124,8 @@ export class ExperienceService {
     const effectiveAvatar = hasPerk('avatarStyles') ? stored.avatarStyle : 'initials';
     const effectiveBrandColor = hasPerk('brandColor') ? stored.brandColor : null;
     const todayLocal = localDateIso(now, tz);
-    const activeFestival = effectiveTheme === 'festive' ? festivalOn(todayLocal, stored.festivals) : null;
+    // The Festive look was retired, so no festival dresses the Bridge.
+    const activeFestival: ReturnType<typeof festivalOn> = null;
 
     // Business branches for the 4th outer ring (constellation).
     const locations = hasPerk('constellation')
@@ -257,15 +260,12 @@ export class ExperienceService {
       if (whiteLabel) highlights.push({ key: 'exp.upgrade.hl_wl' });
       else if (toExp.perks.includes('constellation')) highlights.push({ key: 'exp.upgrade.hl_business' });
       else if (toExp.perks.includes('morningStory')) highlights.push({ key: 'exp.upgrade.hl_delight' });
-      else highlights.push({ key: 'exp.upgrade.hl_themes' });
+      else highlights.push({ key: 'exp.upgrade.hl_wins' });
     }
 
     // 7-day "What's new for you" checklist items (ticked off as features are actually used).
     const checklist: { key: string; label: Sentence; done: boolean; action: 'details' | 'crew' | 'story' | 'report' | 'wins' }[] = [];
     if (pc.direction === 'up') {
-      if (toExp.themes.length > 2) {
-        checklist.push({ key: 'try_theme', label: { key: 'exp.whatsnew.try_theme' }, done: ticks.includes('try_theme') || appearance.theme !== DEFAULT_APPEARANCE.theme, action: 'details' });
-      }
       if (newAgents.length) {
         checklist.push({ key: 'try_crew', label: { key: 'exp.whatsnew.try_crew' }, done: ticks.includes('try_crew'), action: 'crew' });
       }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_EXPERIENCE, experienceOf, festivalOn, inkOn, planFor } from './experience';
+import { DEFAULT_EXPERIENCE, experienceOf, festivalOn, inkOn, planFor, themeOf } from './experience';
 import { DEFAULT_PLANS } from './plans';
 
 test('experienceOf merges admin overrides with plan defaults', () => {
@@ -8,7 +8,7 @@ test('experienceOf merges admin overrides with plan defaults', () => {
   assert.equal(pro.badge, 'shine');
   assert.ok(pro.perks.includes('heroTrails'));
   assert.ok(pro.perks.includes('morningStory'));
-  assert.ok(pro.themes.includes('festive'));
+  assert.deepEqual(pro.themes, ['light', 'liquid', 'space']);
 
   const custom = experienceOf('plus', { badge: 'shine', perks: ['winsCard', 'heroTrails'] });
   assert.equal(custom.label, 'Orbit Plus');
@@ -17,11 +17,20 @@ test('experienceOf merges admin overrides with plan defaults', () => {
   assert.deepEqual(custom.themes, DEFAULT_EXPERIENCE.plus.themes);
 });
 
+test('only three looks: retired themes map to the nearest, and an old stored plan list still gets all three', () => {
+  assert.equal(themeOf('light'), 'light');
+  assert.equal(themeOf('liquid'), 'liquid');
+  assert.equal(themeOf('space'), 'space');
+  for (const old of ['midnight', 'sunrise', 'forest', 'festive']) assert.equal(themeOf(old), 'space');
+  assert.equal(themeOf('brand'), 'light');
+  assert.equal(themeOf('neon'), null);
+  assert.equal(themeOf(undefined), null);
+  assert.deepEqual(experienceOf('free', { themes: ['space'] as never }).themes, ['light', 'liquid', 'space']);
+});
+
 test('planFor finds the cheapest non-enterprise plan unlocking a theme or perk', () => {
   const plans = DEFAULT_PLANS.map((p) => ({ code: p.code, name: p.name, sortOrder: p.sortOrder, experience: experienceOf(p.code, p.features.experience) }));
-  assert.deepEqual(planFor(plans, 'midnight'), { code: 'plus', name: 'Plus' });
-  assert.deepEqual(planFor(plans, 'sunrise'), { code: 'pro', name: 'Pro' });
-  assert.deepEqual(planFor(plans, 'brand'), { code: 'business', name: 'Business' });
+  assert.deepEqual(planFor(plans, 'space'), { code: 'free', name: 'Free' });
   assert.deepEqual(planFor(plans, 'morningStory'), { code: 'pro', name: 'Pro' });
   assert.deepEqual(planFor(plans, 'constellation'), { code: 'business', name: 'Business' });
 });

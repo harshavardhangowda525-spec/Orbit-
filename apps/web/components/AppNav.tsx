@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '@/lib/i18n';
 import { LanguagePicker } from '@/components/LanguagePicker';
@@ -8,7 +9,9 @@ import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useLive, ownerLiveQuery } from '@/lib/live';
 import { timeAgo } from '@/components/bridge/Feed';
-import type { Sentence } from '@orbit/shared';
+import type { Sentence, ThemeKey } from '@orbit/shared';
+import { setLook, useLook } from '@/lib/sky';
+import { themeWipe, useToast } from '@/components/motion/Kit';
 import './app-nav.css';
 import type { View } from '@/lib/bridge-types';
 
@@ -74,17 +77,111 @@ export function useNotes(ready: boolean) {
   return { notes, reload: load };
 }
 
-/** The owner's round avatar (top right of each screen): opens the sheet; a red dot when notifications are unread. */
-export function MeButton({ name, size = 40 }: { name?: string | null; size?: number }) {
+/** The owner's round avatar (top right of each screen): opens the sheet; a red dot when notifications are unread. The look button sits just before it. */
+export function MeButton({ name, size = 40, look = true }: { name?: string | null; size?: number; look?: boolean }) {
   const { t } = useI18n();
   const { me, business } = useSession();
   const { notes } = useNotes(!!(me && (business || me.impersonation)));
   const who = name || me?.user.name || business?.name || '';
-  return (
+  const avatar = (
     <button type="button" className="me-btn" style={{ width: size, height: size }} onClick={openMoreSheet} aria-label={who ? `${who} · ${t('nav.more')}` : t('nav.more')} data-testid="me-button">
       {(who.trim()[0] ?? '•').toUpperCase()}
       {!!notes?.unread && <span className="me-dot" data-testid="bell-dot" aria-label={t('bridge.notifications', { count: notes.unread })} />}
     </button>
+  );
+  if (!look) return avatar;
+  return <span className="me-pair"><LookButton size={size} />{avatar}</span>;
+}
+
+const LOOK_ICONS: Record<ThemeKey, React.ReactNode> = {
+  light: <><circle cx="12" cy="12" r="4" /><ellipse cx="12" cy="12" rx="9.5" ry="4" transform="rotate(-28 12 12)" /></>,
+  liquid: <><path d="M12 3.5c3.5 4.2 6 7.6 6 10.6a6 6 0 0 1-12 0c0-3 2.5-6.4 6-10.6Z" /><path d="M9 14.5a3 3 0 0 0 3 3" /></>,
+  space: <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z" />,
+};
+/** Orbit (light), Liquid and Dark, in the order the owner sees them. */
+const LOOKS: ThemeKey[] = ['light', 'liquid', 'space'];
+
+/**
+ * The look button, beside the owner's photo on every screen: shows the current look;
+ * tap it, pick Orbit, Liquid or Dark, and the new look sweeps out from the button.
+ * Saved to the business, so the computer and every phone match. Owners and managers only.
+ */
+export function LookButton({ size = 40 }: { size?: number }) {
+  const { t } = useI18n();
+  const toast = useToast();
+  const { business } = useSession();
+  const look = useLook();
+  const [open, setOpen] = useState<{ top: number; right: number } | null>(null);
+  const btn = useRef<HTMLButtonElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      const n = e.target as Node;
+      if (!pop.current?.contains(n) && !btn.current?.contains(n)) setOpen(null);
+    };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(null); btn.current?.focus(); } };
+    const shut = () => setOpen(null);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    window.addEventListener('resize', shut);
+    window.addEventListener('scroll', shut, true);
+    pop.current?.querySelector<HTMLButtonElement>('[aria-checked="true"]')?.focus();
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+      window.removeEventListener('resize', shut);
+      window.removeEventListener('scroll', shut, true);
+    };
+  }, [open]);
+  if (!business || business.role === 'staff') return null;
+  const name = (k: ThemeKey) => t(`exp.theme.${k}`);
+  const toggle = () => {
+    if (open) return setOpen(null);
+    const r = btn.current!.getBoundingClientRect();
+    setOpen({ top: r.bottom + 10, right: Math.max(8, window.innerWidth - r.right - 4) });
+  };
+  const choose = (k: ThemeKey) => {
+    setOpen(null);
+    if (k === look) return;
+    const prev = look;
+    const r = btn.current?.getBoundingClientRect();
+    const at = r ? { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 } : null;
+    themeWipe(at, async () => {
+      setLook(k);
+      try {
+        await api('/experience/appearance', { method: 'PATCH', body: { theme: k } });
+        window.dispatchEvent(new Event('orbit:look'));
+      } catch {
+        setLook(prev);
+        toast.show({ title: t('look.failed') });
+      }
+    });
+  };
+  const arrow = (e: React.KeyboardEvent, i: number) => {
+    const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+    if (!d) return;
+    e.preventDefault();
+    const bs = pop.current?.querySelectorAll<HTMLButtonElement>('button');
+    bs?.[(i + d + LOOKS.length) % LOOKS.length]?.focus();
+  };
+  return (
+    <>
+      <button ref={btn} type="button" className="look-btn" style={{ width: size, height: size }} onClick={toggle} aria-label={t('look.button', { look: name(look) })} aria-haspopup="true" aria-expanded={!!open} data-testid="look-button" data-look={look}>
+        <svg width={Math.round(size * 0.55)} height={Math.round(size * 0.55)} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{LOOK_ICONS[look]}</svg>
+      </button>
+      {open && createPortal(
+        <div ref={pop} className={`look-pop look-pop-${look}`} role="radiogroup" aria-label={t('look.title')} style={{ top: open.top, right: open.right }} data-testid="look-pop">
+          {LOOKS.map((k, i) => (
+            <button key={k} type="button" role="radio" aria-checked={k === look} tabIndex={k === look ? 0 : -1} className={`look-opt ${k === look ? 'on' : ''}`} onClick={() => choose(k)} onKeyDown={(e) => arrow(e, i)} data-testid={`look-${k}`}>
+              <span className={`look-sw look-sw-${k}`} aria-hidden />
+              {name(k)}
+            </button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
 
