@@ -93,12 +93,30 @@ export async function subscribeApp(channel: MetaChannel, pageId: string, token: 
 // ---------- one-click connect (Embedded Signup / Facebook Login for Business) ----------
 
 /** The short-lived code from the Meta popup -> a business token (server to server, within 30 seconds). */
-export async function exchangeCode(code: string): Promise<string> {
-  const q = new URLSearchParams({ client_id: metaConfig.appId, client_secret: metaConfig.appSecret, code });
+export async function exchangeCode(code: string, redirectUri?: string): Promise<string> {
+  // A code from Meta's sign-in page (redirect, not popup) is tied to the address it returned to.
+  const q = new URLSearchParams({ client_id: metaConfig.appId, client_secret: metaConfig.appSecret, code, ...(redirectUri ? { redirect_uri: redirectUri } : {}) });
   const res = await fetch(`${metaConfig.graph}/oauth/access_token?${q}`, { signal: AbortSignal.timeout(20_000) });
   const d: any = await res.json().catch(() => ({}));
   if (!res.ok || !d.access_token) throw new MetaError(res.status || 400, d?.error?.message ?? 'Meta did not accept the sign-in. Please try again.');
   return d.access_token;
+}
+
+/**
+ * After a sign-in that came back by redirect (phones, the installed app), Meta does not tell
+ * the page which number was chosen. The token's granted WhatsApp accounts say it instead.
+ */
+export async function findWhatsAppNumber(token: string): Promise<{ wabaId: string; phoneNumberId: string }> {
+  const app = `${metaConfig.appId}|${metaConfig.appSecret}`;
+  const dbg = await graph(`/debug_token?input_token=${encodeURIComponent(token)}`, app);
+  const scopes: { scope: string; target_ids?: string[] }[] = dbg?.data?.granular_scopes ?? [];
+  const wabas = [...new Set(scopes.filter((g) => g.scope === 'whatsapp_business_management' || g.scope === 'whatsapp_business_messaging').flatMap((g) => g.target_ids ?? []))];
+  for (const wabaId of wabas) {
+    const nums = await graph(`/${encodeURIComponent(wabaId)}/phone_numbers?fields=id,display_phone_number`, token);
+    const first = (nums?.data ?? [])[0];
+    if (first?.id) return { wabaId, phoneNumberId: String(first.id) };
+  }
+  throw new MetaError(400, 'No WhatsApp number was shared. Please try again and finish adding your number in Meta\'s window.');
 }
 
 /** Receive this WhatsApp account's messages through Orbit's app. */
