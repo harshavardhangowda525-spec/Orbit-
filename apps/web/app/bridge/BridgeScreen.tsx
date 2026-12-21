@@ -6,6 +6,7 @@ import './liquid-panes.css';
 import '@/components/experience/experience.css';
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { flushSync } from 'react-dom';
 import { inkOn } from '@orbit/shared';
 import { api, ApiError, session } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
@@ -39,7 +40,7 @@ import { TeamView } from '@/components/growth/Team';
 import { MyDay } from '@/components/growth/MyDay';
 import { GrowView } from '@/components/growth/Grow';
 import { BRIDGE_TOUR, GUIDES, LearnView, Tour, WelcomeOverlay, useGuides, type TourStep } from '@/components/growth/Welcome';
-import { useSky } from '@/lib/sky';
+import { THEME_PREVIEW, useSky } from '@/lib/sky';
 
 /** The Bridge, optionally opened on one view (the Inbox route opens it on Inbox). */
 export function BridgeScreen({ view }: { view?: View }) {
@@ -180,7 +181,14 @@ function Bridge({ initialView }: { initialView?: View }) {
   const [morningGreet, setMorningGreet] = useState(false);
   const exp = data?.experience;
   const whiteLabel = !!exp?.plan.whiteLabel;
-  const effectiveTheme = exp?.appearance.effectiveTheme;
+  // A theme tapped in Appearance shows at once (see previewTheme), while it saves.
+  const [themePreview, setThemePreview] = useState<string | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => flushSync(() => setThemePreview((e as CustomEvent<string | null>).detail));
+    window.addEventListener(THEME_PREVIEW, on);
+    return () => window.removeEventListener(THEME_PREVIEW, on);
+  }, []);
+  const effectiveTheme = themePreview ?? exp?.appearance.effectiveTheme;
   const sky = useSky(effectiveTheme);
   const brandColor = exp?.appearance.effectiveBrandColor ?? null;
 

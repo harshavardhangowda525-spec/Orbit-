@@ -7,6 +7,7 @@ import { useI18n } from '@/lib/i18n';
 import type { ExperienceData } from '@/lib/bridge-types';
 import { FeatureLockSheet } from './FeatureLockSheet';
 import { themeWipe, useToast } from '@/components/motion/Kit';
+import { previewTheme } from '@/lib/sky';
 
 const BRAND_SWATCHES = ['#D97706', '#E11D48', '#0D9488', '#2563EB', '#7C3AED', '#059669'];
 
@@ -39,8 +40,10 @@ export function AppearancePanel({
       await api('/experience/appearance', { method: 'PATCH', body });
       setSaved(true);
       await onChanged();
+      return true;
     } catch (e) {
       setErr((e as ApiError).message);
+      return false;
     } finally {
       setBusy(false);
     }
@@ -78,7 +81,12 @@ export function AppearancePanel({
                 onClick={(e) => {
                   if (!allowed) return setLockedFeature(th);
                   const at = { clientX: e.clientX, clientY: e.clientY };
-                  themeWipe(at.clientX || at.clientY ? at : null, () => patch({ theme: th })).then(() => toast.show({ title: t('exp.theme_set', { theme: t(`exp.theme.${th}`) }) }));
+                  // Show the new theme at once and wipe it in; save it behind the animation.
+                  themeWipe(at.clientX || at.clientY ? at : null, () => previewTheme(th));
+                  patch({ theme: th }).then((ok) => {
+                    previewTheme(null);
+                    if (ok) toast.show({ title: t('exp.theme_set', { theme: t(`exp.theme.${th}`) }) });
+                  });
                 }}
               >
                 <span className={`preview swatch-${th}`} aria-hidden />

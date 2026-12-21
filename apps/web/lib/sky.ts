@@ -4,6 +4,16 @@ import { useEffect, useState } from 'react';
 import { DARK_THEMES } from '@orbit/shared';
 
 const KEY = 'orbit.theme';
+export const THEME_PREVIEW = 'orbit:theme-preview';
+
+/**
+ * Show a theme at once, before the server has saved it, so the theme wipe
+ * reveals the new look straight away. Pass null to drop the preview (after
+ * the saved theme has loaded, or if saving failed).
+ */
+export function previewTheme(theme: string | null) {
+  window.dispatchEvent(new CustomEvent<string | null>(THEME_PREVIEW, { detail: theme }));
+}
 
 /** Which backdrop a theme sits on: Liquid glass (default), a dark sky, or flat Light. */
 export function skyOf(theme?: string | null): 'liquid' | 'dark' | 'flat' {
