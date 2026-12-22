@@ -1,5 +1,6 @@
 'use client';
 
+import { SegPill } from '@/components/premium/SegPill';
 import '@/app/bridge/liquid-panes.css';
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
@@ -101,7 +102,7 @@ export function ChatsList({ data, bizId, owner }: { data: BridgeData | null; biz
       </Link>
 
       <div className="lq-seg chats-seg" role="tablist" style={{ ['--n' as any]: 2 }}>
-        <span className="lq-seg-pill" aria-hidden style={{ transform: `translateX(${need ? 100 : 0}%)` }} />
+        <SegPill index={need ? 1 : 0} count={2} />
         <button role="tab" aria-selected={!need} onClick={() => setNeed(false)}>{t('chats.crew')}</button>
         <button role="tab" aria-selected={need} onClick={() => setNeed(true)}>{t('chats.need', { count: needCount })}</button>
       </div>

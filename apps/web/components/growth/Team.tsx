@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useLoad } from '@/lib/useLoad';
+import { HoldDialog } from '@/components/premium/HoldButton';
 import './growth.css';
 
 interface TeamData {
@@ -23,6 +24,23 @@ export function TeamView({ myRole }: { myRole: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
+  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(null);
+  const [removeBusy, setRemoveBusy] = useState(false);
+  const [removeError, setRemoveError] = useState<string | null>(null);
+  const remove = async () => {
+    if (!removing) return;
+    setRemoveBusy(true);
+    setRemoveError(null);
+    try {
+      await api(`/team/members/${removing.id}`, { method: 'DELETE' });
+      setRemoving(null);
+      reload();
+    } catch (e) {
+      setRemoveError((e as ApiError).message);
+    } finally {
+      setRemoveBusy(false);
+    }
+  };
   const free = useMemo(() => (data?.staff ?? []).filter((s) => !s.userId), [data]);
   useEffect(() => {
     if (!staffId && free[0]) setStaffId(free[0].id);
@@ -43,6 +61,7 @@ export function TeamView({ myRole }: { myRole: string }) {
 
   return (
     <section className="stack" data-testid="team-view">
+      {removing && <HoldDialog title={t('team.remove')} body={t('team.remove_confirm', { name: removing.name })} action={t('team.hold_remove')} busy={removeBusy} error={removeError} onConfirm={remove} onClose={() => { setRemoving(null); setRemoveError(null); }} />}
       <div className="card stack g-rise">
         <div>
           <h2 style={{ margin: 0 }}>{t('team.title')}</h2>
@@ -92,7 +111,7 @@ export function TeamView({ myRole }: { myRole: string }) {
               <div className="small muted">{t(`team.role.${m.role}`)}{m.staffName ? ` · ${m.staffName}` : ''}</div>
             </div>
             {m.role !== 'owner' && (myRole === 'owner' || m.role === 'staff') && (
-              <button className="link-btn small" onClick={async () => { if (confirm(t('team.remove_confirm', { name: m.name ?? '' }))) { await api(`/team/members/${m.userId}`, { method: 'DELETE' }); reload(); } }}>{t('team.remove')}</button>
+              <button className="link-btn small" onClick={() => setRemoving({ id: m.userId, name: m.name ?? m.email ?? '' })}>{t('team.remove')}</button>
             )}
           </Collapse>
         ))}

@@ -13,6 +13,7 @@ import { VoxPanel } from './VoxPanel';
 import { SafetyPanel } from './trust/SafetyPanel';
 import { ServicesCard } from './snap/ServicesCard';
 import { TeachPanel } from './teach/TeachPanel';
+import { HoldDialog } from './premium/HoldButton';
 import { AppearancePanel } from './experience/AppearancePanel';
 import { FeatureLockSheet } from './experience/FeatureLockSheet';
 import Link from 'next/link';
@@ -190,8 +191,9 @@ export function PowersView({ onUpgrade }: { onUpgrade: () => void }) {
     setBusy(null);
     reload();
   };
+  const [cutting, setCutting] = useState<{ id: string; type: string } | null>(null);
   const disconnect = async (id: string, type: string) => {
-    if (!confirm(t('powers.confirm_disconnect', { power: t(`power.${type}`) }))) return;
+    setCutting(null);
     setBusy(type);
     await api(`/powers/${id}`, { method: 'DELETE' }).catch((e) => setMsg((e as ApiError).message));
     setBusy(null);
@@ -203,6 +205,7 @@ export function PowersView({ onUpgrade }: { onUpgrade: () => void }) {
         <h2>{t('view.powers')}</h2>
         <p className="muted small">{t('powers.sub')}</p>
       </div>
+      {cutting && <HoldDialog title={t(`power.${cutting.type}`)} body={t('powers.confirm_disconnect', { power: t(`power.${cutting.type}`) })} action={t('powers.hold_disconnect')} onConfirm={() => void disconnect(cutting.id, cutting.type)} onClose={() => setCutting(null)} />}
       {(error || msg) && <p className="error">{error ?? msg}</p>}
       {GROUPS.map((g) => {
         const items = (data ?? []).filter((p) => p.group === g);
@@ -231,7 +234,7 @@ export function PowersView({ onUpgrade }: { onUpgrade: () => void }) {
                   )}
                 </div>
                 {p.connection?.status === 'connected' ? (
-                  <button className="btn small" disabled={busy === p.type} onClick={() => disconnect(p.connection!.id, p.type)}>{t('powers.disconnect')}</button>
+                  <button className="btn small" disabled={busy === p.type} onClick={() => setCutting({ id: p.connection!.id, type: p.type })}>{t('powers.disconnect')}</button>
                 ) : p.available ? (
                   p.onPlan ? (
                     <button className="btn small primary" disabled={busy === p.type} onClick={() => (p.form === 'meta' ? (oneClick(p.type) ? connectMeta(p.type) : setForm(form === p.type ? null : p.type)) : p.form === 'sms' || p.form === 'razorpay' || p.form === 'exotel' ? setForm(form === p.type ? null : p.type) : connect(p.type))}>{p.connection?.status === 'error' ? t('powers.reconnect') : t('powers.connect')}</button>

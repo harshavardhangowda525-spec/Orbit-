@@ -12,6 +12,8 @@ import { timeAgo } from '@/components/bridge/Feed';
 import type { Sentence, ThemeKey } from '@orbit/shared';
 import { setLook, useLook } from '@/lib/sky';
 import { themeWipe, useToast } from '@/components/motion/Kit';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { BendGlass, type BendHandle } from '@/components/premium/BendGlass';
 import './app-nav.css';
 import type { View } from '@/lib/bridge-types';
 
@@ -221,6 +223,8 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
   const slots = DOCK_TABS.length;
   const activeSlot = isDock(active) ? DOCK_TABS.indexOf(active) : -1;
   const barRef = useRef<HTMLElement>(null);
+  const bend = useRef<BendHandle>(null);
+  const bendAt = (x: number) => { const r = barRef.current?.getBoundingClientRect(); if (r) bend.current?.press(Math.max(0, Math.min(r.width, x - r.left))); };
   const press = useRef<{ x0: number; moved: boolean; pos: number; at: number } | null>(null);
   const justDragged = useRef(false);
   const [drag, setDrag] = useState<{ pos: number; speed: number } | null>(null);
@@ -237,6 +241,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
       if (!p) return;
       if (!p.moved && Math.abs(e.clientX - p.x0) < 8) return;
       p.moved = true;
+      bendAt(e.clientX);
       const pos = slotAt(e.clientX);
       const now = performance.now();
       const speed = Math.abs(pos - p.pos) / Math.max(8, now - p.at) * 100;
@@ -247,6 +252,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
     const up = () => {
       const p = press.current;
       press.current = null;
+      bend.current?.release();
       if (!p?.moved) return;
       justDragged.current = true;
       setTimeout(() => (justDragged.current = false), 0);
@@ -269,6 +275,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
   const onBarDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     press.current = { x0: e.clientX, moved: false, pos: Math.max(0, activeSlot), at: performance.now() };
+    bendAt(e.clientX);
   };
   // The bubble follows the bar drag, else a page swipe, else the current tab.
   const pos = drag ? drag.pos : live == null ? null : pagerToDock(live);
@@ -291,6 +298,12 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [more, notes?.unread]);
   const who = me?.user.name || '';
+  const calm = useReducedMotion();
+  // Phones: a glass panel from the left. Laptops: a small card under the avatar.
+  const phone = typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches;
+  const away = calm ? { opacity: 0 } : phone ? { x: '-108%' } : { opacity: 0, y: -10 };
+  const hour = new Date().getHours();
+  const hello = t(hour < 12 ? 'menu.morning' : hour < 18 ? 'menu.afternoon' : 'menu.evening');
 
   return (
     <>
@@ -333,6 +346,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
       )}
       <div className="dock">
         <nav ref={barRef} className={`tabbar ${drag ? 'dragging' : ''} ${lifted ? 'lifted' : ''}`} aria-label={t('nav.label')} data-testid="tab-bar" onPointerDown={onBarDown}>
+          <BendGlass ref={bend} />
           <span className="tab-pill-track" aria-hidden style={{ ['--slots' as string]: slots }}>
             <span
               className="tab-pill"
@@ -356,13 +370,20 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
         </button>
       </div>
 
+      <AnimatePresence>
       {more && (
-        <div className="more-sheet" role="dialog" aria-modal="true" aria-label={t('nav.more')} onClick={(e) => e.target === e.currentTarget && setMore(false)}>
-          <div className="more-card">
-            <div className="more-grab" aria-hidden />
+        <motion.div key="more" className="more-sheet" role="dialog" aria-modal="true" aria-label={t('nav.more')} onClick={(e) => e.target === e.currentTarget && setMore(false)}
+          initial={{ backgroundColor: 'rgba(20, 24, 40, 0)' }} animate={{ backgroundColor: 'rgba(20, 24, 40, 0.26)' }} exit={{ backgroundColor: 'rgba(20, 24, 40, 0)' }} transition={{ duration: 0.24 }}>
+          <motion.div className="more-card" data-testid="more-card" initial={away} animate={{ x: 0, y: 0, opacity: 1 }} exit={away}
+            transition={calm ? { duration: 0.15 } : { type: 'spring', stiffness: 380, damping: 36, mass: 0.9 }}
+            drag={phone && !calm ? 'x' : false} dragDirectionLock dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.9, right: 0.04 }}
+            onDragEnd={(_, i) => { if (i.offset.x < -70 || i.velocity.x < -450) setMore(false); }}>
+            <div className="more-hello"><span>{hello}</span>{who && <b>{who.split(' ')[0]}</b>}</div>
             <div className="more-me">
-              <span className="me-btn" aria-hidden style={{ width: 44, height: 44 }}>{(who.trim()[0] ?? '•').toUpperCase()}</span>
-              <span className="more-who"><b>{who}</b><span>{biz?.name ?? business}</span></span>
+              <button type="button" className="more-acct" onClick={() => { setMore(false); router.push('/account'); }} data-testid="open-account">
+                <span className="me-btn" aria-hidden style={{ width: 44, height: 44 }}>{(who.trim()[0] ?? '•').toUpperCase()}</span>
+                <span className="more-who"><b>{biz?.name ?? who}</b><span>{t('account.title')} ›</span></span>
+              </button>
               <button className="more-out" onClick={signOut}>{t('bridge.sign_out')}</button>
             </div>
             <div className="more-grid">
@@ -370,6 +391,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
                 <button key={k} className={`more-item ${soon ? 'soon' : ''}`} aria-current={active === k ? 'page' : undefined} onClick={() => go(k)} data-nav={k}>
                   <Icon k={k} />
                   <span>{label(k)}</span>
+                  {badge(k)}
                   {soon && <small>{t('nav.soon')}</small>}
                 </button>
               ))}
@@ -385,9 +407,10 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
               ))}
             </div>
             <div className="more-foot"><span>{t('common.language')}</span><LanguagePicker compact /></div>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
+      </AnimatePresence>
     </>
   );
 }

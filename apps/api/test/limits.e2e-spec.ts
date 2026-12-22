@@ -219,7 +219,8 @@ describe('AI tiers, limits and graceful handover', () => {
     // Every owner- and customer-facing string, in all three languages (the Sarvam
     // keys describe the owner's own Sarvam account integration, like Razorpay).
     for (const dict of [en, hi, kn] as Record<string, string>[]) {
-      const leaks = Object.entries(dict).filter(([k, v]) => !k.startsWith('sarvam.') && PROVIDER_WORDS.test(v));
+      // The consent screen must name them: app stores and the DPDP Act ask who receives customers' data.
+      const leaks = Object.entries(dict).filter(([k, v]) => !k.startsWith('sarvam.') && k !== 'agree.c3' && PROVIDER_WORDS.test(v));
       expect(leaks).toEqual([]);
     }
     const a = await onboard(app, 'gym', 'Brand Gym');

@@ -82,6 +82,9 @@ export async function freshToken(force = false): Promise<string | null> {
 }
 
 let ending = false;
+let leaving = false;
+/** True once the page is on its way to the login page, so nothing else redirects over it (and loses the "session ended" note). */
+export const sessionLeaving = () => leaving;
 /**
  * The sign-in can no longer be renewed: forget it and go to the login page once,
  * instead of letting screens keep calling the server with a dead token.
@@ -92,8 +95,9 @@ export function sessionEnded() {
   getSupabase()?.auth.signOut({ scope: 'local' }).catch(() => undefined);
   session.clear();
   // The admin console signs in on its own page.
+  leaving = !/^\/login/.test(window.location.pathname);
   if (/^\/admin/.test(window.location.pathname)) window.location.href = '/admin';
-  else if (!/^\/login/.test(window.location.pathname)) window.location.href = '/login?expired=1';
+  else if (leaving) window.location.href = '/login?expired=1';
 }
 
 /** Call the Orbit API. Errors come back as ApiError with a plain-language message. */

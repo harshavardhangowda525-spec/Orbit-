@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { SupportContact } from '@/components/legal/SupportContact';
 
 export const metadata = { title: 'Privacy and sub-processors · Orbit' };
 
@@ -10,8 +11,8 @@ const SUBPROCESSORS: [string, string, string][] = [
   ['Neon', 'Database', 'Singapore'],
   ['Render', 'Application hosting', 'Region chosen at setup'],
   ['Meta Platforms', 'WhatsApp, Instagram and Messenger messages (when connected)', 'Global'],
-  ['Google', 'Calendar, Gmail and sign-in (when connected)', 'Global'],
-  ['Microsoft', 'Outlook email (when connected)', 'Global'],
+  ['Google', 'Calendar, Gmail, Sheets, reviews and sign-in (when connected)', 'Global'],
+  ['Microsoft', 'Outlook email and calendar (when connected)', 'Global'],
   ['Razorpay', 'Payments and plan subscriptions', 'India'],
   ['MSG91', 'SMS (when connected)', 'India'],
   ['Exotel', 'Phone calls (when connected)', 'India'],
@@ -30,7 +31,8 @@ export default function Privacy() {
       <h2>AI in Orbit</h2>
       <p>
         Orbit and its Crew (Aria, Vox, Nudge, Ledger and Spark) use leading AI providers to understand and write messages. Orbit did not
-        build its own foundation model. Messages are sent to these providers only to produce a reply, and Orbit records how much AI each
+        build its own foundation model. The providers are Groq, Anthropic and Sarvam AI. Customer messages, photos of bills and price lists, and
+        call audio are sent to these providers only to produce a reply, and Orbit records how much AI each
         business uses so it can apply plan allowances.
       </p>
       <h2>Sub-processors</h2>
@@ -41,7 +43,12 @@ export default function Privacy() {
           <tbody>{SUBPROCESSORS.map(([n, p, l]) => <tr key={n}><td>{n}</td><td>{p}</td><td>{l}</td></tr>)}</tbody>
         </table>
       </div>
-      <p className="small muted">Questions about privacy or a data processing agreement: write to the Orbit team from your account.</p>
+      <h2>Your choices</h2>
+      <p>
+        You can download your data or delete your account at any time: open the menu from your photo, then <Link href="/account">Account</Link>. Deleting
+        removes your businesses, their customers and messages from Orbit straight away.
+      </p>
+      <SupportContact />
     </main>
   );
 }

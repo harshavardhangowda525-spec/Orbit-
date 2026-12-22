@@ -9,6 +9,8 @@ export interface SupabaseClaims {
   name: string | null;
   /** Supabase confirmed the email (or phone), or this sign-in itself proved it (Google, email link). */
   verified: boolean;
+  /** When this token was issued (seconds). */
+  issuedAt: number;
 }
 
 /** Sign-in methods that prove the person controls the email address. */
@@ -61,6 +63,7 @@ export class SupabaseVerifier {
     return {
       verified: meta.email_verified === true || meta.phone_verified === true || amr.some((m) => PROVING_METHODS.has(m)),
       sub: payload.sub,
+      issuedAt: payload.iat ?? 0,
       email: typeof payload.email === 'string' && payload.email ? payload.email.toLowerCase() : null,
       phone: typeof payload.phone === 'string' && payload.phone ? payload.phone : null,
       name: typeof meta.full_name === 'string' ? meta.full_name : typeof meta.name === 'string' ? meta.name : null,

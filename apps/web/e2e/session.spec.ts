@@ -13,7 +13,8 @@ test('an expired sign-in goes to the login page once, without retrying forever',
   let socketRejects = 0;
   page.on('websocket', (ws) => ws.on('close', () => /\/ws\?/.test(ws.url()) && socketRejects++));
 
-  await page.goto('/login');
+  // Same site, but no app running: the login page would notice the dead token itself and clear it first.
+  await page.goto('/runtime-config');
   await page.evaluate(() => {
     localStorage.setItem('orbit.token', 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ4IiwiZXhwIjoxfQ.expired');
     localStorage.setItem('orbit.business', '00000000-0000-0000-0000-000000000000');

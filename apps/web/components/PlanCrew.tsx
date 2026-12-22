@@ -7,6 +7,8 @@ import type { BillingPeriod } from '@orbit/shared';
 import { BillingPeriodDialog, type PeriodPlan } from './BillingPeriodDialog';
 import { openRazorpayCheckout } from '@/lib/razorpay';
 import { useSession } from '@/lib/session';
+import { HoldDialog } from './premium/HoldButton';
+import { ReceiptPrinter, type Receipt } from './premium/ReceiptPrinter';
 
 interface Plan { code: string; name: string; billingPrices?: PeriodPlan['billingPrices']; prices: { INR: number; USD: number }; limits: Record<string, any>; features: { agents: string[]; customPricing?: boolean } }
 interface Meter { used: number; cap: number | null; resetsAt?: string }
@@ -28,6 +30,10 @@ export function PlanView() {
   const [msg, setMsg] = useState<string | null>(null);
   const [okMsg, setOkMsg] = useState<string | null>(null);
   const [testOrder, setTestOrder] = useState<TestOrder | null>(null);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [ending, setEnding] = useState<'ask' | 'busy' | null>(null);
+  const [endError, setEndError] = useState<string | null>(null);
+  const periodName = (p?: BillingPeriod) => (p ? t(`plan.option_${p}`) : null);
   const load = useCallback(() => api<Billing>('/billing').then(setB).catch((e) => setMsg((e as ApiError).message)), []);
   useEffect(() => {
     load();
@@ -83,6 +89,9 @@ export function PlanView() {
         await load();
         await refresh().catch(() => null);
         setOkMsg(verified.pending ? t('plan.pending_capture') : t('plan.upgraded', { plan: chosen?.name ?? code }));
+        const paise = r.amount ?? expectedAmountPaise;
+        // Only for money that has really been taken.
+        if (!verified.pending && paise) setReceipt({ plan: chosen?.name ?? code, period: periodName(billingPeriod), amount: paise / 100, reference: out.razorpay_payment_id ?? r.orderId ?? r.subscriptionId ?? '', test: false, at: new Date() });
         setBusy(null);
         return;
       }
@@ -120,6 +129,7 @@ export function PlanView() {
           await load();
           await refresh().catch(() => null);
           setOkMsg(t('plan.upgraded', { plan: o.name }));
+          setReceipt({ plan: o.name, period: periodName(o.period), amount: o.amount / 100, reference: o.orderId, test: true, at: new Date() });
         } else setMsg(t('plan.test_failed'));
       }
     } catch (e) {
@@ -129,12 +139,15 @@ export function PlanView() {
     setBusy(null);
   };
   const cancel = async () => {
-    if (!confirm(t('plan.cancel_confirm'))) return;
+    setEnding('busy');
+    setEndError(null);
     try {
       await api('/billing/cancel', { body: {} });
+      setEnding(null);
       load();
     } catch (e) {
-      setMsg((e as ApiError).message);
+      setEndError((e as ApiError).message);
+      setEnding('ask');
     }
   };
   if (!b) return <p className="muted">{msg ?? t('common.loading')}</p>;
@@ -157,6 +170,8 @@ export function PlanView() {
         <p className="muted small">{t('plan.current', { plan: b.plan.name })}{b.subscription?.status === 'active' && b.subscription.billingPeriod ? ` · ${t(`plan.option_${b.subscription.billingPeriod}`)}` : ''}{b.subscription?.status === 'active' && b.subscription.currentEnd ? ` · ${t(b.subscription.cancelAtCycleEnd ? 'plan.ends' : 'plan.renews', { date: new Date(b.subscription.currentEnd).toLocaleDateString() })}` : ''}</p>
         {b.testMode && <span className="chip test-mode-chip" data-testid="billing-test-mode">{t('plan.test_mode')}</span>}
       </div>
+      {receipt && <ReceiptPrinter receipt={receipt} onClose={() => setReceipt(null)} />}
+      {ending && <HoldDialog title={t('plan.cancel')} body={t('plan.cancel_confirm')} action={t('plan.hold_cancel')} busy={ending === 'busy'} error={endError} onConfirm={cancel} onClose={() => { setEnding(null); setEndError(null); }} />}
       {testOrder && <TestCheckout order={testOrder} onDone={finishTest} />}
       {selected && <BillingPeriodDialog plan={selected} onClose={() => setSelected(null)}
         onCheckout={(period, amount) => { setSelected(null); void upgrade(selected.code, period, amount); }}
@@ -211,7 +226,7 @@ export function PlanView() {
         })}
       </div>
       {!b.billing && <p className="note small">{t('plan.no_billing')}</p>}
-      {owner && b.subscription?.status === 'active' && !b.subscription.cancelAtCycleEnd && <button className="link-btn small" onClick={cancel}>{t('plan.cancel')}</button>}
+      {owner && b.subscription?.status === 'active' && !b.subscription.cancelAtCycleEnd && <button className="link-btn small" onClick={() => setEnding('ask')}>{t('plan.cancel')}</button>}
     </section>
   );
 }

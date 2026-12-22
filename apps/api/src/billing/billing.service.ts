@@ -377,6 +377,27 @@ export class BillingService {
     return { ok: true, until: sub.current_end };
   }
 
+  /**
+   * Ends every paid plan of a business at once (the account is being deleted). Throws if Razorpay
+   * cannot confirm it, so the caller stops: an owner must never be charged for a deleted account.
+   */
+  async stopNow(businessId: string) {
+    const subs = await this.db.withTenant(businessId, (tx) => tx.q(`SELECT id, provider_subscription_id AS sid FROM subscriptions WHERE provider_subscription_id LIKE 'sub\\_%' AND status NOT IN ('cancelled', 'completed', 'expired')`));
+    for (const s of subs) {
+      const path = `/subscriptions/${encodeURIComponent(s.sid)}`;
+      try {
+        await rzp(`${path}/cancel`, { cancel_at_cycle_end: 0 });
+      } catch {
+        // Already over on Razorpay's side is fine; anything else is not.
+        const now = await rzp(path).catch(() => null);
+        if (!['cancelled', 'completed', 'expired'].includes(now?.status)) {
+          throw new AppError(502, 'billing_stop_failed', 'We could not stop your paid plan just now, so nothing was deleted. Please try again in a few minutes.');
+        }
+      }
+      await this.db.withTenant(businessId, (tx) => tx.q(`UPDATE subscriptions SET status = 'cancelled' WHERE id = $1`, [s.id]));
+    }
+  }
+
   private async activateSubscription(
     tx: Tx,
     businessId: string,
@@ -648,5 +669,5 @@ export class BillingWebhookController {
   }
 }
 
-@Module({ controllers: [BillingController, BillingWebhookController], providers: [BillingService] })
+@Module({ controllers: [BillingController, BillingWebhookController], providers: [BillingService], exports: [BillingService] })
 export class BillingModule {}

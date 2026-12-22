@@ -40,6 +40,7 @@ import { TeamModule } from './team/team.service';
 import { GrowthModule } from './growth/growth.service';
 import { GuidesModule } from './guides/guides.controller';
 import { ExperienceModule } from './experience/experience.controller';
+import { AccountModule } from './account/account.service';
 import { LinkModule } from './link/link.controller';
 
 @Controller()
@@ -83,6 +84,7 @@ class HealthController {
     LedgerModule,
     ZohoModule,
     BillingModule,
+    AccountModule,
     VoiceModule,
     AdminCoreModule,
     AuditModule,

@@ -1,5 +1,6 @@
 'use client';
 
+import { HoldDialog } from '@/components/premium/HoldButton';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, apiUrl, ApiError, freshToken, session } from '@/lib/api';
 import { socketUrl } from '@/lib/live';
@@ -378,8 +379,8 @@ export function SarvamAgentSetup() {
   useEffect(() => {
     load();
   }, [load]);
+  const [asking, setAsking] = useState<'replace' | 'revoke' | null>(null);
   const create = async () => {
-    if (st?.connected && !confirm(t('sarvam.replace_confirm'))) return;
     setBusy(true);
     setErr(null);
     try {
@@ -392,7 +393,6 @@ export function SarvamAgentSetup() {
     }
   };
   const revoke = async () => {
-    if (!confirm(t('sarvam.revoke_confirm'))) return;
     await api('/voice/sarvam/key', { method: 'DELETE' }).catch((e) => setErr((e as ApiError).message));
     setKey(null);
     load();
@@ -400,6 +400,7 @@ export function SarvamAgentSetup() {
   const whenLabel = { start: t('sarvam.when.start'), during: t('sarvam.when.during'), end: t('sarvam.when.end') };
   return (
     <div className="card stack" data-testid="sarvam-setup">
+      {asking && <HoldDialog title={t(asking === 'replace' ? 'sarvam.new_key' : 'sarvam.revoke')} body={t(`sarvam.${asking}_confirm`)} action={t('hold.confirm')} onConfirm={() => { setAsking(null); void (asking === 'replace' ? create() : revoke()); }} onClose={() => setAsking(null)} />}
       <div>
         <b>{t('sarvam.title')}</b>
         <div className="small muted">{t('sarvam.sub')}</div>
@@ -413,8 +414,8 @@ export function SarvamAgentSetup() {
         </>
       ) : (
         <div className="row">
-          <button className="btn primary small" disabled={busy} onClick={create}>{busy ? t('common.wait') : st?.connected ? t('sarvam.new_key') : t('sarvam.create_key')}</button>
-          {st?.connected && <button className="link-btn small" onClick={revoke}>{t('sarvam.revoke')}</button>}
+          <button className="btn primary small" disabled={busy} onClick={() => (st?.connected ? setAsking('replace') : void create())}>{busy ? t('common.wait') : st?.connected ? t('sarvam.new_key') : t('sarvam.create_key')}</button>
+          {st?.connected && <button className="link-btn small" onClick={() => setAsking('revoke')}>{t('sarvam.revoke')}</button>}
         </div>
       )}
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, session } from './api';
+import { api, session, sessionLeaving } from './api';
 import { getSupabase } from './supabase';
 import { TERMS_VERSION } from '@orbit/shared';
 
@@ -40,7 +40,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async () => {
     if (!session.token()) {
       setMe(null);
-      setLoading(false);
+      if (!sessionLeaving()) setLoading(false);
       return null;
     }
     try {
@@ -57,7 +57,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       setMe(null);
       return null;
     } finally {
-      setLoading(false);
+      if (!sessionLeaving()) setLoading(false);
     }
   }, []);
 

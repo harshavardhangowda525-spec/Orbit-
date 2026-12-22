@@ -82,6 +82,20 @@ export class FilesService {
     return { mime: f.mime, data: Buffer.from(await r.arrayBuffer()) };
   }
 
+  /** Removes files from Supabase Storage (their rows are already gone). */
+  async removeStored(paths: string[]) {
+    const s = supabase();
+    if (!s) return;
+    for (let i = 0; i < paths.length; i += 500) {
+      const r = await fetch(`${s.url}/storage/v1/object/${BUCKET}`, {
+        method: 'DELETE',
+        headers: { authorization: `Bearer ${s.key}`, apikey: s.key, 'content-type': 'application/json' },
+        body: JSON.stringify({ prefixes: paths.slice(i, i + 500) }),
+      }).catch(() => null);
+      if (!r?.ok) logger.error(`Could not remove ${Math.min(500, paths.length - i)} stored file(s) of a deleted account (${r?.status ?? 'no answer'})`, undefined, 'Files');
+    }
+  }
+
   /** Several files as base64 for the vision model. */
   async forVision(tx: Tx, ids: string[]) {
     const out: { mime: string; data: string }[] = [];

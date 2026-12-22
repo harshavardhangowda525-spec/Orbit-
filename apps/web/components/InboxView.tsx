@@ -1,5 +1,6 @@
 'use client';
 
+import { SegPill } from '@/components/premium/SegPill';
 import Link from 'next/link';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -56,7 +57,7 @@ export function InboxView() {
   return (
     <section className="lq-inbox" data-testid="inbox">
       <div className="lq-seg rv" role="tablist" aria-label={t('inbox.filters')} style={{ ['--n' as any]: SEGS.length }}>
-        <span className="lq-seg-pill" aria-hidden style={{ transform: `translateX(${segIndex * 100}%)` }} />
+        <SegPill index={segIndex} count={SEGS.length} />
         {SEGS.map((s) => (
           <button key={s} role="tab" aria-selected={seg === s} onClick={() => setSeg(s)} data-seg={s}>{label(s)}</button>
         ))}

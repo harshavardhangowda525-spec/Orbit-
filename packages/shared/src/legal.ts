@@ -3,8 +3,8 @@
  * Bump TERMS_VERSION when the text changes in a way people must agree to again: everyone is asked once more.
  * DRAFT: to be reviewed by a lawyer; [bracketed] parts need the company's real details.
  */
-export const TERMS_VERSION = '1.0';
-export const TERMS_DATE = '2026-12-15';
+export const TERMS_VERSION = '1.1';
+export const TERMS_DATE = '2026-12-22';
 
 export interface TermsSection {
   id: string;
@@ -53,6 +53,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
     title: "Your customers and their data",
     paras: [
       "You decide which customer data goes into Orbit and why. Under India’s Digital Personal Data Protection Act, 2023 you act as the Data Fiduciary for your customers’ data and Orbit processes it on your behalf, only to provide Orbit to you. Our Privacy Policy explains how.",
+      "To write replies, read photos and understand calls, Orbit sends the messages, photos and call audio involved to its AI providers: Groq and Anthropic (USA) and Sarvam AI (India). They are sent only to do that work for you. The Privacy page lists every company that handles your data.",
       "You confirm you have your customers’ permission to contact them by WhatsApp, SMS, email and phone, and that you will stop when they ask. Orbit adds opt-out handling, but you remain responsible for consent.",
       "Phone calls answered by Vox may be recorded and transcribed. You must tell callers this, for example in your greeting, which Orbit plays by default.",
     ],
@@ -92,7 +93,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
     id: "retention",
     title: "Keeping and deleting your data",
     paras: [
-      "You can export your data at any time. If you close your account we keep it for 30 days in case you change your mind, then delete it, except records the law requires us to keep (such as invoices and tax records), which we keep only for as long as required.",
+      "You can export your data at any time. You can delete your account at any time from Account in the app. Your businesses, customers, messages and files are removed from Orbit straight away and cannot be brought back, so download a copy first, including any invoices and tax records you must keep. Payment records held by Razorpay, and anything the law requires us to keep, stay only for as long as required.",
     ],
   },
   {

@@ -83,7 +83,7 @@ export class JwtAuthGuard implements CanActivate {
       try {
         const claims = await this.supabase.verify(token);
         const hit = this.cache.get(claims.sub);
-        if (hit && Date.now() - hit.at < 10 * 60_000) return { id: hit.userId };
+        if (hit && Date.now() - hit.at < 10 * 60_000 && !this.authService.isDeleted(hit.userId)) return { id: hit.userId };
         const userId = await this.authService.userForSupabase(claims);
         if (this.cache.size > 5000) this.cache.clear();
         this.cache.set(claims.sub, { userId, at: Date.now() });
@@ -100,6 +100,7 @@ export class JwtAuthGuard implements CanActivate {
       const p = this.jwt.verify<JwtPayload>(token);
       if (p.adm || p.pre || p.dev) return null; // admin session, half-done admin sign-in or remembered computer: never a sign-in on its own
       // A computer linked from the phone stops working the moment it is logged out there.
+      if (this.authService.isDeleted(p.sub)) return null;
       if (p.lnk && !(await this.authService.linkActive(p.lnk, p.sub))) return null;
       return { id: p.sub, impersonation: p.imp };
     } catch {

@@ -88,6 +88,9 @@ export class AuthService {
   async userForSupabase(c: SupabaseClaims): Promise<string> {
     const linked = await this.db.one<{ id: string }>(`SELECT id FROM users WHERE supabase_uid = $1`, [c.sub]);
     if (linked) return linked.id;
+    // A sign-in from before the person deleted their account must not bring it back.
+    const gone = await this.db.one(`SELECT 1 FROM deleted_logins WHERE supabase_uid = $1 AND to_timestamp($2) <= deleted_at`, [c.sub, c.issuedAt]);
+    if (gone) throw new AppError(401, 'account_deleted', 'This account was deleted.');
     const phone = c.phone ? toE164(c.phone.startsWith('+') ? c.phone : `+${c.phone}`) : null;
     // Taking over an existing Orbit account (its businesses, admin rights) needs proof of owning that inbox or number.
     const taken = await this.db.one(
@@ -116,6 +119,15 @@ export class AuthService {
         );
     await this.audit.write({ actorId: user!.id, action: 'auth.sign_in', entity: 'user', entityId: user!.id, after: { method: 'supabase', linked: !!existing } });
     return user!.id;
+  }
+
+  /** People who deleted their account: their open sign-ins stop at once. */
+  private readonly deleted = new Set<string>();
+  forgetUser(id: string) {
+    this.deleted.add(id);
+  }
+  isDeleted(id: string) {
+    return this.deleted.has(id);
   }
 
   private links = new Map<string, number>();

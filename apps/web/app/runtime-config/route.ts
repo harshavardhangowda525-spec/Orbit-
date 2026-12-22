@@ -13,6 +13,8 @@ export function GET() {
     SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '',
     AUTH_GOOGLE: process.env.AUTH_GOOGLE ?? 'true',
     RAZORPAY_KEY_ID: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? process.env.ORBIT_RAZORPAY_KEY_ID ?? process.env.RAZORPAY_KEY_ID ?? '',
+    // Where people write for help or about their data (shown on Account and Privacy).
+    SUPPORT_EMAIL: process.env.ORBIT_SUPPORT_EMAIL ?? '',
   };
   return new Response(`window.__ORBIT_ENV=${JSON.stringify(env).replace(/</g, '\\u003c')};`, {
     headers: { 'content-type': 'application/javascript; charset=utf-8', 'cache-control': 'public, max-age=60' },

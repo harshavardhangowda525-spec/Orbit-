@@ -1,5 +1,7 @@
 'use client';
 
+import { SegPill } from '@/components/premium/SegPill';
+import { HoldDialog } from '@/components/premium/HoldButton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Books } from './khata/Books';
 import { computeInvoice, GST_RATES, gstinState } from '@orbit/shared';
@@ -25,7 +27,7 @@ export function MoneyView() {
   return (
     <section className="stack">
       <div className="lq-seg money-tabs rv" role="tablist" aria-label={t('view.money')} style={{ ['--n' as any]: 2 }}>
-        <span className="lq-seg-pill" aria-hidden style={{ transform: `translateX(${tab === 'books' ? 0 : 100}%)` }} />
+        <SegPill index={tab === 'books' ? 0 : 1} count={2} />
         <button role="tab" aria-selected={tab === 'books'} onClick={() => setTab('books')} data-testid="tab-books">{t('khata.tab.books')}</button>
         <button role="tab" aria-selected={tab === 'invoices'} onClick={() => setTab('invoices')} data-testid="tab-invoices">{t('khata.tab.invoices')}</button>
       </div>
@@ -108,6 +110,7 @@ function InvoiceDetail({ id, onChange }: { id: string; onChange: () => void }) {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [link, setLink] = useState<string | null>(null);
+  const [voiding, setVoiding] = useState(false);
   const load = useCallback(() => api<Invoice>(`/ledger/invoices/${id}`).then(setInv), [id]);
   useEffect(() => {
     load();
@@ -164,9 +167,10 @@ function InvoiceDetail({ id, onChange }: { id: string; onChange: () => void }) {
           <button className="btn small" disabled={busy} onClick={() => act('paid', { method: 'cash' })}>{t('money.paid_cash')}</button>
           <button className="btn small" disabled={busy} onClick={() => act('paid', { method: 'upi' })}>{t('money.paid_upi')}</button>
           {inv.payUrl && <button className="btn small" disabled={busy} onClick={() => act('refresh')}>{t('money.check')}</button>}
-          <button className="btn small" disabled={busy} onClick={() => confirm(t('money.cancel_confirm')) && act('cancel')}>{t('money.cancel')}</button>
+          <button className="btn small" disabled={busy} onClick={() => setVoiding(true)}>{t('money.cancel')}</button>
         </div>
       )}
+      {voiding && <HoldDialog title={t('money.cancel')} body={t('money.cancel_confirm')} action={t('money.hold_cancel')} onConfirm={() => { setVoiding(false); void act('cancel'); }} onClose={() => setVoiding(false)} />}
       {inv.status === 'paid' && inv.paidAt && <p className="small">{t('money.paid_on', { date: new Date(inv.paidAt).toLocaleString() })}</p>}
     </div>
   );
