@@ -5,6 +5,9 @@ export const GOOGLE_SCOPES: Record<string, string[]> = {
   google_calendar: ['openid', 'email', 'https://www.googleapis.com/auth/calendar.events', 'https://www.googleapis.com/auth/calendar.freebusy'],
   // modify = read enquiries, mark them read, and send replies. No delete, no settings.
   gmail: ['openid', 'email', 'https://www.googleapis.com/auth/gmail.modify'],
+  // Only the sheet Orbit makes itself: no other file in the owner's Drive is visible to Orbit.
+  google_sheets: ['openid', 'email', 'https://www.googleapis.com/auth/drive.file'],
+  google_business_profile: ['openid', 'email', 'https://www.googleapis.com/auth/business.manage'],
 };
 
 export interface GoogleTokens {
@@ -92,6 +95,51 @@ export const gmail = {
   get: (access: string, id: string) => call(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`, { headers: auth(access) }),
   markRead: (access: string, id: string) => call(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}/modify`, { method: 'POST', headers: auth(access), json: { removeLabelIds: ['UNREAD'] } }),
   send: (access: string, raw: string, threadId?: string) => call('https://gmail.googleapis.com/gmail/v1/users/me/messages/send', { method: 'POST', headers: auth(access), json: { raw, threadId } }),
+};
+
+const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
+
+export const sheets = {
+  create: (access: string, title: string, tabs: { title: string; rows: number; cols: number }[]): Promise<{ spreadsheetId: string; spreadsheetUrl: string }> =>
+    call(SHEETS, { method: 'POST', headers: auth(access), json: { properties: { title }, sheets: tabs.map((t) => ({ properties: tabProperties(t) })) } }),
+  get: (access: string, id: string): Promise<{ spreadsheetId: string; spreadsheetUrl: string; sheets: { properties: { title: string } }[] }> =>
+    call(`${SHEETS}/${encodeURIComponent(id)}?fields=spreadsheetId,spreadsheetUrl,sheets.properties.title`, { headers: auth(access) }),
+  addTabs: (access: string, id: string, tabs: { title: string; rows: number; cols: number }[]) =>
+    call(`${SHEETS}/${encodeURIComponent(id)}:batchUpdate`, { method: 'POST', headers: auth(access), json: { requests: tabs.map((t) => ({ addSheet: { properties: tabProperties(t) } })) } }),
+  /** RAW: a customer called "=IMPORTXML(...)" stays text and never runs as a formula. */
+  write: (access: string, id: string, data: { range: string; values: (string | number)[][] }[]) =>
+    call(`${SHEETS}/${encodeURIComponent(id)}/values:batchUpdate`, { method: 'POST', headers: auth(access), json: { valueInputOption: 'RAW', data } }),
+  clear: (access: string, id: string, ranges: string[]) => call(`${SHEETS}/${encodeURIComponent(id)}/values:batchClear`, { method: 'POST', headers: auth(access), json: { ranges } }),
+};
+const tabProperties = (t: { title: string; rows: number; cols: number }) => ({ title: t.title, gridProperties: { rowCount: t.rows, columnCount: t.cols, frozenRowCount: 1 } });
+
+export interface GoogleReview {
+  reviewId: string;
+  reviewer?: { displayName?: string };
+  starRating?: string;
+  comment?: string;
+  createTime?: string;
+  reviewReply?: { comment?: string; updateTime?: string };
+}
+
+const REVIEWS = 'https://mybusiness.googleapis.com/v4';
+/** Google Business Profile. Google must first approve Orbit's Google Cloud project for these APIs. */
+export const profile = {
+  /** Every place this Google account manages (first 100 per account). `name` is "accounts/1/locations/2". */
+  async locations(access: string): Promise<{ name: string; title: string }[]> {
+    const accounts = ((await call('https://mybusinessaccountmanagement.googleapis.com/v1/accounts', { headers: auth(access) })).accounts ?? []) as { name: string }[];
+    const out = new Map<string, { name: string; title: string }>();
+    for (const a of accounts) {
+      const d = await call(`https://mybusinessbusinessinformation.googleapis.com/v1/${a.name}/locations?${new URLSearchParams({ readMask: 'name,title,storefrontAddress', pageSize: '100' })}`, { headers: auth(access) });
+      for (const l of d.locations ?? []) {
+        const place = l.storefrontAddress?.locality;
+        if (!out.has(l.name)) out.set(l.name, { name: `${a.name}/${l.name}`, title: place ? `${l.title} · ${place}` : l.title });
+      }
+    }
+    return [...out.values()];
+  },
+  reviews: (access: string, location: string): Promise<GoogleReview[]> => call(`${REVIEWS}/${location}/reviews?${new URLSearchParams({ pageSize: '50', orderBy: 'updateTime desc' })}`, { headers: auth(access) }).then((d) => d.reviews ?? []),
+  reply: (access: string, location: string, reviewId: string, comment: string) => call(`${REVIEWS}/${location}/reviews/${encodeURIComponent(reviewId)}/reply`, { method: 'PUT', headers: auth(access), json: { comment } }),
 };
 
 /** Parse a Gmail API message into plain fields. */

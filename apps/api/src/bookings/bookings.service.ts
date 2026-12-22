@@ -40,14 +40,19 @@ export interface BookingInput {
  */
 @Injectable()
 export class BookingsService {
-  private busyProvider: BusyProvider | null = null;
+  private busyProviders: BusyProvider[] = [];
   /** Set by BookingChangesService: offers the freed time to the waitlist. */
   onCancelled?: (tx: Tx, booking: any) => Promise<unknown>;
 
   constructor(private readonly nudge: NudgeService) {}
 
-  setBusyProvider(p: BusyProvider) {
-    this.busyProvider = p;
+  /** Google and Outlook calendars each add themselves; a slot must be free on all of them. */
+  addBusyProvider(p: BusyProvider) {
+    this.busyProviders.push(p);
+  }
+
+  private bookingChanged(tx: Tx, bookingId: string, change: 'created' | 'moved' | 'cancelled') {
+    for (const p of this.busyProviders) p.onBookingChanged?.(tx, bookingId, change);
   }
 
   private depositProvider?: DepositProvider;
@@ -96,12 +101,16 @@ export class BookingsService {
        WHERE bk.status IN ('pending', 'confirmed') AND bk.deleted_at IS NULL AND bk.start_at < $2 AND bk.end_at > $1 AND ($3::uuid IS NULL OR bk.id <> $3)`,
       [from, to, q.excludeBookingId ?? null],
     );
-    const external = this.busyProvider ? await this.busyProvider.busy(tx, from, to).catch(() => null) : null;
+    const external: { staffId: string | null; intervals: Interval[] }[] = [];
+    for (const p of this.busyProviders) {
+      const b = await p.busy(tx, from, to).catch(() => null);
+      if (b) external.push(b);
+    }
     const busyFor = (staffId: string | null): Interval[] => [
       ...booked
         .filter((b) => staffId === null || b.staff_id === staffId || b.staff_id === null)
         .map((b) => ({ start: new Date(new Date(b.start_at).getTime() - b.bb * 60_000), end: new Date(new Date(b.end_at).getTime() + b.ba * 60_000) })),
-      ...(external && (external.staffId === null || external.staffId === staffId) ? external.intervals : []),
+      ...external.filter((e) => e.staffId === null || e.staffId === staffId).flatMap((e) => e.intervals),
     ];
     const availability: StaffAvailability[] = staff.length
       ? staff.map((s) => ({ id: s.id, name: s.name, hours: s.working_hours, leave: s.leave ?? [], busy: busyFor(s.id) }))
@@ -200,7 +209,7 @@ export class BookingsService {
       },
     );
     liveToBusiness(tx, { type: 'booking.changed', data: { id: booking.id } });
-    this.busyProvider?.onBookingChanged?.(tx, booking.id, 'created');
+    this.bookingChanged(tx, booking.id, 'created');
     // Services with a deposit stay "pending" (the slot is held) until the deposit is paid.
     let deposit: Awaited<ReturnType<DepositProvider>> = null;
     if (svc.deposit_required && this.depositProvider && Number(svc.price ?? svc.deposit_amount ?? 0) > 0) {
@@ -271,7 +280,7 @@ export class BookingsService {
       ]),
     });
     liveToBusiness(tx, { type: 'booking.changed', data: { id: bk.id } });
-    this.busyProvider?.onBookingChanged?.(tx, bk.id, 'moved');
+    this.bookingChanged(tx, bk.id, 'moved');
     return updated;
   }
 
@@ -291,7 +300,7 @@ export class BookingsService {
       ]),
     });
     liveToBusiness(tx, { type: 'booking.changed', data: { id: bk.id } });
-    this.busyProvider?.onBookingChanged?.(tx, bk.id, 'cancelled');
+    this.bookingChanged(tx, bk.id, 'cancelled');
     if (reason !== 'deposit_not_paid') await this.onCancelled?.(tx, bk);
     return bk;
   }

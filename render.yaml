@@ -57,7 +57,10 @@ services:
         sync: false
       - key: META_VERIFY_TOKEN
         sync: false
-      # Outlook email: Orbit's Microsoft app (docs/DEPLOY.md).
+      # Google reviews: set to "true" once Google approves Orbit for the Business Profile APIs (docs/DEPLOY.md).
+      - key: GOOGLE_BUSINESS_PROFILE_ENABLED
+        sync: false
+      # Outlook email and calendar: Orbit's Microsoft app (docs/DEPLOY.md).
       - key: MICROSOFT_CLIENT_ID
         sync: false
       - key: MICROSOFT_CLIENT_SECRET

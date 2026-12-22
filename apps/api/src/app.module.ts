@@ -21,6 +21,9 @@ import { BriefingModule } from './briefing/briefing.service';
 import { PowersModule } from './powers/powers.service';
 import { MetaChannelsModule } from './channels/meta.service';
 import { EmailSmsModule } from './channels/email-sms.service';
+import { OutlookCalendarModule } from './channels/outlook-calendar.service';
+import { SheetsModule } from './powers/sheets.service';
+import { ReviewsModule } from './powers/reviews.service';
 import { LedgerModule } from './ledger/ledger.service';
 import { ZohoModule } from './ledger/zoho.service';
 import { BillingModule } from './billing/billing.service';
@@ -73,6 +76,9 @@ class HealthController {
     PowersModule,
     // Before MetaChannelsModule: its /channels/:type/connect would otherwise catch sms/outlook.
     EmailSmsModule,
+    OutlookCalendarModule,
+    SheetsModule,
+    ReviewsModule,
     MetaChannelsModule,
     LedgerModule,
     ZohoModule,

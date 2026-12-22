@@ -8,6 +8,8 @@ import { JobsService } from '../src/jobs/jobs.service';
 import { DbService } from '../src/db/db.service';
 import { ChannelsService } from '../src/channels/channels.service';
 import { EmailSmsService, smsVariables } from '../src/channels/email-sms.service';
+import { addDays, localParts, zonedTimeToUtc } from '@orbit/shared';
+import { OutlookCalendarService } from '../src/channels/outlook-calendar.service';
 import { AiService } from '../src/ai/ai.service';
 import { text } from '../src/ai/fake.provider';
 
@@ -19,6 +21,10 @@ describe('Outlook and SMS', () => {
   const realFetch = global.fetch;
   let calls: { url: string; method: string; body: any; headers: any }[] = [];
   let inbox: any[] = [];
+  let events: any[] = [];
+  let eventSeq = 0;
+  let eventGone = false;
+  let calendarDown = false;
   let a: Awaited<ReturnType<typeof onboard>>;
   const tenant = (id: string, fn: (tx: any) => Promise<any>): Promise<any> => db.withTenant(id, fn);
 
@@ -32,6 +38,9 @@ describe('Outlook and SMS', () => {
       const body = init?.body ? (typeof init.body === 'string' && init.body.startsWith('{') ? JSON.parse(init.body) : String(init.body)) : null;
       calls.push({ url: u, method: init?.method ?? 'GET', body, headers: init?.headers });
       if (u.endsWith('/oauth2/v2.0/token')) return ok({ access_token: 'MS-ACCESS', refresh_token: 'MS-REFRESH', expires_in: 3600 });
+      if (u.includes('/me/calendarView')) return calendarDown ? ok({ error: { message: 'down' } }, 503) : ok({ value: events });
+      if (u.endsWith('/me/events')) return ok({ id: `ev-${++eventSeq}` }, 201);
+      if (u.includes('/me/events/')) return eventGone ? ok({ error: { message: 'not found' } }, 404) : init.method === 'DELETE' ? new Response(null, { status: 204 }) : ok({});
       if (u.includes('/me?$select=mail')) return ok({ mail: 'Hello@WaveSpa.in' });
       if (u.includes('/mailFolders/inbox/messages')) return ok({ value: inbox });
       if (/\/me\/messages\/[^/]+$/.test(u)) return ok({});
@@ -135,5 +144,60 @@ describe('Outlook and SMS', () => {
     await jobs.runDue(Date.now(), ['powers.deliver']);
     const sent = calls.find((x) => x.url.endsWith('/sendMail'));
     expect(sent?.body.message).toMatchObject({ subject: 'A message from Wave Spa', toRecipients: [{ emailAddress: { address: 'anu@example.com' } }] });
+  });
+
+  it('Outlook Calendar: busy times block slots, and bookings are added, moved and removed there', async () => {
+    const url = new URL((await a.api.post('/channels/outlook-calendar/connect').expect(201)).body.url);
+    expect(url.searchParams.get('scope')).toContain('Calendars.ReadWrite');
+    expect(url.searchParams.get('scope')).not.toContain('Mail.');
+    const cb = await request(app.getHttpServer()).get('/powers/oauth/microsoft/callback').query({ state: url.searchParams.get('state'), code: 'c' }).expect(302);
+    expect(cb.headers.location).toMatch(/power=outlook_calendar&result=connected$/);
+    expect(calls.find((c) => c.url.endsWith('/token'))!.body).toContain('Calendars.ReadWrite');
+    const mode = () => tenant(a.businessId, (tx) => tx.one(`SELECT calendar_mode AS m FROM businesses WHERE id = app_current_business()`)).then((r) => r.m);
+    expect(await mode()).toBe('outlook');
+
+    const TZ = 'Asia/Kolkata';
+    const day = (n: number) => addDays(localParts(new Date(), TZ).date, n);
+    const at = (d: string, h: string) => zonedTimeToUtc(d, h, TZ);
+    const graphTime = (d: Date) => ({ dateTime: `${d.toISOString().slice(0, 19)}.0000000`, timeZone: 'UTC' });
+    const service = (await a.api.get('/onboarding/state').expect(200)).body.services[0];
+    const slots = async (d: string) => (await a.api.get(`/slots?serviceId=${service.id}&date=${d}&days=1`).expect(200)).body.map((s: any) => localParts(new Date(s.start), TZ).hhmm) as string[];
+    const open = await slots(day(2));
+    expect(open).toEqual(expect.arrayContaining(['11:00', '15:00']));
+    events = [
+      { id: 'own-1', showAs: 'busy', start: graphTime(at(day(3), '11:00')), end: graphTime(at(day(3), '11:30')) },
+      { id: 'own-2', showAs: 'free', start: graphTime(at(day(3), '15:00')), end: graphTime(at(day(3), '15:30')) },
+    ];
+    const blocked = await slots(day(3));
+    expect(blocked).not.toContain('11:00');
+    expect(blocked).toContain('15:00'); // "free" on Outlook does not block
+
+    // A Microsoft outage falls back to Orbit's own calendar and is shown on the Power.
+    calendarDown = true;
+    expect(await slots(day(4))).toContain('11:00');
+    calendarDown = false;
+    const power = async () => (await a.api.get('/powers')).body.find((p: any) => p.type === 'outlook_calendar').connection;
+    expect((await power()).error).toBe('sync_failed');
+
+    calls = [];
+    const bk = (await a.api.post('/bookings', { serviceId: service.id, start: at(day(2), '15:00').toISOString(), name: 'Asha', phone: '9811133377' }).expect(201)).body;
+    await jobs.runDue(Date.now(), ['powers.outlook_calendar_sync']);
+    const made = calls.find((c) => c.method === 'POST' && c.url.endsWith('/me/events'))!;
+    expect(made.body).toMatchObject({ subject: `${service.name} — Asha`, start: { dateTime: at(day(2), '15:00').toISOString().slice(0, 19), timeZone: 'UTC' } });
+    expect((await power()).error).toBeNull();
+    const eventId = () => tenant(a.businessId, (tx) => tx.one(`SELECT outlook_event_id AS id FROM bookings WHERE id = $1`, [bk.id])).then((r) => r.id);
+    expect(await eventId()).toBe('ev-1');
+
+    // Deleted by hand in Outlook: the next change adds it again.
+    eventGone = true;
+    await app.get(OutlookCalendarService).sync(a.businessId, bk.id, 'moved');
+    eventGone = false;
+    expect(await eventId()).toBe('ev-2');
+
+    await a.api.patch(`/bookings/${bk.id}`, { status: 'cancelled' }).expect(200);
+    await jobs.runDue(Date.now(), ['powers.outlook_calendar_sync']);
+    expect(calls.some((c) => c.method === 'DELETE' && c.url.endsWith('/me/events/ev-2'))).toBe(true);
+    await a.api.delete(`/powers/${(await power()).id}`).expect(200);
+    expect(await mode()).toBe('builtin');
   });
 });

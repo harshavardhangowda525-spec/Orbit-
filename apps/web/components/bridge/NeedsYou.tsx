@@ -47,12 +47,23 @@ export function NeedsYou({ cards, onDecided, onOpen, dayName, variant = 'card' }
   const countLabel = count === 0 ? t('needs.all_clear') : t('needs.decisions', { count });
 
   const [value, setValue] = useState('');
+  /** Edits to a suggested review reply, by card. */
+  const [replies, setReplies] = useState<Record<string, string>>({});
+  const replyOf = (c: Decision) => replies[c.id] ?? c.context?.suggestedReply ?? '';
+  // Only a real Google review can be posted to; its card carries the review's id.
+  const editable = (c: Decision) => c.type === 'review_reply' && !!c.context?.reviewId;
+  const replyBox = (c: Decision) => (
+    <label className="field" onPointerDown={(e) => e.stopPropagation()}>
+      <span className="small muted">{t('needs.review_reply')}</span>
+      <textarea className="input" rows={4} style={{ font: 'inherit', fontSize: 16, lineHeight: 1.45, height: 'auto', minHeight: 0, resize: 'vertical' }} maxLength={4000} value={replyOf(c)} onChange={(e) => setReplies((r) => ({ ...r, [c.id]: e.target.value }))} data-testid="review-reply" />
+    </label>
+  );
   const [done, setDone] = useState<string[]>([]);
   async function decide(c: Decision, key: string) {
     setBusy(true);
     setError(null);
     try {
-      const r = await api<{ open?: string | null }>(`/bridge/cards/${c.id}/decide`, { body: { option: key, ...(c.type === 'cash_checkin' && value ? { value } : {}) } });
+      const r = await api<{ open?: string | null }>(`/bridge/cards/${c.id}/decide`, { body: { option: key, ...(c.type === 'cash_checkin' && value ? { value } : editable(c) ? { value: replyOf(c) } : {}) } });
       setValue('');
       // Draw the tick, then let the row fold away.
       leaving.current.set(c.id, c);
@@ -134,6 +145,7 @@ export function NeedsYou({ cards, onDecided, onOpen, dayName, variant = 'card' }
                         <button className="why-link" onClick={() => openWhy(c.traceId ?? null)} data-testid="card-why">{t('why.link')}</button>
                       </div>
                       <Situation card={c} />
+                      {editable(c) && replyBox(c)}
                       {c.type === 'cash_checkin' && (
                         <label className="bill-amount" style={{ fontSize: 22 }}>
                           <span>₹</span>
@@ -142,7 +154,7 @@ export function NeedsYou({ cards, onDecided, onOpen, dayName, variant = 'card' }
                       )}
                       <div className="lq-actions">
                         {c.options.map((o) => (
-                          <button key={o.key} className={`lq-btn ${o.style === 'primary' ? 'primary' : ''}`} disabled={busy} onClick={() => decide(c, o.key)}>{t(o.label)}</button>
+                          <button key={o.key} className={`lq-btn ${o.style === 'primary' ? 'primary' : ''}`} disabled={busy || (editable(c) && o.style === 'primary' && !replyOf(c).trim())} onClick={() => decide(c, o.key)}>{t(o.label)}</button>
                         ))}
                       </div>
                       {error && <p className="error small">{error}</p>}
@@ -199,6 +211,7 @@ export function NeedsYou({ cards, onDecided, onOpen, dayName, variant = 'card' }
               <button className="why-link" style={{ marginLeft: 'auto' }} onPointerDown={(e) => e.stopPropagation()} onClick={() => openWhy(card.traceId ?? null)} data-testid="card-why">{t('why.link')}</button>
             </div>
             <Situation card={card} />
+            {editable(card) && replyBox(card)}
             {card.type === 'cash_checkin' && (
               // "How much did you take in cash today?" — type it (or say it to Ask Orbit).
               <label className="bill-amount" onPointerDown={(e) => e.stopPropagation()} style={{ fontSize: 22 }}>
@@ -208,7 +221,7 @@ export function NeedsYou({ cards, onDecided, onOpen, dayName, variant = 'card' }
             )}
             <div className="actions">
               {card.options.map((o) => (
-                <button key={o.key} className={`btn ${o.style === 'primary' ? 'primary' : ''}`} disabled={busy} onClick={() => decide(card, o.key)}>
+                <button key={o.key} className={`btn ${o.style === 'primary' ? 'primary' : ''}`} disabled={busy || (editable(card) && o.style === 'primary' && !replyOf(card).trim())} onClick={() => decide(card, o.key)}>
                   {t(o.label)}
                 </button>
               ))}
@@ -224,8 +237,8 @@ export function NeedsYou({ cards, onDecided, onOpen, dayName, variant = 'card' }
 function Situation({ card }: { card: Decision }) {
   const { t, ts } = useI18n();
   const c = card.context ?? {};
-  const preview = c.suggestedReply ?? c.draft ?? c.sample ?? c.conversation ?? null;
-  const suggestion = c.suggestion ?? (card.type === 'handover' ? t('needs.suggest.handover') : card.type === 'review_reply' ? t('needs.suggest.review') : card.type === 'discount' ? t('needs.suggest.discount') : null);
+  const preview = (c.reviewId ? null : c.suggestedReply) ?? c.draft ?? c.sample ?? c.conversation ?? null;
+  const suggestion = c.suggestion ?? (card.type === 'handover' ? t('needs.suggest.handover') : card.type === 'review_reply' && !c.reviewId ? t('needs.suggest.review') : card.type === 'discount' ? t('needs.suggest.discount') : null);
   return (
     <>
       <div className="situation">{ts(card.title)}</div>

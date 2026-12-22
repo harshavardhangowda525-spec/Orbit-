@@ -132,7 +132,7 @@ const GROUPS = ['calendar', 'messaging', 'payments', 'records', 'presence'];
 /** Powers: what each service lets Orbit do, and one tap to connect or disconnect. */
 export function PowersView({ onUpgrade }: { onUpgrade: () => void }) {
   const { t } = useI18n();
-  const { data, error, reload } = useLoad<{ type: string; group: string; available: boolean; onPlan: boolean; form: 'meta' | 'microsoft' | 'sms' | 'razorpay' | 'zoho' | 'exotel' | null; connection: { id: string; status: string; account: string | null; error: string | null; lastSyncAt: string | null } | null }[]>('/powers');
+  const { data, error, reload } = useLoad<{ type: string; group: string; available: boolean; onPlan: boolean; form: 'meta' | 'microsoft' | 'sms' | 'razorpay' | 'zoho' | 'exotel' | null; connection: { id: string; status: string; account: string | null; error: string | null; lastSyncAt: string | null; settings?: { url?: string; locations?: { name: string; title: string }[] } } | null }[]>('/powers');
   const [form, setForm] = useState<string | null>(null);
   const { data: metaSetup } = useLoad<MetaSetup>('/channels/meta/setup');
   useEffect(() => preloadMeta(metaSetup), [metaSetup]);
@@ -176,12 +176,19 @@ export function PowersView({ onUpgrade }: { onUpgrade: () => void }) {
     setBusy(type);
     setMsg(null);
     try {
-      const r = await api<{ url: string }>(type === 'outlook' ? '/channels/outlook/connect' : type === 'zoho_books' ? '/ledger/zoho/connect' : `/powers/${type}/connect`, { body: {} });
+      const r = await api<{ url: string }>(type === 'outlook' ? '/channels/outlook/connect' : type === 'outlook_calendar' ? '/channels/outlook-calendar/connect' : type === 'zoho_books' ? '/ledger/zoho/connect' : `/powers/${type}/connect`, { body: {} });
       window.location.href = r.url;
     } catch (e) {
       setMsg((e as ApiError).message);
       setBusy(null);
     }
+  };
+  const pickLocation = async (location: string) => {
+    setBusy('google_business_profile');
+    setMsg(null);
+    await api('/reviews/location', { body: { location } }).catch((e) => setMsg((e as ApiError).message));
+    setBusy(null);
+    reload();
   };
   const disconnect = async (id: string, type: string) => {
     if (!confirm(t('powers.confirm_disconnect', { power: t(`power.${type}`) }))) return;
@@ -210,6 +217,18 @@ export function PowersView({ onUpgrade }: { onUpgrade: () => void }) {
                   <div className="small muted">{t(`power.${p.type}.what`)}</div>
                   {p.connection?.account && <div className="small">{p.connection.account}</div>}
                   {p.connection?.status === 'error' && <div className="small" style={{ color: 'var(--attn-ink)' }}>{t('powers.reconnect_needed')}</div>}
+                  {p.connection?.status === 'connected' && p.connection.error === 'sync_failed' && <div className="small" style={{ color: 'var(--attn-ink)' }}>{t('powers.sync_failed')}</div>}
+                  {p.type === 'google_sheets' && p.connection?.status === 'connected' && p.connection.settings?.url?.startsWith('https://docs.google.com/') && (
+                    <a className="small" href={p.connection.settings.url} target="_blank" rel="noopener noreferrer">{t('powers.open_sheet')}</a>
+                  )}
+                  {p.type === 'google_business_profile' && p.connection?.status === 'connected' && !!p.connection.settings?.locations?.length && (
+                    <label className="field"><span className="small">{t('powers.pick_location')}</span>
+                      <select className="input" value="" disabled={busy === p.type} onChange={(e) => pickLocation(e.target.value)}>
+                        <option value="" disabled>{t('powers.pick_location.choose')}</option>
+                        {p.connection.settings.locations.map((l) => <option key={l.name} value={l.name}>{l.title}</option>)}
+                      </select>
+                    </label>
+                  )}
                 </div>
                 {p.connection?.status === 'connected' ? (
                   <button className="btn small" disabled={busy === p.type} onClick={() => disconnect(p.connection!.id, p.type)}>{t('powers.disconnect')}</button>

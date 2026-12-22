@@ -152,31 +152,34 @@ export class EmailSmsService implements OnModuleInit {
 
   // ---------- Outlook ----------
 
-  async startOutlook(t: Tenant) {
+  async startOutlook(t: Tenant, power: ms.MsPower = 'outlook') {
     if (!ms.msConfig.ready) throw badRequest('power_not_configured', 'Outlook connections are not set up on this server yet (MICROSOFT_CLIENT_ID and MICROSOFT_CLIENT_SECRET).');
-    await this.allowed(t.businessId, 'outlook');
+    await this.allowed(t.businessId, power);
     const state = randomBytes(24).toString('base64url');
-    await this.db.q(`INSERT INTO oauth_states (state, business_id, user_id, power_type, expires_at) VALUES ($1, $2, $3, 'outlook', now() + interval '10 minutes')`, [state, t.businessId, t.userId]);
-    return { url: ms.authUrl(state) };
+    await this.db.q(`INSERT INTO oauth_states (state, business_id, user_id, power_type, expires_at) VALUES ($1, $2, $3, $4, now() + interval '10 minutes')`, [state, t.businessId, t.userId, power]);
+    return { url: ms.authUrl(state, power) };
   }
 
   async finishOutlook(state: string, code: string | undefined, error: string | undefined) {
-    const s = await this.db.one(`DELETE FROM oauth_states WHERE state = $1 AND expires_at > now() AND power_type = 'outlook' RETURNING *`, [state]);
+    const s = await this.db.one(`DELETE FROM oauth_states WHERE state = $1 AND expires_at > now() AND power_type IN ('outlook', 'outlook_calendar') RETURNING *`, [state]);
     if (!s) return { ok: false, reason: 'expired' };
-    if (error || !code) return { ok: false, reason: 'declined' };
-    const tokens = await ms.exchangeCode(code);
+    const power = s.power_type as ms.MsPower;
+    if (error || !code) return { ok: false, reason: 'declined', power };
+    const tokens = await ms.exchangeCode(code, power);
     const email = await ms.mailbox(tokens.access_token).catch(() => null);
-    await this.save({ businessId: s.business_id, userId: s.user_id } as Tenant, 'outlook', email, email, tokens, {});
-    return { ok: true };
+    await this.save({ businessId: s.business_id, userId: s.user_id } as Tenant, power, email, email, tokens, {});
+    if (power === 'outlook_calendar') await this.db.withTenant(s.business_id, (tx) => tx.q(`UPDATE businesses SET calendar_mode = 'outlook' WHERE id = $1`, [s.business_id]), s.user_id);
+    return { ok: true, power };
   }
 
-  private async access(tx: Tx, conn: any): Promise<string | null> {
+  /** A valid Microsoft token for this connection (Outlook email or calendar); an expired sign-in tells the owner. */
+  async access(tx: Tx, conn: any): Promise<string | null> {
     const t = open<ms.MsTokens>(conn.encrypted_tokens);
     if (!t) return null;
     if (t.expires_at > Date.now() + 60_000) return t.access_token;
     if (!t.refresh_token) return this.broken(tx, conn);
     try {
-      const fresh = await ms.refresh(t.refresh_token);
+      const fresh = await ms.refresh(t.refresh_token, conn.power_type);
       await tx.q(`UPDATE power_connections SET encrypted_tokens = $2 WHERE id = $1`, [conn.id, seal(fresh)]);
       return fresh.access_token;
     } catch (e) {
@@ -187,7 +190,7 @@ export class EmailSmsService implements OnModuleInit {
 
   private async broken(tx: Tx, conn: any) {
     await tx.q(`UPDATE power_connections SET status = 'error', error = 'token_expired' WHERE id = $1`, [conn.id]);
-    await tx.q(`INSERT INTO notifications (user_id, type, title, link) VALUES (NULL, 'power_disconnected', $1, '/bridge?view=powers')`, [JSON.stringify({ key: 'notify.power_broken', params: { power: '@power.outlook' } })]);
+    await tx.q(`INSERT INTO notifications (user_id, type, title, link) VALUES (NULL, 'power_disconnected', $1, '/bridge?view=powers')`, [JSON.stringify({ key: 'notify.power_broken', params: { power: `@power.${conn.power_type}` } })]);
     liveToBusiness(tx, { type: 'notification.new' });
     return null;
   }
@@ -255,6 +258,12 @@ export class EmailSmsController {
   outlook(@CurrentTenant() t: Tenant) {
     return this.svc.startOutlook(t);
   }
+
+  @Roles('owner', 'manager')
+  @Post('outlook-calendar/connect')
+  outlookCalendar(@CurrentTenant() t: Tenant) {
+    return this.svc.startOutlook(t, 'outlook_calendar');
+  }
 }
 
 @Controller('powers/oauth/microsoft')
@@ -266,9 +275,9 @@ export class MicrosoftOAuthController {
   async callback(@Query('state') state: string, @Query('code') code: string | undefined, @Query('error') error: string | undefined, @Res() res: Response) {
     const r = await this.svc.finishOutlook(String(state ?? ''), code, error).catch((e) => {
       logger.error(`microsoft callback failed: ${e.message}`, e.stack, 'Channels');
-      return { ok: false, reason: 'failed' };
+      return { ok: false, reason: 'failed', power: undefined };
     });
-    const q = new URLSearchParams({ view: 'powers', power: 'outlook', result: r.ok ? 'connected' : (r as any).reason ?? 'failed' });
+    const q = new URLSearchParams({ view: 'powers', power: r.power ?? 'outlook', result: r.ok ? 'connected' : (r as any).reason ?? 'failed' });
     res.redirect(302, `${runtime.webBaseUrl}/bridge?${q}`);
   }
 }

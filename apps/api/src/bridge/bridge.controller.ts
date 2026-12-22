@@ -8,7 +8,7 @@ import { CurrentTenant, Roles, TenantGuard } from '../auth/guards';
 import type { Tenant } from '../auth/types';
 import { BridgeService } from './bridge.service';
 
-const Decide = z.object({ option: z.string().min(1).max(40), value: z.string().trim().max(60).optional() });
+const Decide = z.object({ option: z.string().min(1).max(40), value: z.string().trim().max(4000).optional() });
 const Command = z.object({
   text: z.string().trim().min(1).max(1000),
   history: z.array(z.object({ role: z.enum(['owner', 'orbit']), text: z.string().max(4000) })).max(20).default([]),

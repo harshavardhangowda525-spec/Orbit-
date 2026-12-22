@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { computePulse, localParts, type Sentence, type Weekday } from '@orbit/shared';
 import { DbService, Tx } from '../db/db.service';
+import { logger } from '../logger';
 import { badRequest, notFound } from '../common/errors';
 import { postFeed } from '../common/feed';
 import { liveToBusiness } from '../realtime/live';
@@ -10,6 +11,7 @@ import { groupFeed, type FeedItem } from './feed-group';
 import { HoldService } from '../trust/hold.service';
 import { KhataService } from '../khata/khata.service';
 import { TeachService } from '../teach/teach.service';
+import { JobsService } from '../jobs/jobs.service';
 import { ExperienceService } from '../experience/experience.service';
 
 const num = (v: unknown) => Number(v ?? 0);
@@ -20,7 +22,7 @@ export const dayPart = (hour: number): DayPart => (hour < 12 ? 'morning' : hour 
 
 @Injectable()
 export class BridgeService {
-  constructor(private readonly db: DbService, private readonly conversations: ConversationsService, private readonly usage: UsageService, private readonly hold: HoldService, private readonly khata: KhataService, private readonly teach: TeachService, private readonly experience: ExperienceService) {}
+  constructor(private readonly db: DbService, private readonly conversations: ConversationsService, private readonly usage: UsageService, private readonly hold: HoldService, private readonly khata: KhataService, private readonly teach: TeachService, private readonly experience: ExperienceService, private readonly jobs: JobsService) {}
 
   /** Everything The Bridge needs in one round trip (fast on 4G). `force` pins the briefing type (used by the briefing job). */
   async home(businessId: string, now = new Date(), force?: 'morning' | 'evening', userId?: string) {
@@ -57,7 +59,7 @@ export class BridgeService {
               WHERE status = 'paid' AND paid_at >= b.start - make_interval(days => 7 * k) AND paid_at < b.start - make_interval(days => 7 * k) + interval '1 day') AS usual_money,
            (SELECT count(*) FROM conversations WHERE status = 'waiting_staff') AS people_waiting,
            (SELECT count(*) FROM approval_cards WHERE status = 'pending') AS pending_cards,
-           (SELECT count(*) FROM reviews WHERE rating <= 2 AND replied_at IS NULL) AS bad_reviews,
+           (SELECT count(*) FROM reviews WHERE rating <= 2 AND replied_at IS NULL AND COALESCE(posted_at, created_at) > now() - interval '30 days') AS bad_reviews,
            (SELECT count(*) FROM tasks WHERE status = 'failed' AND updated_at > $1::timestamptz - interval '1 day') AS failed_tasks,
            (SELECT count(*) FROM leads, b WHERE created_at >= b.start AND created_at < b.start + interval '1 day') AS leads_today,
            (SELECT count(*) FROM leads, b WHERE created_at >= b.start - interval '1 day' AND created_at < b.start) AS leads_yesterday,
@@ -263,6 +265,11 @@ export class BridgeService {
       } else if (card.type === 'correction' && option.outcome === 'approved') {
         // The correction goes through the same Undo window.
         await this.hold.sendCorrection(tx, card, userId);
+      } else if (card.type === 'review_reply' && card.context?.reviewId && option.outcome === 'approved') {
+        // The owner's OK (with their edits) is what puts a public reply on Google; the job posts it.
+        const reply = value || card.context.suggestedReply;
+        if (!reply) throw badRequest('reply', 'Please write a reply first.');
+        tx.afterCommit(() => this.jobs.enqueue('powers.review_reply', { businessId, reviewId: card.context.reviewId, reply }).catch((e) => logger.error(`review reply not queued: ${e.message}`, e.stack, 'Bridge')));
       } else if (card.type === 'reply_review' && card.context?.conversationId) {
         // "Review before sending": Aria's draft goes out only when the owner says so.
         if (option.outcome === 'approved') await this.conversations.addMessage(tx, card.context.conversationId, { direction: 'out', sender: card.agent_key, body: card.context.draft });

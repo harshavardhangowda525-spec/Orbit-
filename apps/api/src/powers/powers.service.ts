@@ -22,7 +22,7 @@ import { metaConfig } from '../channels/meta';
 import { msConfig } from '../channels/microsoft';
 import { zohoConfig } from '../ledger/zoho';
 
-export const POWER_CATALOGUE: { type: string; group: string; oauth: 'google' | null; form?: 'meta' | 'microsoft' | 'sms' | 'razorpay' | 'zoho' | 'exotel' }[] = [
+export const POWER_CATALOGUE: { type: string; group: string; oauth: 'google' | null; form?: 'meta' | 'microsoft' | 'sms' | 'razorpay' | 'zoho' | 'exotel'; ready?: () => boolean }[] = [
   { type: 'google_calendar', group: 'calendar', oauth: 'google' },
   { type: 'gmail', group: 'messaging', oauth: 'google' },
   { type: 'whatsapp', group: 'messaging', oauth: null, form: 'meta' },
@@ -31,12 +31,22 @@ export const POWER_CATALOGUE: { type: string; group: string; oauth: 'google' | n
   { type: 'outlook', group: 'messaging', oauth: null, form: 'microsoft' },
   { type: 'sms', group: 'messaging', oauth: null, form: 'sms' },
   { type: 'phone', group: 'messaging', oauth: null, form: 'exotel' },
-  { type: 'outlook_calendar', group: 'calendar', oauth: null },
+  { type: 'outlook_calendar', group: 'calendar', oauth: null, form: 'microsoft' },
   { type: 'razorpay', group: 'payments', oauth: null, form: 'razorpay' },
-  { type: 'google_sheets', group: 'records', oauth: null },
+  { type: 'google_sheets', group: 'records', oauth: 'google' },
   { type: 'zoho_books', group: 'records', oauth: null, form: 'zoho' },
-  { type: 'google_business_profile', group: 'presence', oauth: null },
+  // Google approves each app for this API by hand; until then every call is refused, so it stays "Coming soon".
+  { type: 'google_business_profile', group: 'presence', oauth: 'google', ready: () => process.env.GOOGLE_BUSINESS_PROFILE_ENABLED === 'true' },
 ];
+
+/** What a Power needs set up on the owner's account before it counts as connected (make the sheet, find the business). */
+export type PreparePower = (o: { businessId: string; access: string; account: string | null }) => Promise<{ settings: Record<string, unknown>; label?: string | null }>;
+/** Thrown while preparing: the reason is shown to the owner (powers.result.<reason>). */
+export class PowerSetupError extends Error {
+  constructor(public reason: 'not_ready' | 'no_location') {
+    super(reason);
+  }
+}
 
 /**
  * Powers: connected services. Tokens are encrypted per business and never
@@ -45,6 +55,11 @@ export const POWER_CATALOGUE: { type: string; group: string; oauth: 'google' | n
 @Injectable()
 export class PowersService implements OnModuleInit {
   private busyCache = new Map<string, { at: number; intervals: { start: Date; end: Date }[] }>();
+  /** Google Sheets and Google Business Profile plug in here (see sheets.service.ts, reviews.service.ts). */
+  private readonly extras = new Map<string, { prepare: PreparePower; job: string }>();
+  extend(type: string, prepare: PreparePower, job: string) {
+    this.extras.set(type, { prepare, job });
+  }
 
   constructor(
     private readonly db: DbService,
@@ -57,7 +72,7 @@ export class PowersService implements OnModuleInit {
   ) {}
 
   onModuleInit() {
-    this.bookings.setBusyProvider({
+    this.bookings.addBusyProvider({
       busy: (tx, from, to) => this.calendarBusy(tx, from, to),
       onBookingChanged: (tx, bookingId, change) => {
         const businessId = tx.businessId!;
@@ -112,7 +127,7 @@ export class PowersService implements OnModuleInit {
       return {
         type: p.type,
         group: p.group,
-        available: p.form === 'meta' ? metaConfig.ready : p.form === 'microsoft' ? msConfig.ready : p.form === 'zoho' ? zohoConfig.ready : p.form === 'sms' || p.form === 'razorpay' || p.form === 'exotel' ? true : p.oauth !== null && google.googleConfigured(),
+        available: p.form === 'meta' ? metaConfig.ready : p.form === 'microsoft' ? msConfig.ready : p.form === 'zoho' ? zohoConfig.ready : p.form === 'sms' || p.form === 'razorpay' || p.form === 'exotel' ? true : p.oauth !== null && google.googleConfigured() && (p.ready?.() ?? true),
         form: p.form ?? null,
         onPlan: planAllowsPower(plan!.features, p.type),
         connection: c ? { id: c.id, status: c.status, account: c.account_label, error: c.error, scopes: c.scopes, lastSyncAt: c.last_sync_at, settings: c.settings ?? {} } : null,
@@ -123,7 +138,7 @@ export class PowersService implements OnModuleInit {
   async startConnect(t: Tenant, type: string) {
     const def = POWER_CATALOGUE.find((p) => p.type === type);
     if (!def) throw notFound();
-    if (def.oauth !== 'google') throw badRequest('power_coming_soon', 'This Power is coming soon.');
+    if (def.oauth !== 'google' || def.ready?.() === false) throw badRequest('power_coming_soon', 'This Power is coming soon.');
     if (!google.googleConfigured()) throw badRequest('power_not_configured', 'Google connections are not set up on this server yet.');
     const plan = await this.db.one<{ features: PlanFeatures }>(`SELECT p.features FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.id = $1`, [t.businessId]);
     if (!planAllowsPower(plan!.features, type)) throw badRequest('upgrade_needed', 'This Power is not on your plan. Upgrade to use it.');
@@ -140,23 +155,50 @@ export class PowersService implements OnModuleInit {
     const tokens = await google.exchangeCode(code);
     const granted = (tokens.scope ?? '').split(' ');
     const missing = google.GOOGLE_SCOPES[s.power_type].filter((x) => x.startsWith('https://') && !granted.includes(x));
+    const email = await google.userEmail(tokens.access_token).catch(() => null);
     if (missing.length) {
-      await google.revoke(tokens.access_token);
+      await this.revokeUnlessShared(email, tokens.access_token);
       return { ok: false, reason: 'permissions', power: s.power_type };
     }
-    const email = await google.userEmail(tokens.access_token).catch(() => null);
+    const extra = this.extras.get(s.power_type);
+    let prepared: Awaited<ReturnType<PreparePower>> = { settings: {} };
+    if (extra) {
+      try {
+        prepared = await extra.prepare({ businessId: s.business_id, access: tokens.access_token, account: email });
+      } catch (e) {
+        logger.warn(`${s.power_type} setup failed: ${(e as Error).message}`, 'Powers');
+        await this.revokeUnlessShared(email, tokens.access_token);
+        // 403 / 429 straight after a fresh sign-in: the API is off, or not approved, for Orbit's Google project.
+        const reason = e instanceof PowerSetupError ? e.reason : e instanceof google.GoogleError && (e.status === 403 || e.status === 429) ? 'not_ready' : 'failed';
+        return { ok: false, reason, power: s.power_type };
+      }
+    }
     await this.db.withTenant(s.business_id, async (tx) => {
       await tx.q(`UPDATE power_connections SET status = 'disconnected', encrypted_tokens = NULL WHERE power_type = $1 AND status <> 'disconnected'`, [s.power_type]);
       const c = await tx.one(
-        `INSERT INTO power_connections (power_type, account_label, external_account, encrypted_tokens, scopes, status, connected_by, token_expires_at, last_sync_at)
-         VALUES ($1, $2, $2, $3, $4, 'connected', $5, $6, now()) RETURNING id`,
-        [s.power_type, email, seal(tokens), granted, s.user_id, new Date(tokens.expires_at)],
+        `INSERT INTO power_connections (power_type, account_label, external_account, encrypted_tokens, scopes, status, connected_by, token_expires_at, last_sync_at, settings)
+         VALUES ($1, $7, $2, $3, $4, 'connected', $5, $6, now(), $8) RETURNING id`,
+        [s.power_type, email, seal(tokens), granted, s.user_id, new Date(tokens.expires_at), prepared.label ?? email, JSON.stringify(prepared.settings)],
       );
       if (s.power_type === 'google_calendar') await tx.q(`UPDATE businesses SET calendar_mode = 'google' WHERE id = $1`, [s.business_id]);
       await postFeed(tx, 'orbit', 'power_connected', { key: 'feed.orbit.power_connected', params: { power: `@power.${s.power_type}` } }, { entityType: 'power', entityId: c.id });
     }, s.user_id);
     await this.audit.write({ businessId: s.business_id, actorId: s.user_id, action: 'power.connect', entity: 'power', after: { type: s.power_type, account: email } });
+    if (extra) await this.jobs.enqueue(extra.job, { businessId: s.business_id }).catch(() => undefined);
     return { ok: true, power: s.power_type };
+  }
+
+  /**
+   * Google cancels ALL of Orbit's access for that Google account, not just one
+   * token's. So while another Power still uses the same account (in any
+   * business), the grant stays and only this Power's stored tokens are wiped.
+   */
+  private async revokeUnlessShared(account: string | null, token: string, exceptId?: string) {
+    const types = POWER_CATALOGUE.filter((p) => p.oauth === 'google').map((p) => p.type);
+    const shared = await this.db.adminTx((tx) =>
+      tx.one(`SELECT 1 FROM power_connections WHERE status = 'connected' AND power_type = ANY($1) AND id IS DISTINCT FROM $2::uuid AND ($3::text IS NULL OR external_account = $3) LIMIT 1`, [types, exceptId ?? null, account]),
+    );
+    if (!shared) await google.revoke(token);
   }
 
   async disconnect(t: Tenant, id: string) {
@@ -164,11 +206,15 @@ export class PowersService implements OnModuleInit {
     if (!conn) throw notFound();
     const isGoogle = POWER_CATALOGUE.find((p) => p.type === conn.power_type)?.oauth === 'google';
     const tokens = isGoogle ? open<google.GoogleTokens>(conn.encrypted_tokens) : null;
-    if (tokens) await google.revoke(tokens.refresh_token ?? tokens.access_token);
+    if (tokens) await this.revokeUnlessShared(conn.external_account, tokens.refresh_token ?? tokens.access_token, conn.id);
     await this.db.withTenant(t.businessId, async (tx) => {
       await tx.q(`UPDATE power_connections SET status = 'disconnected', encrypted_tokens = NULL WHERE id = $1`, [id]);
       await tx.q(`DELETE FROM channel_routes WHERE power_connection_id = $1`, [id]);
-      if (conn.power_type === 'google_calendar') await tx.q(`UPDATE businesses SET calendar_mode = 'builtin' WHERE id = $1`, [t.businessId]);
+      if (conn.power_type === 'google_calendar' || conn.power_type === 'outlook_calendar') {
+        const other = conn.power_type === 'google_calendar' ? 'outlook' : 'google';
+        const still = await tx.one(`SELECT 1 FROM power_connections WHERE power_type = $1 AND status = 'connected'`, [`${other}_calendar`]);
+        await tx.q(`UPDATE businesses SET calendar_mode = $2 WHERE id = $1`, [t.businessId, still ? other : 'builtin']);
+      }
       await postFeed(tx, 'orbit', 'power_disconnected', { key: 'feed.orbit.power_disconnected', params: { power: `@power.${conn.power_type}` } }, { entityType: 'power', entityId: id });
     }, t.userId);
     await this.audit.write({ businessId: t.businessId, actorId: t.userId, action: 'power.disconnect', entity: 'power', entityId: id });

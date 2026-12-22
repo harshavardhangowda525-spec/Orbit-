@@ -201,16 +201,31 @@ While the app is in **Development** mode only people with a role on the app can 
 **5. Each business connects**
 In Orbit: **The Bridge → Powers → WhatsApp / Instagram / Messenger → Connect**. The form explains where to find each ID and token. WhatsApp can also take an approved **message template** (body `{{1}}`) so Orbit can send reminders to customers who last wrote more than 24 hours ago.
 
-## Outlook email (Microsoft)
-One Microsoft app for all businesses; each owner then clicks **Powers → Outlook → Connect** and signs in.
+## Outlook email and calendar (Microsoft)
+One Microsoft app for all businesses; each owner then clicks **Powers → Outlook** (or **Outlook Calendar**) **→ Connect** and signs in.
 1. Go to **portal.azure.com** → **Microsoft Entra ID** → **App registrations** → **New registration**.
    - **Name:** `Orbit`
    - **Supported account types:** *Accounts in any organizational directory and personal Microsoft accounts*
    - **Redirect URI:** platform **Web**, `https://<your orbit-api address>/powers/oauth/microsoft/callback`
 2. Copy the **Application (client) ID**.
 3. **Certificates & secrets** → **New client secret** → copy its **Value**.
-4. **API permissions** → **Add a permission** → **Microsoft Graph** → **Delegated**: `offline_access`, `User.Read`, `Mail.ReadWrite`, `Mail.Send`.
+4. **API permissions** → **Add a permission** → **Microsoft Graph** → **Delegated**: `offline_access`, `User.Read`, `Mail.ReadWrite`, `Mail.Send`, `Calendars.ReadWrite`.
 5. Render → orbit-api → Environment: `MICROSOFT_CLIENT_ID`, `MICROSOFT_CLIENT_SECRET`, `MICROSOFT_REDIRECT_URI` (the redirect URI from step 1).
+
+## Google Sheets
+Uses the same Google OAuth client as Gmail and Google Calendar.
+1. **console.cloud.google.com** → **APIs & Services** → enable **Google Sheets API**.
+2. **Google Auth Platform → Data Access**: add the scope `https://www.googleapis.com/auth/drive.file`. Orbit can only see the one sheet it makes.
+
+Orbit rewrites the **Customers**, **Bookings** and **Sales** tabs (newest 5,000 rows each) when something changes, checked every 10 minutes. It is a copy: edits made in those tabs are not read back and will be overwritten.
+
+## Google Business Profile (reviews)
+Google approves each app by hand before these APIs work. Until then the Power shows **Coming soon**.
+1. Request access in Google's Business Profile API documentation (**Prerequisites → Request access**), from the same Google Cloud project.
+2. Once approved, enable **My Business Account Management API**, **My Business Business Information API** and **Google My Business API**, and add the scope `https://www.googleapis.com/auth/business.manage` in **Data Access**.
+3. Render → orbit-api → Environment: `GOOGLE_BUSINESS_PROFILE_ENABLED` = `true`.
+
+New reviews arrive about every 15 minutes with a drafted reply. Nothing is posted until the owner taps **Post**.
 
 ## Zoho Books (accounting sync)
 One Zoho app for all businesses; each owner clicks **Powers → Zoho Books → Connect**.
