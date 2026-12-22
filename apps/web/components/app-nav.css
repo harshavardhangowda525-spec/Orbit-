@@ -244,7 +244,7 @@
   .more-card .more-notes { background: rgba(255, 255, 255, 0.66); }
   .sky-dark .more-card .more-notes { background: rgba(255, 255, 255, 0.08); }
   /* This look has no blur, so the panel is solid. */
-  .sky-flat .more-card { background: #fff; }
+  .sky-flat .more-sheet .more-card { background: #fff; }
   .sky-dark .more-card { background: linear-gradient(165deg, rgba(58, 50, 128, 0.72), rgba(18, 15, 50, 0.78)); border-color: rgba(255, 255, 255, 0.16); box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.2), 0 30px 70px -20px rgba(0, 0, 0, 0.7); }
   .sky-dark .more-sheet .more-card .more-item { background: none; }
   .sky-dark .more-sheet .more-card .more-item[aria-current='page'] { background: rgba(255, 255, 255, 0.16); box-shadow: none; color: #fff; }
