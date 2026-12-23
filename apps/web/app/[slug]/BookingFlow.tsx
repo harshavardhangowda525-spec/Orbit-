@@ -66,7 +66,7 @@ export function BookingFlow({ slug, services, currency, timezone, lang, business
     const res = await fetch(`${apiUrl()}/public/businesses/${slug}/bookings`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ serviceId: svc.id, staffId: slot.staffId, start: slot.start, name, phone }),
+      body: JSON.stringify({ serviceId: svc.id, staffId: slot.staffId, start: slot.start, name, phone, ref: new URLSearchParams(location.search).get('p') ?? undefined }),
     });
     const data = await res.json().catch(() => ({}));
     setBusy(false);

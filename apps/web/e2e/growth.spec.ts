@@ -105,7 +105,12 @@ test('Team: the owner makes a WhatsApp invite link; the person joins and gets th
   await staff.goto(new URL(link).pathname);
   await expect(staff.getByTestId('join-page')).toContainText('Join Glow Studio on Orbit');
   await staff.getByTestId('join-signin').click();
-  await staff.getByRole('tab', { name: 'Create account' }).click();
+  // This is a full page load: a tap before the page is ready does nothing, so tap until the tab has switched.
+  const signUp = staff.getByRole('tab', { name: 'Create account' });
+  await expect(async () => {
+    await signUp.click();
+    await expect(signUp).toHaveAttribute('aria-selected', 'true', { timeout: 500 });
+  }).toPass();
   await staff.getByLabel('Email address').fill(`staff-${Date.now()}@example.com`);
   await staff.getByLabel('Password').fill('test-password-123');
   await staff.getByRole('button', { name: 'Create account', exact: true }).click();

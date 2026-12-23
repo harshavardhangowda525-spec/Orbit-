@@ -78,6 +78,9 @@ export class MetaChannelsService implements OnModuleInit {
     private readonly stt: TranscribeService,
   ) {}
 
+  /** Set by Muse: saves a photo the owner sent for their posts. Returns the reply (empty: already saved), or null when it is not for Muse. */
+  onOwnerPhoto?: (tx: Tx, p: { userId: string; sourceId: string; mime: string; data: Buffer }) => Promise<string | null>;
+
   onModuleInit() {
     for (const ch of meta.META_CHANNELS) this.channels.registerSender(ch, (tx, m) => this.send(tx, m));
     // Orbit starting a WhatsApp conversation (reminders, follow-ups, the owner asking Orbit to message someone).
@@ -276,6 +279,23 @@ export class MetaChannelsService implements OnModuleInit {
       if (!conn) return null;
       const channelMessageId = `${PREFIX[m.channel]}:${m.messageId}`;
       if (await tx.one(`SELECT 1 FROM messages WHERE channel_message_id = $1`, [channelMessageId])) return null; // Meta retries; never twice.
+
+      // The owner sending their own business a photo: it is for posts, not a customer's message.
+      if (m.image && this.onOwnerPhoto) {
+        const owner = await tx.one<{ id: string }>(
+          `SELECT u.id FROM memberships mb JOIN users u ON u.id = mb.user_id WHERE mb.business_id = app_current_business() AND mb.status = 'active' AND mb.role IN ('owner', 'manager') AND u.phone = $1`,
+          [`+${m.from.replace(/\D/g, '')}`],
+        );
+        const creds = owner ? open<Creds>(conn.encrypted_tokens) : null;
+        if (owner && creds) {
+          const media = await meta.downloadMedia(m.image, creds.token);
+          const reply = await this.onOwnerPhoto(tx, { userId: owner.id, sourceId: channelMessageId, mime: media.mime, data: media.data });
+          if (reply !== null) {
+            if (reply) tx.afterCommit(() => meta.sendWhatsAppText(creds.accountId, creds.token, m.from, reply).catch((e) => logger.warn(`photo reply not sent: ${e.message}`, 'Channels')));
+            return null;
+          }
+        }
+      }
 
       // A voice note: kept as audio, understood as text (the transcript is what Aria reads).
       let voice: Record<string, unknown> | null = null;

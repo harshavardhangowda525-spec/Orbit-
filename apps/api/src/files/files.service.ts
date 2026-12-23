@@ -7,7 +7,7 @@ import type { Tenant } from '../auth/types';
 import { badRequest, notFound } from '../common/errors';
 import { logger } from '../logger';
 
-export const FILE_PURPOSES = ['price_list', 'card', 'hours', 'bill', 'settlement', 'voice'] as const;
+export const FILE_PURPOSES = ['price_list', 'card', 'hours', 'bill', 'settlement', 'voice', 'post_photo', 'post_picture'] as const;
 export type FilePurpose = (typeof FILE_PURPOSES)[number];
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_FILES = 5;

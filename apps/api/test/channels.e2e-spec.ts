@@ -139,6 +139,23 @@ describe('Meta channels (WhatsApp, Messenger, Instagram)', () => {
     expect(n.n).toBe(1);
   });
 
+  it('a photo from the owner on WhatsApp is saved for Muse, once; the same photo from a customer is not', async () => {
+    await upgrade(app, a.businessId);
+    await tenant(a.businessId, (tx) => tx.q(`UPDATE agents SET enabled = true WHERE agent_key = 'muse'`));
+    await db.adminTx((tx) => tx.q(`UPDATE users SET phone = '+919845011223' WHERE id = $1`, [a.owner.userId]));
+    const photo = (id: string, from: string) => ({
+      object: 'whatsapp_business_account',
+      entry: [{ id: 'waba', changes: [{ field: 'messages', value: { messaging_product: 'whatsapp', metadata: { phone_number_id: '1110001' }, contacts: [{ wa_id: from, profile: { name: 'X' } }], messages: [{ from, id, timestamp: String(Math.floor(Date.now() / 1000)), type: 'image', image: { id: 'MEDIA9', mime_type: 'image/jpeg' } }] } }] }],
+    });
+    const count = () => tenant(a.businessId, async (tx) => (await tx.one(`SELECT (SELECT count(*)::int FROM muse_photos) AS photos, (SELECT count(*)::int FROM conversations) AS chats`)));
+    const before = await count();
+    await hook(photo('wamid.p1', '919845011223')).expect(200);
+    await hook(photo('wamid.p1', '919845011223')).expect(200);
+    expect(await count()).toEqual({ photos: before.photos + 1, chats: before.chats });
+    await hook(photo('wamid.p2', '919845099887')).expect(200);
+    expect((await count()).photos).toBe(before.photos + 1);
+  });
+
   describe('voice notes', () => {
     const voice = (id: string, from: string, media: string) => ({
       object: 'whatsapp_business_account',

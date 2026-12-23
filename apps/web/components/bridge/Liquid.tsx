@@ -13,12 +13,12 @@ import { AGENT_INITIAL } from './Hero';
 
 /** Each agent's own colour (Liquid). */
 export const AGENT_COLOR: Record<string, string> = {
-  orbit: '#0B0B0F', aria: '#0A64FF', nudge: '#F26B1D', ledger: '#1E9E5A', vox: '#6B3FD9', spark: '#E8467C', khata: '#3C3C43',
+  orbit: '#0B0B0F', aria: '#0A64FF', nudge: '#F26B1D', ledger: '#1E9E5A', vox: '#6B3FD9', spark: '#E8467C', muse: '#0B7A75', khata: '#3C3C43',
 };
 /** A light tint of each agent's colour, for icon tiles and avatars. */
 export const AGENT_TINT: Record<string, [string, string]> = {
   orbit: ['#E4E5EB', '#3C3C43'], aria: ['#E1ECFF', '#0A64FF'], nudge: ['#FFE8DA', '#D9480F'], ledger: ['#DDF5E8', '#1E9E5A'],
-  vox: ['#EEE6FF', '#6B3FD9'], spark: ['#FFE3EC', '#C2185B'], khata: ['#E4E5EB', '#3C3C43'],
+  vox: ['#EEE6FF', '#6B3FD9'], spark: ['#FFE3EC', '#C2185B'], muse: ['#D9F0EE', '#0B7A75'], khata: ['#E4E5EB', '#3C3C43'],
 };
 
 /** A big page title (34px) with the owner's avatar on the right, as on every tab. */

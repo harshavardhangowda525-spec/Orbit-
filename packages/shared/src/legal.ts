@@ -33,7 +33,7 @@ export const TERMS_SECTIONS: TermsSection[] = [
     id: "crew",
     title: "What Orbit and the Crew do",
     paras: [
-      "Orbit’s Crew (Orbit, Aria, Vox, Nudge, Ledger, Spark, Khata) uses AI to reply to your customers, book appointments, send reminders, prepare invoices and file bills for you, based on the information and rules you give it.",
+      "Orbit’s Crew (Orbit, Aria, Vox, Nudge, Ledger, Spark, Muse, Khata) uses AI to reply to your customers, book appointments, send reminders, prepare invoices, prepare social media posts for you to approve and file bills for you, based on the information and rules you give it.",
       "AI can make mistakes. Messages, bookings, prices and invoices the Crew sends are sent in your business’s name and you are responsible for them. Check what the Crew shows you, keep your prices, hours and policies up to date, and use the approval settings for anything you want to see first. You can undo many actions within the time shown in the app.",
       "The Crew does not give legal, tax, medical or financial advice. GST and accounting figures are prepared for you to check; confirm them with your accountant before filing.",
     ],

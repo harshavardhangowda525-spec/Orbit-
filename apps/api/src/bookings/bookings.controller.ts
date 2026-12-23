@@ -25,6 +25,7 @@ const Create = z.object({
   email: z.string().email().max(120).nullable().optional(),
   note: z.string().max(500).nullable().optional(),
 });
+const PublicCreate = Create.extend({ ref: z.string().regex(/^[a-z0-9]{1,16}$/).optional().catch(undefined) });
 const Change = z.object({
   start: z.string().datetime({ offset: true }).optional(),
   staffId: z.string().uuid().nullable().optional(),
@@ -118,10 +119,15 @@ export class PublicBookingController {
   @Public()
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @Post('businesses/:slug/bookings')
-  async book(@Param('slug') slug: string, @Body(new ZodPipe(Create)) b: z.infer<typeof Create>) {
+  async book(@Param('slug') slug: string, @Body(new ZodPipe(PublicCreate)) b: z.infer<typeof PublicCreate>) {
     const id = await this.businessId(slug);
     return this.db.withTenant(id, async (tx) => {
       const r = await this.bookings.create(tx, { serviceId: b.serviceId, staffId: b.staffId, start: new Date(b.start), customer: { name: b.name, phone: b.phone, email: b.email }, source: 'booking_page', note: b.note });
+      // The customer came from one of Muse's posts. "ig" is the one link in the Instagram bio: it counts for the latest post there.
+      if (b.ref) await tx.q(
+        `UPDATE bookings SET post_id = (SELECT id FROM muse_posts WHERE status = 'posted' AND (code = $2 OR ($2 = 'ig' AND posted_at > now() - interval '14 days' AND (delivery->'instagram'->>'state' = 'posted' OR delivery ? 'self'))) ORDER BY posted_at DESC LIMIT 1) WHERE id = $1`,
+        [r.booking.id, b.ref],
+      );
       return { id: r.booking.id, start: r.booking.start_at, end: r.booking.end_at, service: r.service.name, staff: r.staffName, manageUrl: r.manageUrl, status: r.booking.status, deposit: r.deposit };
     });
   }

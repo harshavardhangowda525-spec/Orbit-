@@ -554,7 +554,7 @@ export class ExperienceService {
         return p ? { code: p.code, name: p.name } : { code: 'pro', name: 'Pro' };
       };
       const cur = biz.currency;
-      if (['vox', 'spark', 'nudge', 'ledger'].includes(feature)) {
+      if (['vox', 'spark', 'nudge', 'ledger', 'muse'].includes(feature)) {
         const plan = agentPlan(feature);
         const count = feature === 'vox' ? num(stats?.week_bookings) : feature === 'spark' ? num(stats?.customers) : feature === 'nudge' ? num(stats?.upcoming_bookings) : num(stats?.services);
         return {

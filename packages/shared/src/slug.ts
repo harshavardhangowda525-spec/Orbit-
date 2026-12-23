@@ -12,4 +12,4 @@ export function slugify(name: string): string {
   return s || 'business';
 }
 
-export const RESERVED_SLUGS = new Set(['admin', 'api', 'app', 'login', 'bridge', 'onboarding', 'inbox', 'manage', 'b', 'www', 'orbit', 'help', 'support', 'static', 'widget', 'icons', 'ws']);
+export const RESERVED_SLUGS = new Set(['admin', 'api', 'app', 'login', 'bridge', 'onboarding', 'inbox', 'manage', 'b', 'www', 'orbit', 'help', 'support', 'static', 'widget', 'icons', 'ws', 'muse', 'account', 'agree', 'books', 'chat', 'connect', 'devices', 'join', 'link', 'pc', 'print', 'privacy', 'terms']);

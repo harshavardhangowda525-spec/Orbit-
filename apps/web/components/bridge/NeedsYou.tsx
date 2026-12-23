@@ -126,7 +126,7 @@ export function NeedsYou({ cards, onDecided, onOpen, dayName, variant = 'card' }
               const who = (typeof p.customer === 'string' && !p.customer.startsWith('~') ? p.customer : typeof ctx.customerName === 'string' ? ctx.customerName : undefined) as string | undefined;
               const [bg, fg] = c.type === 'review_reply' ? ['#FFE8DA', '#D9480F'] : who ? ['#E1ECFF', '#0A64FF'] : ['#E4E5EB', '#3C3C43'];
               const mark = c.type === 'review_reply' ? '★' : (who?.trim()[0] ?? c.agentName[0] ?? '•').toUpperCase();
-              const sub = (ctx.suggestion as string | undefined) ?? (c.type === 'handover' ? t('needs.suggest.handover') : c.type === 'review_reply' ? t('needs.suggest.review') : c.type === 'discount' ? t('needs.suggest.discount') : c.agentName);
+              const sub = (ctx.suggestion as string | undefined) ?? (c.type === 'handover' ? t('needs.suggest.handover') : c.type === 'review_reply' ? t('needs.suggest.review') : c.type === 'muse_posts' ? t('needs.suggest.muse') : c.type === 'discount' ? t('needs.suggest.discount') : c.agentName);
               return (
                 <Collapse key={c.id} className="mk-c">
                 <article className={`lq-need ${isOpen ? 'decision open' : ''} ${done.includes(c.id) ? 'mk-done' : ''}`} data-card-type={c.type}>
@@ -238,7 +238,7 @@ function Situation({ card }: { card: Decision }) {
   const { t, ts } = useI18n();
   const c = card.context ?? {};
   const preview = (c.reviewId ? null : c.suggestedReply) ?? c.draft ?? c.sample ?? c.conversation ?? null;
-  const suggestion = c.suggestion ?? (card.type === 'handover' ? t('needs.suggest.handover') : card.type === 'review_reply' && !c.reviewId ? t('needs.suggest.review') : card.type === 'discount' ? t('needs.suggest.discount') : null);
+  const suggestion = c.suggestion ?? (card.type === 'handover' ? t('needs.suggest.handover') : card.type === 'review_reply' && !c.reviewId ? t('needs.suggest.review') : card.type === 'muse_posts' ? t('needs.suggest.muse') : card.type === 'discount' ? t('needs.suggest.discount') : null);
   return (
     <>
       <div className="situation">{ts(card.title)}</div>

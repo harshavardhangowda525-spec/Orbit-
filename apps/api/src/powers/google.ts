@@ -125,6 +125,15 @@ export interface GoogleReview {
 const REVIEWS = 'https://mybusiness.googleapis.com/v4';
 /** Google Business Profile. Google must first approve Orbit's Google Cloud project for these APIs. */
 export const profile = {
+  /** A post on the business's Google listing, with a Book button. */
+  async post(access: string, location: string, p: { text: string; language: string; image: string; url: string }): Promise<{ name: string; url: string | null }> {
+    const d = await call(`https://mybusiness.googleapis.com/v4/${location}/localPosts`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${access}` },
+      json: { languageCode: p.language, summary: p.text.slice(0, 1500), topicType: 'STANDARD', callToAction: { actionType: 'BOOK', url: p.url }, media: [{ mediaFormat: 'PHOTO', sourceUrl: p.image }] },
+    });
+    return { name: String(d.name ?? ''), url: d.searchUrl ?? null };
+  },
   /** Every place this Google account manages (first 100 per account). `name` is "accounts/1/locations/2". */
   async locations(access: string): Promise<{ name: string; title: string }[]> {
     const accounts = ((await call('https://mybusinessaccountmanagement.googleapis.com/v1/accounts', { headers: auth(access) })).accounts ?? []) as { name: string }[];

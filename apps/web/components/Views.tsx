@@ -71,7 +71,7 @@ export function CrewView({ data, selected, onSelect, highlight, onUpgrade, owner
         }}
         isLive={(agent) => data.ticker.some((x) => x.agent === agent && x.live)}
         locked={(agent) => t('crew.unlock_on', { plan: ['vox', 'spark'].includes(agent) ? 'Pro' : 'Plus' })}
-        onUnlock={(agent) => (['vox', 'spark', 'nudge', 'ledger'].includes(agent) ? setPreviewAgent(agent) : onUpgrade?.())}
+        onUnlock={(agent) => (['vox', 'spark', 'nudge', 'ledger', 'muse'].includes(agent) ? setPreviewAgent(agent) : onUpgrade?.())}
       />
       <div className="card">
         <div className="row between" style={{ marginBottom: 8 }}>
@@ -79,12 +79,13 @@ export function CrewView({ data, selected, onSelect, highlight, onUpgrade, owner
             <AgentDot agent={sel} avatarStyle={avatarStyle} />
             <b>{data.crew.find((c) => c.agent === sel)?.name}</b>
           </div>
-          {!data.crew.find((c) => c.agent === sel)?.enabled && ['vox', 'spark', 'nudge', 'ledger'].includes(sel) && (
+          {!data.crew.find((c) => c.agent === sel)?.enabled && ['vox', 'spark', 'nudge', 'ledger', 'muse'].includes(sel) && (
             <button type="button" className="btn small" onClick={() => setPreviewAgent(sel)} data-testid="crew-preview-btn">
               {t('exp.see_preview')}
             </button>
           )}
         </div>
+        {sel === 'muse' && data.crew.find((c) => c.agent === 'muse')?.enabled && <Link className="btn small" href="/muse" data-testid="see-posts">{t('muse.see_posts')}</Link>}
         <ul className="feed2">
           {data.feed.filter((g) => g.agent === sel).slice(0, 8).map((g) => (
             <li key={g.id} className="small">{ts(g.sentence)} <span className="muted">· {timeAgo(g.at, t)}</span></li>

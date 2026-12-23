@@ -15,7 +15,7 @@ import { JobsService } from '../jobs/jobs.service';
 import { logger } from '../logger';
 import { PowersModule, PowersService } from '../powers/powers.service';
 
-const EXPORT_TABLES = ['business_profiles', 'services', 'staff', 'customers', 'leads', 'conversations', 'messages', 'calls', 'bookings', 'invoices', 'payments', 'reviews', 'knowledge_items'];
+const EXPORT_TABLES = ['business_profiles', 'services', 'staff', 'customers', 'leads', 'conversations', 'messages', 'calls', 'bookings', 'invoices', 'payments', 'reviews', 'knowledge_items', 'muse_posts'];
 
 /**
  * The owner's own account: a copy of their data, and deleting everything.

@@ -48,7 +48,7 @@ export class MetaError extends Error {
   }
 }
 
-async function graph(path: string, token: string, init: { method?: string; body?: unknown } = {}) {
+export async function graph(path: string, token: string, init: { method?: string; body?: unknown } = {}) {
   const res = await fetch(`${metaConfig.graph}${path}`, {
     method: init.method ?? (init.body ? 'POST' : 'GET'),
     headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
@@ -226,6 +226,8 @@ export interface Inbound {
   at: Date;
   /** A voice note: WhatsApp gives a media id, Messenger/Instagram a URL. */
   audio?: { mediaId?: string; url?: string; mime?: string | null };
+  /** A WhatsApp photo (an owner can send photos for posts). */
+  image?: { mediaId: string; mime: string | null };
 }
 
 export interface StatusUpdate {
@@ -265,7 +267,8 @@ export function parseWebhook(body: any): { messages: Inbound[]; statuses: Status
           const text = whatsappText(m).trim();
           if (!m.id || !m.from || !text) continue;
           const audio = m.type === 'audio' && m.audio?.id ? { mediaId: String(m.audio.id), mime: m.audio.mime_type ?? null } : undefined;
-          messages.push({ channel: 'whatsapp', accountId, from: String(m.from), name: names.get(String(m.from)) ?? null, messageId: String(m.id), text, at: new Date(Number(m.timestamp) * 1000 || Date.now()), ...(audio ? { audio } : {}) });
+          const image = m.type === 'image' && m.image?.id ? { mediaId: String(m.image.id), mime: m.image.mime_type ?? null } : undefined;
+          messages.push({ channel: 'whatsapp', accountId, from: String(m.from), name: names.get(String(m.from)) ?? null, messageId: String(m.id), text, at: new Date(Number(m.timestamp) * 1000 || Date.now()), ...(audio ? { audio } : {}), ...(image ? { image } : {}) });
         }
         for (const s of v.statuses ?? []) {
           if (!['sent', 'delivered', 'read', 'failed'].includes(s.status)) continue;

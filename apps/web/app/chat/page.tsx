@@ -19,7 +19,7 @@ import type { Decision } from '@/components/bridge/NeedsYou';
 import '@/components/khata/khata.css';
 
 /** Each Crew member's colour: the moon around the mascot and their dot. */
-const COLOR: Record<string, string> = { orbit: '#0B0B0F', aria: '#0A64FF', nudge: '#F26B1D', khata: '#3C3C43', vox: '#6B3FD9', ledger: '#1E9E5A', spark: '#E8467C' };
+const COLOR: Record<string, string> = { orbit: '#0B0B0F', aria: '#0A64FF', nudge: '#F26B1D', khata: '#3C3C43', vox: '#6B3FD9', ledger: '#1E9E5A', spark: '#E8467C', muse: '#0B7A75' };
 const moonOf = (agent: string) => (agent === 'orbit' ? '#1E9E5A' : COLOR[agent] ?? '#1E9E5A');
 const LONG = 450;
 const WORD_MS = 38;

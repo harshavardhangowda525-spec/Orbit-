@@ -270,6 +270,8 @@ export class BridgeService {
         const reply = value || card.context.suggestedReply;
         if (!reply) throw badRequest('reply', 'Please write a reply first.');
         tx.afterCommit(() => this.jobs.enqueue('powers.review_reply', { businessId, reviewId: card.context.reviewId, reply }).catch((e) => logger.error(`review reply not queued: ${e.message}`, e.stack, 'Bridge')));
+      } else if (card.type === 'muse_posts') {
+        if (option.outcome === 'approved') open = '/muse/review';
       } else if (card.type === 'reply_review' && card.context?.conversationId) {
         // "Review before sending": Aria's draft goes out only when the owner says so.
         if (option.outcome === 'approved') await this.conversations.addMessage(tx, card.context.conversationId, { direction: 'out', sender: card.agent_key, body: card.context.draft });
@@ -283,7 +285,7 @@ export class BridgeService {
         );
       }
       const agent = await tx.one(`SELECT display_name FROM agents WHERE agent_key = $1`, [card.agent_key]);
-      if (!String(card.type).startsWith('limit_') && card.type !== 'cash_checkin') await postFeed(tx, 'orbit', `card_${option.outcome}`, { key: `feed.orbit.card_${option.outcome}`, params: { agent: agent?.display_name ?? card.agent_key } }, { entityType: 'approval_card', entityId: cardId });
+      if (!String(card.type).startsWith('limit_') && card.type !== 'cash_checkin' && card.type !== 'muse_posts') await postFeed(tx, 'orbit', `card_${option.outcome}`, { key: `feed.orbit.card_${option.outcome}`, params: { agent: agent?.display_name ?? card.agent_key } }, { entityType: 'approval_card', entityId: cardId });
       liveToBusiness(tx, { type: 'card.decided', data: { id: cardId } });
       return { ok: true, status: option.outcome, open };
     }, userId);

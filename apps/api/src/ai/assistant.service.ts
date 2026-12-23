@@ -32,6 +32,7 @@ const AGENT_ROLE: Record<string, string> = {
   khata: 'keeps the books, bills and expenses',
   vox: 'answers the phone',
   spark: 'runs offers and campaigns',
+  muse: 'prepares social media posts for the owner to approve',
 };
 
 export interface AssistantInput {

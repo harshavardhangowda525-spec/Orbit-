@@ -49,6 +49,7 @@ export function formatDate(lang: string, iso: string | Date, timeZone?: string):
  *   "~m:<CUR>:<amount>" -> money, e.g. "₹2,400"
  *   "~d:<ISO time>"     -> local date, e.g. "14 Nov"
  *   "~mo:<YYYY-MM>"     -> month name, e.g. "October"
+ *   "~wd:<YYYY-MM-DD>"  -> weekday, e.g. "Thursday"
  */
 export function formatParam(lang: string, v: string | number, opts: FormatOptions): string {
   if (typeof v !== 'string') return new Intl.NumberFormat(localeFor(lang)).format(v);
@@ -56,6 +57,7 @@ export function formatParam(lang: string, v: string | number, opts: FormatOption
   if (v.startsWith('~t:')) return formatTime(lang, v.slice(3), opts.timeZone);
   if (v.startsWith('~d:')) return formatDate(lang, v.slice(3), opts.timeZone);
   if (v.startsWith('~mo:')) return new Intl.DateTimeFormat(localeFor(lang), { month: 'long', timeZone: 'UTC' }).format(new Date(`${v.slice(4)}-15T00:00:00Z`));
+  if (v.startsWith('~wd:')) return new Intl.DateTimeFormat(localeFor(lang), { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${v.slice(4)}T12:00:00Z`));
   if (v.startsWith('~m:')) {
     const [, cur, amt] = v.split(':');
     return formatMoney(lang, cur, Number(amt));

@@ -85,6 +85,7 @@ const crewDefaults: BusinessTemplate['agentSettings'] = {
   ledger: { enabled: true },
   vox: { enabled: false },
   spark: { enabled: false },
+  muse: { enabled: true },
 };
 
 export const TEMPLATES: Record<BusinessType, BusinessTemplate> = {

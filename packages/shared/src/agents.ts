@@ -86,8 +86,16 @@ export const AGENTS: Record<AgentKey, AgentDef> = {
     displayName: 'Spark',
     roleKey: 'agent.spark.role',
     personality: 'energetic',
-    tools: ['draft_post', 'schedule_post', 'build_segment', 'create_campaign', 'create_offer', 'read_ad_leads', 'request_task'],
-    powers: ['instagram', 'facebook', 'google_business_profile', 'youtube', 'linkedin', 'meta_ads', 'google_ads', 'whatsapp', 'gmail'],
+    tools: ['build_segment', 'create_campaign', 'create_offer', 'read_ad_leads', 'request_task'],
+    powers: ['meta_ads', 'google_ads', 'whatsapp', 'gmail'],
+  },
+  muse: {
+    key: 'muse',
+    displayName: 'Muse',
+    roleKey: 'agent.muse.role',
+    personality: 'friendly',
+    tools: ['draft_post', 'schedule_post', 'read_post_results', 'request_task'],
+    powers: ['instagram', 'messenger', 'google_business_profile'],
   },
   khata: {
     key: 'khata',

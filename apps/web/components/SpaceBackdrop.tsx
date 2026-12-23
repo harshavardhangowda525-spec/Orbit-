@@ -24,6 +24,7 @@ const MOONS = [
   { agent: 'nudge', lap: 34, r: 58, delay: -26 },
   { agent: 'ledger', lap: 26, r: 46, delay: -13 },
   { agent: 'spark', lap: 44, r: 70, delay: -20 },
+  { agent: 'muse', lap: 44, r: 70, delay: -42 },
 ];
 
 export function SpaceBackdrop({ variant = 'login' }: { variant?: 'login' | 'app' }) {

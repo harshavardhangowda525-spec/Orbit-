@@ -24,6 +24,7 @@ import { EmailSmsModule } from './channels/email-sms.service';
 import { OutlookCalendarModule } from './channels/outlook-calendar.service';
 import { SheetsModule } from './powers/sheets.service';
 import { ReviewsModule } from './powers/reviews.service';
+import { MuseModule } from './muse/muse.controller';
 import { LedgerModule } from './ledger/ledger.service';
 import { ZohoModule } from './ledger/zoho.service';
 import { BillingModule } from './billing/billing.service';
@@ -81,6 +82,7 @@ class HealthController {
     SheetsModule,
     ReviewsModule,
     MetaChannelsModule,
+    MuseModule,
     LedgerModule,
     ZohoModule,
     BillingModule,

@@ -11,7 +11,7 @@ import { Businesses } from './businesses';
 import { Switches } from './switches';
 import { AdminBell, AdminGate, adminSignOut, Approvals, Budgets, Coupons, Messaging, Overview, PlanPreview, Reports, Settings, Subscriptions, Team } from './centre';
 
-const AGENT_KEYS = ['orbit', 'aria', 'vox', 'nudge', 'ledger', 'spark'] as const;
+const AGENT_KEYS = ['orbit', 'aria', 'vox', 'nudge', 'ledger', 'spark', 'muse', 'khata'] as const;
 const LIMIT_FIELDS: { key: string; label: string; nullable: boolean }[] = [
   { key: 'aiConversationsPerMonth', label: 'AI conversations / month', nullable: true },
   { key: 'aiConversationsPerDay', label: 'AI conversations / day (empty on paid = 3× daily share)', nullable: true },
@@ -23,6 +23,7 @@ const LIMIT_FIELDS: { key: string; label: string; nullable: boolean }[] = [
   { key: 'callMinutesPerMonth', label: 'Call minutes / month', nullable: false },
   { key: 'tasksPerMonth', label: 'Tasks / month', nullable: true },
   { key: 'campaignsPerMonth', label: 'Campaigns / month', nullable: true },
+  { key: 'postsPerMonth', label: 'Social posts / month (Muse)', nullable: true },
   { key: 'storageMb', label: 'Storage (MB)', nullable: false },
 ];
 const FEATURE_FLAGS: [string, string][] = [

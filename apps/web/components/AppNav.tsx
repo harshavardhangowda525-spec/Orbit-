@@ -17,12 +17,13 @@ import { BendGlass, type BendHandle } from '@/components/premium/BendGlass';
 import './app-nav.css';
 import type { View } from '@/lib/bridge-types';
 
-export type NavKey = View | 'inbox' | 'chat';
+export type NavKey = View | 'inbox' | 'chat' | 'posts';
 
 const ICONS: Record<NavKey, React.ReactNode> = {
   today: <path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10" />,
   chat: <><path d="M4.5 18.5V7a3 3 0 0 1 3-3h9a3 3 0 0 1 3 3v6.5a3 3 0 0 1-3 3H9z" /><circle cx="9.5" cy="10.3" r=".9" fill="currentColor" /><circle cx="14.5" cy="10.3" r=".9" fill="currentColor" /></>,
   inbox: <path d="M4 13.5 6.5 5h11L20 13.5M4 13.5V19h16v-5.5M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20" />,
+  posts: <><rect x="4" y="4" width="16" height="16" rx="4" /><path d="m4.5 16 4.5-4.5 4 4 2.5-2.5 4 4" /><circle cx="15" cy="8.8" r="1.4" /></>,
   people: <><circle cx="9" cy="9" r="3.2" /><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5" /><circle cx="17" cy="9.5" r="2.4" /><path d="M16 14.6c2.3.1 3.9 1.5 4.5 4.4" /></>,
   money: <path d="M3 6.5h18v11H3zM12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 1 0 0-5.2M6.5 9.5v5M17.5 9.5v5" />,
   crew: <path d="M12 9.6a2.4 2.4 0 1 0 0 4.8 2.4 2.4 0 1 0 0-4.8M3.5 12a8.5 8.5 0 0 1 14.6-5.9M20.5 12a8.5 8.5 0 0 1-14.6 5.9M19.5 5.5h.01M4.5 18.5h.01" />,
@@ -47,7 +48,7 @@ export function Icon({ k, size = 22 }: { k: NavKey; size?: number }) {
 
 const GROUPS: { label: string; items: NavKey[]; soon?: boolean }[] = [
   { label: 'nav.group.home', items: ['today', 'chat', 'inbox'] },
-  { label: 'nav.group.customers', items: ['people', 'money', 'grow'] },
+  { label: 'nav.group.customers', items: ['people', 'money', 'posts', 'grow'] },
   { label: 'nav.group.team', items: ['crew', 'team'] },
   { label: 'nav.group.setup', items: ['details', 'powers', 'plan', 'alerts', 'learn'] },
   { label: 'nav.group.soon', items: ['tomorrow', 'rewind'], soon: true },
@@ -208,6 +209,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
   const go = (k: NavKey) => {
     setMore(false);
     if (k === 'chat') return router.push('/chat');
+    if (k === 'posts') return router.push('/muse');
     if (onSelect) return onSelect(k as View);
     if (k === 'inbox') return router.push('/inbox');
     router.push(k === 'today' ? '/bridge' : `/bridge?view=${k}`);

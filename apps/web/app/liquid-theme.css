@@ -110,7 +110,7 @@ body:has(.space-theme:not(.sky-dark)) { background: #f2f3f7; }
 .space-theme:not(.sky-dark) .label { letter-spacing: 0.06em; }
 
 /* ---------- Agent colours: solid, readable on white ---------- */
-.space-theme:not(.sky-dark) { --aria: #0a64ff; --aria-ink: #fff; --vox: #6b3fd9; --vox-ink: #fff; --nudge: #f26b1d; --nudge-ink: #fff; --ledger: #1e9e5a; --ledger-ink: #fff; --spark: #e8467c; --spark-ink: #fff; --khata: #3c3c43; --khata-ink: #fff; --orbit-ink: #fff; }
+.space-theme:not(.sky-dark) { --aria: #0a64ff; --aria-ink: #fff; --vox: #6b3fd9; --vox-ink: #fff; --nudge: #f26b1d; --nudge-ink: #fff; --ledger: #1e9e5a; --ledger-ink: #fff; --spark: #e8467c; --spark-ink: #fff; --muse: #0b7a75; --muse-ink: #fff; --khata: #3c3c43; --khata-ink: #fff; --orbit-ink: #fff; }
 
 /* ---------- Controls ---------- */
 .space-theme:not(.sky-dark) .btn { border-radius: 999px; border: 0.5px solid rgba(255, 255, 255, 0.9); background: rgba(255, 255, 255, 0.7); color: var(--ink); box-shadow: var(--glass-edge), 0 6px 16px -10px rgba(20, 40, 90, 0.35); transition: transform 0.3s var(--spring), background 0.2s, box-shadow 0.2s; }

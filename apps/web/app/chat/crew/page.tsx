@@ -20,6 +20,7 @@ const IDEAS: Record<string, string[]> = {
   ledger: ['Lakshmi', 'Arjun', 'Mohan'],
   vox: ['Veena', 'Dev', 'Isha'],
   spark: ['Sana', 'Kiran', 'Meher'],
+  muse: ['Kala', 'Rang', 'Noor'],
   khata: ['Ganesh', 'Ravi', 'Anu'],
 };
 
