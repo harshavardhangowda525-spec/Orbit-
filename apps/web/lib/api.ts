@@ -2,6 +2,7 @@
 
 import { publicEnv } from './env';
 import { getSupabase, supabaseToken } from './supabase';
+import { markAwake, wakeServer } from './wake';
 
 /** API address: runtime setting on hosted deployments, localhost in development. */
 export function apiUrl(): string {
@@ -146,21 +147,33 @@ export async function apiStream(path: string, body: unknown, onEvent: (e: any) =
   if (buf.trim()) onEvent(JSON.parse(buf));
 }
 
-export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; business?: boolean } = {}, retried = false): Promise<T> {
+export async function api<T = any>(path: string, opts: { method?: string; body?: unknown; business?: boolean } = {}, retried = false, woken = false): Promise<T> {
   const headers = await authHeaders(opts.business !== false, path);
+  const method = opts.method ?? (opts.body ? 'POST' : 'GET');
+  // First call in a while: nudge the server alongside, so a slow start is explained on screen.
+  void wakeServer();
   let res: Response;
+  // Reading is safe to repeat once the server is up. Anything that changes data is not: it may have gone through.
+  const again = async () => method === 'GET' && !woken && (await wakeServer(true));
   try {
-    res = await fetch(`${apiUrl()}${path}`, { method: opts.method ?? (opts.body ? 'POST' : 'GET'), headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+    res = await fetch(`${apiUrl()}${path}`, { method, headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
   } catch {
     if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new ApiError(0, 'offline', 'No internet connection. Please check your network and try again.');
     // Online but the API did not answer: asleep (free hosting), restarting, or not set up yet.
+    if (await again()) return api<T>(path, opts, retried, true);
     throw new ApiError(0, 'unreachable', 'Orbit could not reach its server. If it was asleep, wait about a minute and try again.');
   }
   const data = await res.json().catch(() => ({}));
+  // The host's own "starting up" page, not an answer from Orbit.
+  if ([502, 503, 504].includes(res.status) && !data?.error) {
+    if (await again()) return api<T>(path, opts, retried, true);
+    throw new ApiError(0, 'unreachable', 'Orbit could not reach its server. If it was asleep, wait about a minute and try again.');
+  }
+  markAwake();
   if (!res.ok) {
     // Signed in, but the server no longer accepts the token: renew it once and retry; if that fails, sign out cleanly.
     if (res.status === 401 && headers.authorization && data?.error?.code === 'unauthorized') {
-      if (!retried && getSupabase() && (await freshToken(true))) return api<T>(path, opts, true);
+      if (!retried && getSupabase() && (await freshToken(true))) return api<T>(path, opts, true, woken);
       sessionEnded();
     }
     throw new ApiError(res.status, data?.error?.code ?? 'error', data?.error?.message ?? 'Something went wrong. Please try again.', data?.error ?? null);

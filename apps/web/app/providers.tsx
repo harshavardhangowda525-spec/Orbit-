@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { I18nProvider } from '@/lib/i18n';
 import { SessionProvider } from '@/lib/session';
 import { TermsGate } from '@/components/legal/TermsGate';
+import { WakeNotice } from '@/components/WakeNotice';
 import { ToastProvider } from '@/components/motion/Kit';
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -17,6 +18,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <SessionProvider>
         <ToastProvider>
           <TermsGate />
+          <WakeNotice />
           {children}
         </ToastProvider>
       </SessionProvider>

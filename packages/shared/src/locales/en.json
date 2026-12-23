@@ -2101,5 +2101,12 @@
  "account.plan_stops": "Your paid plan stops now and you are not charged again",
  "account.team_loses": "Team members who lose access: {{count}}",
  "money.hold_cancel": "Hold to cancel invoice",
- "hold.confirm": "Hold to confirm"
+ "hold.confirm": "Hold to confirm",
+ "wake.title": "Waking Orbit up…",
+ "wake.sub": "Usually under a minute. No need to refresh.",
+ "wake.sub_login": "Usually under a minute. Log in now and we’ll finish it for you.",
+ "wake.button": "Waking Orbit up…",
+ "wake.down": "Orbit is not answering",
+ "wake.down_sub": "It took longer than usual.",
+ "wake.retry": "Try again"
 }

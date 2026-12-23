@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { api, ApiError, session } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { homeFor, useSession } from '@/lib/session';
+import { useWake, wakeServer } from '@/lib/wake';
 import { getSupabase } from '@/lib/supabase';
 import { publicEnv } from '@/lib/env';
 import { usePageVisible } from '@/lib/motion';
@@ -62,6 +63,7 @@ export default function Login() {
   const { signIn, me, loading } = useSession();
   const router = useRouter();
   const visible = usePageVisible();
+  const waking = useWake() === 'waking';
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -171,6 +173,7 @@ export default function Login() {
         }
         return await done(data.session!.access_token);
       }
+      await wakeServer();
       const r = await api<{ token: string }>(mode === 'signup' ? '/auth/signup' : '/auth/login', { body: { email: addr, password }, business: false });
       await done(r.token);
     } catch (err) {
@@ -325,7 +328,7 @@ export default function Login() {
                 {mode === 'signup' && <Strength password={password} />}
                 {info && <p className="lg-info" role="status">{info}</p>}
                 {alert}
-                <button className="lg-btn" disabled={busy}>{spinner}{mode === 'signup' ? t('login.create_account') : t('login.log_in')}</button>
+                <button className="lg-btn" disabled={busy}>{spinner}{busy && waking ? t('wake.button') : mode === 'signup' ? t('login.create_account') : t('login.log_in')}</button>
               </form>
               {mode === 'login' && sb && <button className="lg-link" onClick={() => switchTo('forgot')}>{t('login.forgot')}</button>}
             </>
