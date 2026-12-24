@@ -1,0 +1,13 @@
+.pl-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 15px; line-height: 28px; color: var(--u-mut); }
+.pl-head b { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: var(--u-ink); }
+.pl-ticks { list-style: none; margin: 14px 0 16px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pl-ticks li { display: flex; gap: 10px; font-size: 15px; line-height: 21px; }
+.pl-ticks svg { flex: none; color: var(--u-ok); }
+.pl-meter { margin-top: 14px; }
+.pl-meter > div { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; font-size: 15px; line-height: 21px; }
+.pl-meter > div > span:last-child { color: var(--u-mut); }
+.pl-meter small { display: block; margin-top: 6px; font-size: 14px; line-height: 19px; color: var(--u-mut); }
+.pl-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.pl-grid .plan-card { display: flex; flex-direction: column; }
+.pl-grid .pl-ticks { flex: 1; }
+@media (min-width: 1024px) { .pl-now { max-width: 530px; } }

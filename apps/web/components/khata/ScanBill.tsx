@@ -84,10 +84,9 @@ export function ScanBill({ onDone, manual = false, currency = 'INR', month }: { 
   const num = (v: string) => (v === '' ? null : Number(v.replace(/[^\d.]/g, '')));
 
   return (
-    <section className="khata-scan card stack" data-testid="scan-bill">
+    <section className="khata-scan u-stack" data-testid="scan-bill">
       {stage.s === 'pick' && (
         <>
-          <h3 style={{ margin: 0 }}>{t('khata.scan.title')}</h3>
           <p className="muted small" style={{ margin: 0 }}>{t('khata.scan.sub')}</p>
           <PhotoButtons onFiles={read} snapLabel={t('khata.scan.snap')} uploadLabel={t('snap.upload')} />
           <button className="link-btn small" onClick={() => setStage({ s: 'review', r: { snapId: '', problem: null }, d: blank(), auto: false })}>{t('khata.scan.type')}</button>
@@ -143,7 +142,7 @@ export function ScanBill({ onDone, manual = false, currency = 'INR', month }: { 
           {dup && (
             <div className="bill-dup" role="alert" data-testid="bill-duplicate">
               <b>{t('khata.bill.duplicate')}</b>
-              <span className="small">{dup.vendorName}{dup.billNumber ? ` · ${dup.billNumber}` : ''} · {dup.billDate} · {money(dup.total, currency)}</span>
+              <span className="small">{[dup.vendorName, dup.billNumber, dup.billDate, money(dup.total, currency)].filter(Boolean).join(', ')}</span>
               <div className="snap-actions">
                 <button type="button" className="btn" disabled={busy} onClick={() => save(true)}>{t('khata.bill.save_anyway')}</button>
                 <button type="button" className="btn" onClick={() => onDone()}>{t('khata.bill.dont_save')}</button>
@@ -217,7 +216,7 @@ export function AddSale({ onDone, currency = 'INR' }: { onDone: () => void; curr
 
   if (saved) {
     return (
-      <section className="card stack snap-done pop" role="status" data-testid="sale-saved">
+      <section className="u-stack snap-done pop" role="status" data-testid="sale-saved">
         <b>{t('khata.sale.saved', { amount: money(saved.amount, currency) })}</b>
         <div className="snap-actions">
           <button className="btn primary" onClick={onDone}>{t('common.continue')}</button>
@@ -227,8 +226,7 @@ export function AddSale({ onDone, currency = 'INR' }: { onDone: () => void; curr
     );
   }
   return (
-    <form className="card stack khata-sale" onSubmit={save} data-testid="add-sale">
-      <h3 style={{ margin: 0 }}>{t('khata.sale.title')}</h3>
+    <form className="u-stack khata-sale" onSubmit={save} data-testid="add-sale">
       <label className="bill-amount"><span>₹</span><input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="8,500" aria-label={t('khata.bill.amount')} required autoFocus data-testid="sale-amount" /></label>
       <div className="seg">
         {(['cash', 'upi', 'card', 'other'] as const).map((m) => <button key={m} type="button" className="chip" aria-pressed={mode === m} onClick={() => setMode(m)}>{t(`khata.mode.${m}`)}</button>)}

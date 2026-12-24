@@ -1,0 +1,16 @@
+.lk-row { display: flex; gap: 14px; }
+.lk-opt { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: var(--u-ink); font: inherit; font-size: 15px; line-height: 22px; font-weight: 500; cursor: pointer; }
+.lk-opt[aria-checked='true'] { color: var(--u-link); font-weight: 700; }
+.lk-opt > span { position: relative; display: block; height: 132px; margin-bottom: 8px; border-radius: 18px; overflow: hidden; box-shadow: 0 0 0 0.5px var(--u-line); --c: #fff; --b: #0a64ff; }
+.lk-opt[aria-checked='true'] > span { box-shadow: 0 0 0 2px var(--u-bg), 0 0 0 5px var(--u-main); }
+.lk-light > span { background: #efeef9; --b: #4b3fd1; }
+.lk-liquid > span { background: linear-gradient(140deg, #bcd6ff, #eef1f7 50%, #c9f0dd); }
+.lk-space > span { background: #121126; --c: #2a2850; --b: #8c7dff; }
+.lk-opt i { position: absolute; left: 10px; right: 10px; border-radius: 8px; background: var(--c); }
+.lk-opt i:nth-child(1) { top: 14px; height: 42px; border-radius: 10px; }
+.lk-opt i:nth-child(2) { top: 64px; height: 24px; }
+.lk-opt i:nth-child(3) { bottom: 10px; height: 16px; background: var(--b); }
+.lk-dot { width: 24px; height: 24px; border-radius: 50%; }
+.lk-brand { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; }
+.lk-brand button { width: 48px; height: 48px; border: 0; border-radius: 50%; cursor: pointer; }
+.lk-brand button[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--u-card), 0 0 0 6px var(--u-main); }

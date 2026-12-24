@@ -6,6 +6,7 @@ import { EXPENSE_CATEGORIES } from '@orbit/shared';
 import { DbService } from '../db/db.service';
 import { CurrentTenant, Roles, TenantGuard } from '../auth/guards';
 import type { Tenant } from '../auth/types';
+import { notFound } from '../common/errors';
 import { ZodPipe } from '../common/zod.pipe';
 import { SnapModule } from '../snap/snap.controller';
 import { books, monthOf } from './books';
@@ -69,6 +70,17 @@ export class KhataController {
       const p = await this.khata.plan(tx);
       return this.khata.listExpenses(tx, Month.safeParse(month).success && month ? month : monthOf(new Date(), p.tz));
     });
+  }
+
+  @Roles('owner', 'manager')
+  @Get('expenses/:id')
+  async expense(@CurrentTenant() t: Tenant, @Param('id', ParseUUIDPipe) id: string) {
+    const row = await this.db.withTenant(t.businessId, async (tx) => {
+      const e = await tx.one(`SELECT books_month AS month FROM expenses WHERE id = $1 AND status = 'confirmed'`, [id]);
+      return e && (await this.khata.listExpenses(tx, e.month)).find((x: any) => x.id === id);
+    });
+    if (!row) throw notFound();
+    return row;
   }
 
   @Roles('owner', 'manager')

@@ -7,27 +7,6 @@ import { useCountUp } from '@/lib/motion';
 import type { ExperienceData, ExperienceMilestone } from '@/lib/bridge-types';
 import { AgentDot } from '@/components/bridge/Hero';
 
-/** Plus+: weekly Orbit Wins card animating the week's best number. */
-export function WinsCard({ wins, animate }: { wins: NonNullable<ExperienceData['wins']>; animate: boolean }) {
-  const { t, ts, money } = useI18n();
-  const shown = useCountUp(wins.value, animate);
-  const display =
-    wins.kind === 'money' ? money(Math.round(shown), wins.currency)
-    : wins.kind === 'hours' ? `${Math.round(shown * 10) / 10}h`
-    : wins.kind === 'empty' ? null
-    : String(Math.round(shown));
-  return (
-    <section className="card exp-card" data-testid="wins-card">
-      <div className="row between">
-        <span className="label" style={{ color: 'var(--muted)' }}>{t(wins.titleKey)}</span>
-        <span className="included-pill">{t('exp.included')}</span>
-      </div>
-      {display && <div className="exp-wins-num">{display}</div>}
-      <p className="small" style={{ margin: 0 }}>{ts(wins.sentence)}</p>
-    </section>
-  );
-}
-
 /** Pro+: trigger card on Today for the 4-card swipeable Morning Story. */
 export function MorningStoryCard({ onOpen }: { onOpen: () => void }) {
   const { t } = useI18n();

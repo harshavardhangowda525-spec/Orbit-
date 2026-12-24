@@ -1,12 +1,14 @@
 'use client';
 
-import { SegPill } from '@/components/premium/SegPill';
 import { HoldDialog } from '@/components/premium/HoldButton';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Books } from './khata/Books';
+import { BillPage, Books } from './khata/Books';
 import { computeInvoice, GST_RATES, gstinState } from '@orbit/shared';
 import { api, ApiError } from '@/lib/api';
+import { useBridgeNav } from '@/lib/bridge-nav';
 import { useI18n } from '@/lib/i18n';
+import { BarHead, TopHead } from '@/components/ui/Head';
+import { Btn, Card, Field, Glass, List, Page, Person, Row, Sec, Seg, Small, Stack, Tile, Toggle, Two, Val } from '@/components/ui/Ui';
 
 interface Invoice {
   id: string; number: string | null; status: 'draft' | 'sent' | 'overdue' | 'paid' | 'cancelled'; currency: string;
@@ -17,104 +19,117 @@ interface Invoice {
 interface Profile { legalName: string | null; gstin: string | null; state: string | null; stateName: string | null; defaultTaxRate: number; pricesIncludeTax: boolean; invoicePrefix: string; invoiceNotes: string | null; paymentTermsDays: number; currency: string; razorpay: boolean }
 interface Summary { today: number; month: number; outstanding: number; overdue: number; drafts: number; currency: string }
 
-const FILTERS = ['all', 'unpaid', 'paid', 'draft'] as const;
-
-/** Money (Ledger): what came in, what is owed, invoices, and GST settings. */
 /** Money: Khata's books (earned, spent, kept) and Ledger's invoices. */
-export function MoneyView() {
+export function MoneyView({ owner }: { owner?: string | null }) {
   const { t } = useI18n();
-  const [tab, setTab] = useState<'books' | 'invoices'>(() => (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'invoices' ? 'invoices' : 'books'));
+  const { route, go, phone } = useBridgeNav();
+  const tab = route.section === 'invoices' ? 'invoices' : 'books';
   return (
-    <section className="stack">
-      <div className="lq-seg money-tabs rv" role="tablist" aria-label={t('view.money')} style={{ ['--n' as any]: 2 }}>
-        <SegPill index={tab === 'books' ? 0 : 1} count={2} />
-        <button role="tab" aria-selected={tab === 'books'} onClick={() => setTab('books')} data-testid="tab-books">{t('khata.tab.books')}</button>
-        <button role="tab" aria-selected={tab === 'invoices'} onClick={() => setTab('invoices')} data-testid="tab-invoices">{t('khata.tab.invoices')}</button>
+    <Page>
+      <TopHead title={t('view.money')} owner={owner} />
+      <div style={phone ? undefined : { maxWidth: 320 }}>
+        <Seg label={t('view.money')} value={tab} onChange={(k) => go({ view: 'money', section: k === 'invoices' ? k : undefined }, { replace: true })}
+          items={[{ k: 'books', label: t('khata.tab.books'), testId: 'tab-books' }, { k: 'invoices', label: t('khata.tab.invoices'), testId: 'tab-invoices' }]} />
       </div>
       {tab === 'books' ? <Books /> : <Invoices />}
-    </section>
+    </Page>
   );
+}
+
+/** The pages inside Money: one bill, one invoice, a new invoice, and the two settings. */
+export function MoneyPage() {
+  const { route } = useBridgeNav();
+  if (route.section === 'bill') return <BillPage id={route.id ?? ''} />;
+  if (route.section === 'invoice') return <InvoicePage id={route.id ?? ''} />;
+  if (route.section === 'new-invoice') return <NewInvoicePage />;
+  if (route.section === 'deposits') return <DepositsPage />;
+  return <GstPage />;
+}
+
+function useDay() {
+  const { lang } = useI18n();
+  return (d: string) => new Date(d).toLocaleDateString(lang === 'en' ? 'en-IN' : `${lang}-IN`, { day: 'numeric', month: 'short' });
 }
 
 function Invoices() {
   const { t, money } = useI18n();
+  const { go, phone } = useBridgeNav();
+  const day = useDay();
   const [summary, setSummary] = useState<Summary | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [rows, setRows] = useState<Invoice[] | null>(null);
-  const [filter, setFilter] = useState<(typeof FILTERS)[number]>('all');
-  const [open, setOpen] = useState<string | null>(null);
-  const [creating, setCreating] = useState(false);
-  const [settings, setSettings] = useState(false);
+  const [all, setAll] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    api<Summary>('/ledger/summary').then(setSummary).catch((e) => setError((e as ApiError).message));
+  useEffect(() => {
+    const fail = (e: unknown) => setError((e as ApiError).message);
+    api<Summary>('/ledger/summary').then(setSummary).catch(fail);
     api<Profile>('/ledger/profile').then(setProfile).catch(() => undefined);
-    api<Invoice[]>(`/ledger/invoices${filter === 'all' ? '' : `?status=${filter}`}`).then(setRows).catch((e) => setError((e as ApiError).message));
-  }, [filter]);
-  useEffect(load, [load]);
+    api<Invoice[]>('/ledger/invoices').then(setRows).catch(fail);
+  }, []);
 
   const cur = summary?.currency ?? 'INR';
+  const line = (i: Invoice) => {
+    const what = i.lines[0]?.description ?? i.number ?? t('money.draft');
+    const when = i.status === 'paid' && i.paidAt ? day(i.paidAt) : i.dueAt && i.status !== 'draft' && i.status !== 'cancelled' ? t('money.due', { date: day(i.dueAt) }) : null;
+    const name = i.customerName ?? t('money.no_customer');
+    return (
+      <Row key={i.id} lead={<Person name={name} />} t={name} sub={[what, when].filter(Boolean).join(', ')} go={false} onClick={() => go({ view: 'money', section: 'invoice', id: i.id })} data-invoice={i.id}
+        end={<span className="u-end2"><Val>{money(i.total, i.currency)}</Val><b className={`st-${i.status}`}>{t(`money.status.${i.status}`)}</b></span>} />
+    );
+  };
+  const group = (title: string, list: Invoice[]) => list.length > 0 && <Sec key={title} title={title}><List>{list.map(line)}</List></Sec>;
+  const by = (...s: Invoice['status'][]) => (rows ?? []).filter((r) => s.includes(r.status));
+  const paid = by('paid');
+  const lists = (
+    <>
+      {rows?.length === 0 && <Card><div className="u-empty">{t('money.empty')}</div></Card>}
+      {group(t('money.filter.unpaid'), by('overdue', 'sent'))}
+      {group(t('money.filter.draft'), by('draft'))}
+      {group(t('money.filter.paid'), all ? paid : paid.slice(0, 8))}
+      {!all && paid.length > 8 && <Btn kind="text" onClick={() => setAll(true)}>{t('money.show_all', { count: paid.length })}</Btn>}
+      {group(t('money.status.cancelled'), by('cancelled'))}
+    </>
+  );
+  const hero = summary && (
+    <Glass>
+      <div className="mn-label">{t('money.still')}</div>
+      <div className="mn-big">{money(summary.outstanding, cur)}</div>
+      <div className="mn-foot"><span>{t('money.today_short')} <b>{money(summary.today, cur)}</b></span><span>{t('today.month')} <b>{money(summary.month, cur)}</b></span></div>
+    </Glass>
+  );
+  const create = <Btn ic="plus" onClick={() => go({ view: 'money', section: 'new-invoice' })}>{t('money.new')}</Btn>;
+  const setup = profile && (
+    <Sec title={t('money.setup')}>
+      <List>
+        <Row lead={<Tile n="shield" />} t={profile.gstin ? t('money.gst_settings') : t('money.add_gstin')} sub={profile.gstin ?? t('money.add_gstin_sub')} onClick={() => go({ view: 'money', section: 'gst' })} />
+        {!profile.razorpay && <Row lead={<Tile n="bolt" />} t={t('money.go_online')} sub={t('money.go_online_sub')} onClick={() => go({ view: 'powers' })} />}
+        <Row lead={<Tile n="cal" />} t={t('money.deposit_row')} sub={t('money.deposit_row_sub')} onClick={() => go({ view: 'money', section: 'deposits' })} />
+      </List>
+    </Sec>
+  );
+  const err = error && <p className="u-err">{error}</p>;
+  if (phone) return <div className="u-col" data-testid="money">{err}<Stack>{hero}{create}</Stack>{lists}{setup}</div>;
   return (
-    <section className="stack money" data-testid="money">
-      <div className="row between">
-        <h2>{t('view.money')}</h2>
-        <button className="btn primary small" onClick={() => setCreating(true)}>{t('money.new')}</button>
-      </div>
-      {error && <p className="error">{error}</p>}
-      {summary && (
-        <div className="money-tiles">
-          <div className="tile"><b>{money(summary.today, cur)}</b><span>{t('money.today')}</span></div>
-          <div className="tile"><b>{money(summary.month, cur)}</b><span>{t('money.month')}</span></div>
-          <div className={`tile ${summary.outstanding > 0 ? 'attn' : ''}`}><b>{money(summary.outstanding, cur)}</b><span>{t('money.outstanding')}</span></div>
-          <div className={`tile ${summary.overdue > 0 ? 'attn' : ''}`}><b>{summary.overdue}</b><span>{t('money.overdue')}</span></div>
-        </div>
-      )}
-      {profile && !profile.gstin && <p className="note small">{t('money.no_gstin')} <button className="link-btn small" onClick={() => setSettings(true)}>{t('money.gst_settings')}</button></p>}
-      {profile && !profile.razorpay && <p className="note small">{t('money.no_razorpay')}</p>}
-
-      {creating && profile && <InvoiceForm profile={profile} onDone={(id) => { setCreating(false); setOpen(id); load(); }} onCancel={() => setCreating(false)} />}
-
-      <nav className="seg">
-        {FILTERS.map((f) => <button key={f} className="chip" aria-current={filter === f} onClick={() => setFilter(f)}>{t(`money.filter.${f}`)}</button>)}
-      </nav>
-      <div className="card">
-        {rows?.length === 0 && <p className="muted">{t('money.empty')}</p>}
-        {rows?.map((i) => (
-          <div key={i.id}>
-            <button className="list-item rowbtn" onClick={() => setOpen(open === i.id ? null : i.id)}>
-              <div className="grow">
-                <b>{i.customerName ?? t('money.no_customer')}</b>
-                <div className="small muted">{i.number ?? t('money.draft')}{i.dueAt && i.status !== 'paid' && i.status !== 'draft' ? ` · ${t('money.due', { date: new Date(i.dueAt).toLocaleDateString() })}` : ''}</div>
-              </div>
-              <div className="right">
-                <b>{money(i.total, i.currency)}</b>
-                <span className={`status-chip s-${i.status}`}>{t(`money.status.${i.status}`)}</span>
-              </div>
-            </button>
-            {open === i.id && <InvoiceDetail id={i.id} onChange={load} />}
-          </div>
-        ))}
-      </div>
-
-      <Deposits razorpay={!!profile?.razorpay} />
-      <button className="link-btn small" onClick={() => setSettings(!settings)}>{t('money.gst_settings')}</button>
-      {settings && profile && <GstSettings profile={profile} onDone={() => { setSettings(false); load(); }} />}
-    </section>
+    <div className="u-cols" style={{ ['--u-right' as string]: '360px' }} data-testid="money">
+      <div className="u-col">{err}{lists}</div>
+      <div className="u-col">{hero}{create}{setup}</div>
+    </div>
   );
 }
 
-function InvoiceDetail({ id, onChange }: { id: string; onChange: () => void }) {
-  const { t, money } = useI18n();
+function InvoicePage({ id }: { id: string }) {
+  const { t, money, lang } = useI18n();
+  const { back } = useBridgeNav();
+  const day = useDay();
   const [inv, setInv] = useState<Invoice | null>(null);
   const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [link, setLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [voiding, setVoiding] = useState(false);
-  const load = useCallback(() => api<Invoice>(`/ledger/invoices/${id}`).then(setInv), [id]);
   useEffect(() => {
-    load();
-  }, [load]);
+    api<Invoice>(`/ledger/invoices/${id}`).then(setInv).catch((e) => setMsg({ ok: false, text: (e as ApiError).message }));
+  }, [id]);
   const act = async (path: string, body?: object) => {
     setBusy(true);
     setMsg(null);
@@ -123,62 +138,93 @@ function InvoiceDetail({ id, onChange }: { id: string; onChange: () => void }) {
       setInv(r);
       if (path === 'send') {
         setLink(r.url);
-        setMsg(r.delivered ? t('money.sent_on', { channel: t(`channel.${r.channel}`) }) : t('money.not_sent'));
+        setMsg(r.delivered ? { ok: true, text: t('money.sent_on', { channel: t(`channel.${r.channel}`) }) } : { ok: false, text: t('money.not_sent') });
       }
-      onChange();
     } catch (e) {
-      setMsg((e as ApiError).message);
+      setMsg({ ok: false, text: (e as ApiError).message });
     } finally {
       setBusy(false);
     }
   };
-  if (!inv) return <p className="muted small">{t('common.loading')}</p>;
-  const final = inv.status === 'paid' || inv.status === 'cancelled';
+  const final = !inv || inv.status === 'paid' || inv.status === 'cancelled';
+  const sum = (l: string, v: number, strong = false) => <Row key={l} plain={!strong} t={l} end={<Val mut={!strong}>{money(v, inv!.currency)}</Val>} />;
   return (
-    <div className="invoice-detail stack">
-      <table className="inv-lines">
-        <tbody>
-          {inv.lines.map((l, k) => (
-            <tr key={k}><td>{l.description}{l.qty !== 1 ? ` × ${l.qty}` : ''}</td><td className="num">{money(l.amount, inv.currency)}</td></tr>
-          ))}
-          <tr className="sub"><td>{t('money.taxable')}</td><td className="num">{money(inv.subtotal, inv.currency)}</td></tr>
-          {inv.tax.interState ? (
-            <tr className="sub"><td>IGST</td><td className="num">{money(inv.tax.igst, inv.currency)}</td></tr>
-          ) : inv.taxTotal > 0 ? (
-            <>
-              <tr className="sub"><td>CGST</td><td className="num">{money(inv.tax.cgst, inv.currency)}</td></tr>
-              <tr className="sub"><td>SGST</td><td className="num">{money(inv.tax.sgst, inv.currency)}</td></tr>
-            </>
-          ) : null}
-          <tr className="total"><td>{t('money.total')}</td><td className="num">{money(inv.total, inv.currency)}</td></tr>
-        </tbody>
-      </table>
-      {inv.status === 'overdue' && <p className="small muted">{t('money.reminders', { n: inv.reminders })}</p>}
-      {msg && <p className="note small">{msg}</p>}
-      {link && (
-        <div className="row">
-          <input className="input grow" readOnly value={link} onFocus={(e) => e.target.select()} />
-          <button className="btn small" onClick={() => navigator.clipboard?.writeText(link)}>{t('common.copy')}</button>
-        </div>
-      )}
-      {!final && (
-        <div className="row wrap">
-          <button className="btn primary small" disabled={busy} onClick={() => act('send')}>{inv.status === 'draft' ? t('money.send') : t('money.resend')}</button>
-          <button className="btn small" disabled={busy} onClick={() => act('paid', { method: 'cash' })}>{t('money.paid_cash')}</button>
-          <button className="btn small" disabled={busy} onClick={() => act('paid', { method: 'upi' })}>{t('money.paid_upi')}</button>
-          {inv.payUrl && <button className="btn small" disabled={busy} onClick={() => act('refresh')}>{t('money.check')}</button>}
-          <button className="btn small" disabled={busy} onClick={() => setVoiding(true)}>{t('money.cancel')}</button>
-        </div>
+    <Page className="u-narrow">
+      <BarHead title={inv?.number ?? t('money.invoice')} onBack={back} />
+      {msg && <p className={msg.ok ? 'u-okmsg' : 'u-err'} role="status">{msg.text}</p>}
+      {inv && (
+        <>
+          <div className="mn-top">
+            <div>{money(inv.total, inv.currency)}</div>
+            <p>{inv.customerName ?? t('money.no_customer')}, <b className={`st-${inv.status}`}>{t(`money.status.${inv.status}`)}</b></p>
+          </div>
+          {link && (
+            <Card>
+              <div className="u-stack tight">
+                <input className="u-input" readOnly value={link} aria-label={t('money.invoice')} onFocus={(e) => e.target.select()} />
+                <Btn small kind="soft" onClick={() => navigator.clipboard?.writeText(link).then(() => setCopied(true))}>{copied ? t('common.copied') : t('common.copy')}</Btn>
+              </div>
+            </Card>
+          )}
+          <List>
+            {inv.lines.map((l, k) => <Row key={k} plain t={`${l.description}${l.qty !== 1 ? ` × ${l.qty}` : ''}`} end={<Val>{money(l.amount, inv.currency)}</Val>} />)}
+            {inv.taxTotal > 0 && sum(t('money.taxable'), inv.subtotal)}
+            {inv.tax.interState ? sum('IGST', inv.tax.igst) : inv.taxTotal > 0 && [sum('CGST', inv.tax.cgst), sum('SGST', inv.tax.sgst)]}
+            {sum(t('money.total'), inv.total, true)}
+          </List>
+          {inv.status === 'paid' && inv.paidAt && <Small>{t('money.paid_on', { date: new Date(inv.paidAt).toLocaleString(lang === 'en' ? 'en-IN' : `${lang}-IN`, { dateStyle: 'medium', timeStyle: 'short' }) })}</Small>}
+          {inv.dueAt && !final && inv.status !== 'draft' && <Small>{t('money.due', { date: day(inv.dueAt) })}{inv.reminders > 0 ? `, ${t('money.reminders', { n: inv.reminders })}` : ''}</Small>}
+          {!final && (
+            <Stack>
+              <Btn disabled={busy} onClick={() => act('send')}>{inv.status === 'draft' ? t('money.send') : t('money.resend')}</Btn>
+              <Two>
+                <Btn kind="white" disabled={busy} onClick={() => act('paid', { method: 'cash' })}>{t('money.paid_cash')}</Btn>
+                <Btn kind="white" disabled={busy} onClick={() => act('paid', { method: 'upi' })}>{t('money.paid_upi')}</Btn>
+              </Two>
+              {inv.payUrl && <Btn kind="text" disabled={busy} onClick={() => act('refresh')}>{t('money.check')}</Btn>}
+              <Btn kind="bad" disabled={busy} onClick={() => setVoiding(true)}>{t('money.cancel')}</Btn>
+            </Stack>
+          )}
+        </>
       )}
       {voiding && <HoldDialog title={t('money.cancel')} body={t('money.cancel_confirm')} action={t('money.hold_cancel')} onConfirm={() => { setVoiding(false); void act('cancel'); }} onClose={() => setVoiding(false)} />}
-      {inv.status === 'paid' && inv.paidAt && <p className="small">{t('money.paid_on', { date: new Date(inv.paidAt).toLocaleString() })}</p>}
-    </div>
+    </Page>
+  );
+}
+
+function useProfile() {
+  const [profile, setProfile] = useState<Profile | null>(null);
+  useEffect(() => {
+    api<Profile>('/ledger/profile').then(setProfile).catch(() => undefined);
+  }, []);
+  return profile;
+}
+function NewInvoicePage() {
+  const { t } = useI18n();
+  const { go, back } = useBridgeNav();
+  const profile = useProfile();
+  return (
+    <Page className="u-narrow">
+      <BarHead title={t('money.new')} onBack={back} />
+      {profile && <InvoiceForm profile={profile} onDone={(id) => go({ view: 'money', section: 'invoice', id }, { replace: true })} />}
+    </Page>
+  );
+}
+function GstPage() {
+  const { t } = useI18n();
+  const { back } = useBridgeNav();
+  const profile = useProfile();
+  return (
+    <Page className="u-narrow">
+      <BarHead title={t('money.gst_title')} onBack={back} />
+      {profile && <GstSettings profile={profile} onDone={back} />}
+    </Page>
   );
 }
 
 type LineDraft = { description: string; qty: string; unitPrice: string; taxRate: number };
 
-function InvoiceForm({ profile, onDone, onCancel }: { profile: Profile; onDone: (id: string) => void; onCancel: () => void }) {
+function InvoiceForm({ profile, onDone }: { profile: Profile; onDone: (id: string) => void }) {
   const { t, money } = useI18n();
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -210,45 +256,43 @@ function InvoiceForm({ profile, onDone, onCancel }: { profile: Profile; onDone: 
       setBusy(false);
     }
   };
+  const total = (l: string, v: number, strong = false) => <Row plain={!strong} t={l} end={<Val mut={!strong}>{money(v)}</Val>} />;
   return (
-    <div className="card stack invoice-form" data-testid="invoice-form">
-      <h3>{t('money.new')}</h3>
-      <div className="grid2">
-        <label className="field"><span>{t('money.f.name')}</span><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></label>
-        <label className="field"><span>{t('money.f.phone')}</span><input className="input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></label>
-      </div>
-      {profile.gstin && <label className="field"><span>{t('money.f.gstin')} ({t('common.optional')})</span><input className="input" value={gstin} onChange={(e) => setGstin(e.target.value.toUpperCase())} /></label>}
-      {lines.map((l, i) => (
-        <div key={i} className="line-row">
-          <input className="input" aria-label={t('money.f.item')} placeholder={t('money.f.item')} value={l.description} onChange={(e) => set(i, { description: e.target.value })} />
-          <input className="input" aria-label={t('money.f.qty')} inputMode="decimal" value={l.qty} onChange={(e) => set(i, { qty: e.target.value })} />
-          <input className="input" aria-label={t('money.f.price')} placeholder="₹" inputMode="decimal" value={l.unitPrice} onChange={(e) => set(i, { unitPrice: e.target.value })} />
-          {profile.gstin && (
-            <select className="input" aria-label="GST" value={l.taxRate} onChange={(e) => set(i, { taxRate: Number(e.target.value) })}>
-              {GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}
-            </select>
-          )}
+    <div className="u-col" data-testid="invoice-form">
+      <Card>
+        <div className="u-stack">
+          <Field label={t('money.f.name')}><input className="u-input" value={name} onChange={(e) => setName(e.target.value)} /></Field>
+          <Field label={t('money.f.phone')}><input className="u-input" inputMode="tel" value={phone} onChange={(e) => setPhone(e.target.value)} /></Field>
+          {profile.gstin && <Field label={`${t('money.f.gstin')} (${t('common.optional')})`}><input className="u-input" value={gstin} onChange={(e) => setGstin(e.target.value.toUpperCase())} /></Field>}
         </div>
-      ))}
-      <button className="link-btn small" onClick={() => setLines([...lines, { description: '', qty: '1', unitPrice: '', taxRate: profile.defaultTaxRate }])}>+ {t('money.add_line')}</button>
-      <div className="inv-preview small">
-        {profile.gstin ? (
-          <>
-            <div className="row between"><span>{t('money.taxable')}</span><span>{money(totals.subtotal)}</span></div>
-            {totals.interState ? <div className="row between"><span>IGST</span><span>{money(totals.igst)}</span></div> : (
-              <><div className="row between"><span>CGST</span><span>{money(totals.cgst)}</span></div><div className="row between"><span>SGST</span><span>{money(totals.sgst)}</span></div></>
-            )}
-          </>
-        ) : null}
-        <div className="row between"><b>{t('money.total')}</b><b>{money(totals.total)}</b></div>
-        {profile.gstin && <span className="muted">{profile.pricesIncludeTax ? t('money.incl') : t('money.excl')}</span>}
-      </div>
-      {err && <p className="error">{err}</p>}
-      <div className="row wrap">
-        <button className="btn primary" disabled={busy || totals.total <= 0} onClick={() => save(true)}>{t('money.save_send')}</button>
-        <button className="btn" disabled={busy || totals.total <= 0} onClick={() => save(false)}>{t('money.save_draft')}</button>
-        <button className="btn" onClick={onCancel}>{t('meta.cancel')}</button>
-      </div>
+      </Card>
+      <Sec title={t('money.items')} end={<button type="button" className="u-link tap" style={{ margin: '-10px 0' }} onClick={() => setLines([...lines, { description: '', qty: '1', unitPrice: '', taxRate: profile.defaultTaxRate }])}>{t('money.add_line')}</button>}>
+        {lines.map((l, i) => (
+          <Card key={i}>
+            <div className="u-stack">
+              <input className="u-input" aria-label={t('money.f.item')} placeholder={t('money.f.item')} value={l.description} onChange={(e) => set(i, { description: e.target.value })} />
+              <div className="u-two">
+                <Field label={t('money.f.price')}><input className="u-input" placeholder="₹" inputMode="decimal" value={l.unitPrice} onChange={(e) => set(i, { unitPrice: e.target.value })} /></Field>
+                <Field label={t('money.f.qty')}><input className="u-input" inputMode="decimal" value={l.qty} onChange={(e) => set(i, { qty: e.target.value })} /></Field>
+                {profile.gstin && (
+                  <Field label="GST"><select className="u-input" value={l.taxRate} onChange={(e) => set(i, { taxRate: Number(e.target.value) })}>{GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}</select></Field>
+                )}
+              </div>
+            </div>
+          </Card>
+        ))}
+      </Sec>
+      <List>
+        {profile.gstin && total(t('money.taxable'), totals.subtotal)}
+        {profile.gstin && (totals.interState ? total('IGST', totals.igst) : <>{total('CGST', totals.cgst)}{total('SGST', totals.sgst)}</>)}
+        {total(t('money.total'), totals.total, true)}
+      </List>
+      {profile.gstin && <Small>{profile.pricesIncludeTax ? t('money.incl') : t('money.excl')}</Small>}
+      {err && <p className="u-err">{err}</p>}
+      <Stack>
+        <Btn disabled={busy || totals.total <= 0} onClick={() => save(true)}>{t('money.save_send')}</Btn>
+        <Btn kind="text" disabled={busy || totals.total <= 0} onClick={() => save(false)}>{t('money.save_draft')}</Btn>
+      </Stack>
     </div>
   );
 }
@@ -267,56 +311,61 @@ function GstSettings({ profile, onDone }: { profile: Profile; onDone: () => void
     }
   };
   return (
-    <form className="card stack" onSubmit={save} data-testid="gst-settings">
-      <label className="field"><span>{t('money.f.legal_name')}</span><input className="input" value={v.legalName} onChange={(e) => setV({ ...v, legalName: e.target.value })} /></label>
-      <label className="field"><span>GSTIN ({t('common.optional')})</span><input className="input" value={v.gstin} onChange={(e) => setV({ ...v, gstin: e.target.value.toUpperCase() })} placeholder="29ABCDE1234F1Z5" /><small className="muted">{t('money.h.gstin')}</small></label>
-      <div className="grid2">
-        <label className="field"><span>{t('money.f.default_rate')}</span>
-          <select className="input" value={v.defaultTaxRate} onChange={(e) => setV({ ...v, defaultTaxRate: Number(e.target.value) })}>{GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}</select>
-        </label>
-        <label className="field"><span>{t('money.f.terms')}</span><input className="input" inputMode="numeric" value={v.paymentTermsDays} onChange={(e) => setV({ ...v, paymentTermsDays: Number(e.target.value) || 0 })} /></label>
-      </div>
-      <label className="check-line"><input type="checkbox" checked={v.pricesIncludeTax} onChange={(e) => setV({ ...v, pricesIncludeTax: e.target.checked })} /> <span>{t('money.f.inclusive')}</span></label>
-      <label className="field"><span>{t('money.f.prefix')}</span><input className="input" value={v.invoicePrefix} maxLength={4} onChange={(e) => setV({ ...v, invoicePrefix: e.target.value.toUpperCase() })} /></label>
-      <label className="field"><span>{t('money.f.notes')}</span><textarea className="input" rows={2} value={v.invoiceNotes} onChange={(e) => setV({ ...v, invoiceNotes: e.target.value })} /></label>
-      {err && <p className="error">{err}</p>}
-      <div className="row"><button className="btn primary">{t('meta.save')}</button></div>
+    <form className="u-col" onSubmit={save} data-testid="gst-settings">
+      <Card>
+        <div className="u-stack">
+          <Field label={t('money.f.legal_name')}><input className="u-input" value={v.legalName} onChange={(e) => setV({ ...v, legalName: e.target.value })} /></Field>
+          <Field label={`GSTIN (${t('common.optional')})`} hint={t('money.h.gstin')}><input className="u-input" value={v.gstin} onChange={(e) => setV({ ...v, gstin: e.target.value.toUpperCase() })} placeholder="29ABCDE1234F1Z5" /></Field>
+          <div className="u-two">
+            <Field label={t('money.f.default_rate')}><select className="u-input" value={v.defaultTaxRate} onChange={(e) => setV({ ...v, defaultTaxRate: Number(e.target.value) })}>{GST_RATES.map((r) => <option key={r} value={r}>{r}%</option>)}</select></Field>
+            <Field label={t('money.f.terms')}><input className="u-input" inputMode="numeric" value={v.paymentTermsDays} onChange={(e) => setV({ ...v, paymentTermsDays: Number(e.target.value) || 0 })} /></Field>
+          </div>
+          <Field label={t('money.f.prefix')}><input className="u-input" value={v.invoicePrefix} maxLength={4} onChange={(e) => setV({ ...v, invoicePrefix: e.target.value.toUpperCase() })} /></Field>
+          <Field label={t('money.f.notes')}><textarea className="u-input" rows={2} value={v.invoiceNotes} onChange={(e) => setV({ ...v, invoiceNotes: e.target.value })} /></Field>
+        </div>
+      </Card>
+      <List><Row plain t={t('money.f.inclusive')} end={<Toggle on={v.pricesIncludeTax} label={t('money.f.inclusive')} onChange={(on) => setV({ ...v, pricesIncludeTax: on })} />} /></List>
+      {err && <p className="u-err">{err}</p>}
+      <Btn type="submit">{t('meta.save')}</Btn>
     </form>
   );
 }
 
 /** Pay to confirm: services that need a deposit before the booking is confirmed. */
-function Deposits({ razorpay }: { razorpay: boolean }) {
+function DepositsPage() {
   const { t, money } = useI18n();
+  const { back, go } = useBridgeNav();
+  const razorpay = !!useProfile()?.razorpay;
   const [rows, setRows] = useState<{ id: string; name: string; price: number | null; depositRequired: boolean; depositAmount: number | null }[] | null>(null);
-  const [open, setOpen] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
-    if (open && !rows) api<any[]>('/ledger/services').then(setRows).catch(() => setRows([]));
-  }, [open, rows]);
-  const save = async (id: string, required: boolean, amount: number | null) => {
-    const r = await api<any>(`/ledger/services/${id}/deposit`, { method: 'PATCH', body: { required, amount } });
-    setRows((xs) => (xs ?? []).map((x) => (x.id === id ? r : x)));
-  };
+    api<any[]>('/ledger/services').then(setRows).catch((e) => setErr((e as ApiError).message));
+  }, []);
+  const save = useCallback(async (id: string, required: boolean, amount: number | null) => {
+    try {
+      const r = await api<any>(`/ledger/services/${id}/deposit`, { method: 'PATCH', body: { required, amount } });
+      setRows((xs) => (xs ?? []).map((x) => (x.id === id ? { ...x, ...r } : x)));
+    } catch (e) {
+      setErr((e as ApiError).message);
+    }
+  }, []);
   return (
-    <div className="card stack" data-testid="deposits">
-      <button className="link-btn" style={{ textAlign: 'left', padding: 0 }} onClick={() => setOpen(!open)}>{t('money.deposits')}</button>
-      {open && (
-        <>
-          <p className="small muted">{razorpay ? t('money.deposits_sub') : t('money.deposits_need_razorpay')}</p>
-          {rows?.map((r) => (
-            <div key={r.id} className="list-item">
-              <label className="check-line grow">
-                <input type="checkbox" checked={r.depositRequired} disabled={!razorpay} onChange={(e) => save(r.id, e.target.checked, r.depositAmount)} />
-                <span>{r.name}{r.price ? ` · ${money(r.price)}` : ''}</span>
-              </label>
-              {r.depositRequired && (
-                <input className="input" style={{ width: 110 }} inputMode="decimal" aria-label={t('money.deposit_amount')} placeholder={r.price ? money(Math.round(r.price * 0.25)) : '₹'}
-                  defaultValue={r.depositAmount ?? ''} onBlur={(e) => save(r.id, true, e.target.value ? Number(e.target.value) : null)} />
-              )}
-            </div>
+    <Page className="u-narrow" data-testid="deposits">
+      <BarHead title={t('money.deposit_row')} onBack={back} />
+      <Small>{razorpay ? t('money.deposits_sub') : t('money.deposits_need_razorpay')}</Small>
+      {!razorpay && <Btn onClick={() => go({ view: 'powers' })}>{t('money.go_online_sub')}</Btn>}
+      {err && <p className="u-err">{err}</p>}
+      {rows && rows.length > 0 && (
+        <List>
+          {rows.map((r) => (
+            <Row key={r.id} plain t={r.name} sub={r.price ? money(r.price) : undefined}
+              end={<>
+                {r.depositRequired && <input className="u-input" style={{ width: 96, minHeight: 44 }} inputMode="decimal" aria-label={t('money.deposit_amount')} placeholder={r.price ? money(Math.round(r.price * 0.25)) : '₹'} defaultValue={r.depositAmount ?? ''} onBlur={(e) => save(r.id, true, e.target.value ? Number(e.target.value) : null)} />}
+                <Toggle on={r.depositRequired} label={r.name} disabled={!razorpay} onChange={(on) => save(r.id, on, r.depositAmount)} />
+              </>} />
           ))}
-        </>
+        </List>
       )}
-    </div>
+    </Page>
   );
 }

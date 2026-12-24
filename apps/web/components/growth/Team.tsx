@@ -1,12 +1,14 @@
 'use client';
 
-import { AnimatePresence, Collapse } from '@/components/motion/Kit';
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useLoad } from '@/lib/useLoad';
 import { HoldDialog } from '@/components/premium/HoldButton';
-import './growth.css';
+import { useBridgeNav } from '@/lib/bridge-nav';
+import { BarHead } from '@/components/ui/Head';
+import { Btn, Field, List, Page, Person, Pill, Round, Row, Sec, Seg, Sheet, Small } from '@/components/ui/Ui';
+import { AlertsBody } from './Alerts';
 
 interface TeamData {
   members: { userId: string; name: string | null; email: string | null; phone: string | null; role: string; staffId: string | null; staffName: string | null }[];
@@ -14,9 +16,11 @@ interface TeamData {
   staff: { id: string; name: string; userId: string | null }[];
 }
 
-/** Team (owner / manager): invite each person with a WhatsApp link, see who has joined, remove someone. */
+/** Team (owner / manager): who is on it, invite with a WhatsApp link, remove someone. A laptop shows alerts beside it. */
 export function TeamView({ myRole }: { myRole: string }) {
   const { t } = useI18n();
+  const { back, phone } = useBridgeNav();
+  const [inviting, setInviting] = useState(false);
   const { data, reload } = useLoad<TeamData>('/team');
   const [staffId, setStaffId] = useState<string>('');
   const [role, setRole] = useState<'staff' | 'manager'>('staff');
@@ -42,9 +46,6 @@ export function TeamView({ myRole }: { myRole: string }) {
     }
   };
   const free = useMemo(() => (data?.staff ?? []).filter((s) => !s.userId), [data]);
-  useEffect(() => {
-    if (!staffId && free[0]) setStaffId(free[0].id);
-  }, [free, staffId]);
 
   const invite = async () => {
     setBusy(true);
@@ -59,78 +60,68 @@ export function TeamView({ myRole }: { myRole: string }) {
     }
   };
 
+  const start = (id: string) => { setMade(null); setCopied(false); setError(null); setStaffId(id); setRole('staff'); setInviting(true); };
+  const names = (data?.members ?? []).map((m) => (
+    <Row key={m.userId} lead={<Person name={m.name ?? m.email} size={44} />} t={m.name ?? m.email ?? m.phone} sub={[t(`team.role.${m.role}`), m.staffName !== m.name && m.staffName].filter(Boolean).join(', ')} go={false}
+      end={m.role !== 'owner' && (myRole === 'owner' || m.role === 'staff') && <button type="button" className="u-link tap" onClick={() => setRemoving({ id: m.userId, name: m.name ?? m.email ?? '' })}>{t('team.remove')}</button>} />
+  ));
+  const invited = new Set((data?.invites ?? []).map((i) => i.name));
+  const people = (
+    <>
+      {!data && <div className="u-sk" style={{ height: 180 }} aria-busy="true" />}
+      {data && (
+        <List data-testid="team-list">
+          {names}
+          {data.invites.map((i) => <Row key={i.id} lead={<Person name={i.name} size={44} />} t={i.name ?? t('team.someone')} sub={`${t(`team.role.${i.role}`)}, ${t('team.not_joined')}`} end={<button type="button" className="u-link tap" onClick={async () => { await api(`/team/invites/${i.id}`, { method: 'DELETE' }).catch((e) => setError((e as ApiError).message)); void reload(); }}>{t('team.cancel_invite')}</button>} />)}
+          {free.filter((s) => !invited.has(s.name)).map((s) => <Row key={s.id} lead={<Person name={s.name} size={44} />} t={s.name} sub={t('team.not_invited')} end={<Pill onClick={() => start(s.id)} aria-label={t('team.invite_name', { name: s.name })}>{t('team.invite')}</Pill>} />)}
+        </List>
+      )}
+      {error && !inviting && <p className="u-err">{error}</p>}
+      <Sec title={t('team.can')}><List>{(['staff', 'manager'] as const).map((r) => <Row key={r} t={t(`team.role.${r}`)} sub={t(`team.role.${r}.desc`)} />)}</List></Sec>
+    </>
+  );
   return (
-    <section className="stack" data-testid="team-view">
+    <Page data-testid="team-view">
       {removing && <HoldDialog title={t('team.remove')} body={t('team.remove_confirm', { name: removing.name })} action={t('team.hold_remove')} busy={removeBusy} error={removeError} onConfirm={remove} onClose={() => { setRemoving(null); setRemoveError(null); }} />}
-      <div className="card stack g-rise">
-        <div>
-          <h2 style={{ margin: 0 }}>{t('team.title')}</h2>
-          <p className="small muted" style={{ margin: '4px 0 0' }}>{t('team.sub')}</p>
-        </div>
-        {!made ? (
-          <div className="stack" style={{ gap: 10 }}>
-            <label className="stack" style={{ gap: 6 }}>
-              <span className="small" style={{ fontWeight: 700 }}>{t('team.who')}</span>
-              <select className="input" value={staffId} onChange={(e) => setStaffId(e.target.value)} data-testid="team-staff">
-                {free.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                <option value="">{t('team.someone_else')}</option>
-              </select>
-            </label>
-            {myRole === 'owner' && (
-              <div className="g-seg row" role="group" aria-label={t('team.role')} style={{ gap: 6 }}>
-                {(['staff', 'manager'] as const).map((r) => (
-                  <button key={r} type="button" className="chip" aria-pressed={role === r} onClick={() => setRole(r)}>{t(`team.role.${r}`)}</button>
-                ))}
-              </div>
-            )}
-            <p className="small muted" style={{ margin: 0 }}>{t(`team.role.${role}.desc`)}</p>
-            <button className="btn primary g-big" disabled={busy} onClick={invite} data-testid="team-invite">{t('team.make_link')}</button>
+      {phone ? (
+        <>
+          <BarHead root title={t('nav.team')} onBack={back} end={<Round n="plus" label={t('team.invite_someone')} onClick={() => start(free[0]?.id ?? '')} data-testid="team-new" />} />
+          {people}
+        </>
+      ) : (
+        <>
+          <BarHead root title={t('nav.team_alerts')} onBack={back} />
+          <div className="u-cols half">
+            <Sec title={t('nav.team')} className="tm-col" end={<button type="button" className="u-link" onClick={() => start(free[0]?.id ?? '')} data-testid="team-new">{t('team.invite_someone')}</button>}><div className="u-col">{people}</div></Sec>
+            <Sec title={t('nav.alerts')}><AlertsBody /></Sec>
           </div>
-        ) : (
-          <div className="stack g-rise" style={{ gap: 10 }} data-testid="team-link">
-            <p style={{ margin: 0 }}>{t('team.link_ready')}</p>
-            <a className="btn g-wa g-big" href={made.whatsapp} target="_blank" rel="noopener">{t('team.send_whatsapp')}</a>
-            <div className="row" style={{ gap: 8 }}>
-              <input className="input" readOnly value={made.link} aria-label={t('team.link')} onFocus={(e) => e.target.select()} />
-              <button className="btn small" onClick={() => navigator.clipboard?.writeText(made.link).then(() => setCopied(true))}>{copied ? t('team.copied') : t('team.copy')}</button>
+        </>
+      )}
+      {inviting && (
+        <Sheet title={t('team.invite_someone')} onClose={() => setInviting(false)} testId="team-sheet">
+          {!made ? (
+            <div className="u-stack">
+              <Field label={t('team.who')}>
+                <select className="u-input" value={staffId} onChange={(e) => setStaffId(e.target.value)} data-testid="team-staff">
+                  {free.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                  <option value="">{t('team.someone_else')}</option>
+                </select>
+              </Field>
+              {myRole === 'owner' && <Seg label={t('team.role')} items={(['staff', 'manager'] as const).map((r) => ({ k: r, label: t(`team.role.${r}`) }))} value={role} onChange={setRole} />}
+              <Small>{t(`team.role.${role}.desc`)}</Small>
+              {error && <p className="u-err">{error}</p>}
+              <Btn disabled={busy} onClick={invite} data-testid="team-invite">{busy ? t('common.wait') : t('team.make_link')}</Btn>
             </div>
-            <button className="link-btn small" onClick={() => { setMade(null); setCopied(false); }}>{t('team.another')}</button>
-          </div>
-        )}
-        {error && <p className="error small">{error}</p>}
-      </div>
-
-      <div className="card stack g-rise" style={{ animationDelay: '.08s' }}>
-        <b>{t('team.members')}</b>
-        <AnimatePresence initial={false}>
-        {data?.members.map((m) => (
-          <Collapse key={m.userId} className="list-item" style={{ gap: 12 }}>
-            <span className="agent-dot a-nudge" aria-hidden>{(m.name ?? m.email ?? '?')[0]?.toUpperCase()}</span>
-            <div className="grow" style={{ minWidth: 0 }}>
-              <b>{m.name ?? m.email ?? m.phone}</b>
-              <div className="small muted">{t(`team.role.${m.role}`)}{m.staffName ? ` · ${m.staffName}` : ''}</div>
+          ) : (
+            <div className="u-stack" data-testid="team-link">
+              <Small>{t('team.link_ready')}</Small>
+              <input className="u-input" readOnly value={made.link} aria-label={t('team.link')} onFocus={(e) => e.target.select()} />
+              <Btn href={made.whatsapp}>{t('team.send_whatsapp')}</Btn>
+              <Btn kind="soft" onClick={() => navigator.clipboard?.writeText(made.link).then(() => setCopied(true))}>{copied ? t('team.copied') : t('team.copy')}</Btn>
             </div>
-            {m.role !== 'owner' && (myRole === 'owner' || m.role === 'staff') && (
-              <button className="link-btn small" onClick={() => setRemoving({ id: m.userId, name: m.name ?? m.email ?? '' })}>{t('team.remove')}</button>
-            )}
-          </Collapse>
-        ))}
-        </AnimatePresence>
-        {!!data?.invites.length && (
-          <>
-            <b className="small" style={{ marginTop: 6 }}>{t('team.waiting')}</b>
-            <AnimatePresence initial={false}>
-            {data.invites.map((i) => (
-              <Collapse key={i.id} className="list-item" style={{ gap: 12 }}>
-                <span className="agent-dot" aria-hidden>…</span>
-                <div className="grow"><b>{i.name ?? t('team.someone')}</b><div className="small muted">{t(`team.role.${i.role}`)} · {t('team.not_joined')}</div></div>
-                <button className="link-btn small" onClick={async () => { await api(`/team/invites/${i.id}`, { method: 'DELETE' }); reload(); }}>{t('team.cancel_invite')}</button>
-              </Collapse>
-            ))}
-            </AnimatePresence>
-          </>
-        )}
-      </div>
-    </section>
+          )}
+        </Sheet>
+      )}
+    </Page>
   );
 }

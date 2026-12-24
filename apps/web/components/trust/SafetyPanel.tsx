@@ -4,6 +4,9 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Sentence } from '@orbit/shared';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { useBridgeNav } from '@/lib/bridge-nav';
+import { BarHead } from '@/components/ui/Head';
+import { Card, List, Note, Page, Pill, Row, Sec, Small, Toggle } from '@/components/ui/Ui';
 import './trust.css';
 
 interface Safety { holdSeconds: Record<string, number>; reviewBeforeSend: Record<string, boolean>; maxSeconds: number }
@@ -66,78 +69,54 @@ export function SafetyPanel({ highlight }: { highlight?: string | null }) {
   const label = (secs: number) => (secs === 0 ? t('safety.off') : secs < 60 ? t('safety.seconds', { count: secs }) : t('safety.minutes', { count: secs / 60 }));
 
   return (
-    <section id="safety" className={`card safety ${highlight === 'safety.review_before_send' || highlight === 'safety' ? 'highlight-flash' : ''}`} data-testid="safety">
-      <div>
-        <h3 style={{ margin: 0 }}>{t('safety.title')}</h3>
-        <p className="muted small" style={{ margin: '4px 0 0' }}>{t('safety.sub')}</p>
-      </div>
+    <div id="safety" className={`u-col ${highlight === 'safety.review_before_send' || highlight === 'safety' ? 'highlight-flash' : ''}`} data-testid="safety">
       {s && (
-        <div className="safety-holds">
-          {HOLD_TYPES.map((k) => (
-            <label key={k}>
-              <span>{t(`safety.hold.${k}`)}</span>
-              <select className="input" value={s.holdSeconds[k] ?? 0} onChange={(e) => save({ holdSeconds: { [k]: Number(e.target.value) } })} data-hold={k}>
-                {STEPS.filter((v) => v <= s.maxSeconds).map((v) => <option key={v} value={v}>{label(v)}</option>)}
-              </select>
-            </label>
-          ))}
-        </div>
+        <Sec title={t('safety.time_title')}>
+          <List>
+            {HOLD_TYPES.map((k) => (
+              <Row key={k} plain as="label" t={t(`safety.hold.${k}`)} end={
+                <select value={s.holdSeconds[k] ?? 0} onChange={(e) => save({ holdSeconds: { [k]: Number(e.target.value) } })} data-hold={k}>
+                  {STEPS.filter((v) => v <= s.maxSeconds).map((v) => <option key={v} value={v}>{label(v)}</option>)}
+                </select>} />
+            ))}
+          </List>
+          <Small>{t('safety.sub')}</Small>
+        </Sec>
       )}
-
       {s && (
-        <div>
-          <b className="small">{t('safety.review_title')}</b>
-          <p className="muted small" style={{ margin: '2px 0 8px' }}>{t('safety.review_sub')}</p>
-          <div className="safety-toggles">
-            {REVIEW.map((r) => {
-              const on = r.channels.some((c) => s.reviewBeforeSend[c]);
-              return (
-                <label key={r.key} className="check-line">
-                  <input type="checkbox" checked={on} onChange={(e) => save({ reviewBeforeSend: Object.fromEntries(r.channels.map((c) => [c, e.target.checked])) })} data-review={r.key} />
-                  <span>{cap(t(`channel.${r.key}`))}</span>
-                </label>
-              );
-            })}
-          </div>
-        </div>
+        <Sec title={t('safety.review_title2')}>
+          <List>
+            {REVIEW.map((r) => (
+              <Row key={r.key} plain t={cap(t(`channel.${r.key}`))} end={<Toggle on={r.channels.some((c) => s.reviewBeforeSend[c])} label={cap(t(`channel.${r.key}`))} onChange={(on) => save({ reviewBeforeSend: Object.fromEntries(r.channels.map((c) => [c, on])) })} data-review={r.key} />} />
+            ))}
+          </List>
+          <Small>{t('safety.review_sub')}</Small>
+        </Sec>
       )}
-
-      <div>
-        <b className="small">{t('safety.changes_title')}</b>
-        <p className="muted small" style={{ margin: '2px 0 8px' }}>{t('safety.changes_sub')}</p>
-        {changes.length === 0 ? (
-          <p className="muted small">{t('safety.changes_empty')}</p>
-        ) : (
-          <ul className="safety-list" data-testid="changes">
+      <Sec title={t('safety.changes_title')} end={t('safety.last_day')}>
+        {changes.length === 0 ? <Card><p>{t('safety.changes_empty')}</p></Card> : (
+          <ul className="u-list" data-testid="changes">
             {changes.map((c) => (
-              <li key={c.id}>
-                <span>{ts(c.label)}<small>{new Date(c.createdAt).toLocaleString()}</small></span>
-                {c.revertedAt ? <span className="muted small">{t('safety.undone')}</span> : new Date(c.undoUntil) > new Date() && (
-                  <button className="btn small" onClick={() => act(`/trust/changes/${c.id}/undo`, 'POST')}>{t('safety.undo')}</button>
-                )}
-              </li>
+              <li key={c.id}><Row plain t={ts(c.label)} sub={new Date(c.createdAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
+                end={c.revertedAt ? <Note>{t('safety.undone')}</Note> : new Date(c.undoUntil) > new Date() && <Pill onClick={() => act(`/trust/changes/${c.id}/undo`, 'POST')}>{t('safety.undo')}</Pill>} /></li>
             ))}
           </ul>
         )}
-      </div>
-
-      <div>
-        <b className="small">{t('safety.exceptions_title')}</b>
-        {exceptions.length === 0 ? (
-          <p className="muted small" style={{ margin: '4px 0 0' }}>{t('safety.exceptions_empty')}</p>
-        ) : (
-          <ul className="safety-list" style={{ marginTop: 8 }}>
-            {exceptions.map((x) => (
-              <li key={x.id}>
-                <span>{x.customer}<small>{t(`why.rule.${x.rule}`)}</small></span>
-                <button className="btn small" onClick={() => act(`/trust/exceptions/${x.id}`, 'DELETE')}>{t('safety.remove')}</button>
-              </li>
-            ))}
-          </ul>
+      </Sec>
+      <Sec title={t('safety.exceptions_title')}>
+        {exceptions.length === 0 ? <Card><p>{t('safety.exceptions_empty')}</p></Card> : (
+          <List>{exceptions.map((x) => <Row key={x.id} plain t={x.customer} sub={t(`why.rule.${x.rule}`)} end={<Pill onClick={() => act(`/trust/exceptions/${x.id}`, 'DELETE')}>{t('safety.remove')}</Pill>} />)}</List>
         )}
-      </div>
-      {err && <p className="error small">{err}</p>}
-      {msg && !err && <p className="small muted" role="status">{msg}</p>}
-    </section>
+      </Sec>
+      {err && <p className="u-err">{err}</p>}
+      {msg && !err && <p className="u-okmsg" role="status">{msg}</p>}
+    </div>
   );
+}
+
+/** Safety on its own page (a laptop shows the same beside the Crew). */
+export function SafetyPage({ highlight }: { highlight?: string | null }) {
+  const { t } = useI18n();
+  const { back } = useBridgeNav();
+  return <Page className="u-narrow"><BarHead title={t('safety.title')} onBack={back} /><SafetyPanel highlight={highlight} /></Page>;
 }

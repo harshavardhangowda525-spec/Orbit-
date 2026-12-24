@@ -8,10 +8,9 @@
 /* ---------- Pages side by side (phone) ---------- */
 .pager { margin: 0 -16px; overflow-x: clip; }
 .pager-track { display: flex; width: 400%; align-items: flex-start; will-change: transform; }
-.pane { width: 25%; box-sizing: border-box; padding: calc(38px + env(safe-area-inset-top)) 16px 0; touch-action: pan-y; position: relative; min-width: 0; }
+.pane { width: 25%; box-sizing: border-box; padding: 0 16px; touch-action: pan-y; position: relative; min-width: 0; }
 .pane:not(.cur) { pointer-events: none; }
 @media (max-width: 1023px) {
-  .br.has-nav { padding-top: 0; }
   .br .lq-subhead { padding-top: calc(38px + env(safe-area-inset-top)); }
 }
 

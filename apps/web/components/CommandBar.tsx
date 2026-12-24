@@ -8,6 +8,8 @@ import { useI18n } from '@/lib/i18n';
 import { useCycle } from '@/lib/motion';
 import { useVoiceInput } from '@/lib/voice';
 import { TeachCard } from './teach/TeachCard';
+import { Ic, Row } from './ui/Ui';
+import './command-bar.css';
 
 export type OrbitScreen = 'today' | 'crew' | 'people' | 'money' | 'powers' | 'details' | 'inbox' | 'conversation';
 type Turn = { role: 'owner' | 'orbit'; text: string };
@@ -31,8 +33,8 @@ const subscribe = (l: () => void) => {
 const useChat = () => useSyncExternalStore(subscribe, () => chat, () => chat);
 
 /**
- * On a phone, Ask Orbit opens above the dock from its round mic button
- * (on a laptop it is always docked at the bottom).
+ * On a phone, Ask Orbit is a sheet opened by the round mic button; on a laptop it is
+ * a field that is always in the page header, with the answer under it.
  */
 let askOpen = false;
 const askSubs = new Set<() => void>();
@@ -122,8 +124,20 @@ export function CommandBar({ suggestions, onDone, onOpen, running = true, whiteL
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const clear = () => { setChat({ asked: null, reply: null, error: null, steps: [], teachId: null }); setAsk(false); };
   return (
-    <div className={`cmd cmd-ask ${open ? 'open' : ''}`} data-testid="command-bar" ref={box}>
+    <>
+    {open && <div className="u-ask-scrim" onClick={() => setAsk(false)} aria-hidden />}
+    <div className={`u-ask ${open ? 'open' : ''}`} data-testid="command-bar" ref={box} data-noswipe>
+      <div className="u-sheet-head u-ask-head">
+        <h2>{t(whiteLabel ? 'ask.title_wl' : 'ask.title')}</h2>
+        <button type="button" className="u-x" aria-label={t('common.close')} onClick={() => setAsk(false)}><Ic n="x" size={20} w={2.2} /></button>
+      </div>
+      {!asked && suggestions.length > 0 && (
+        <div className="u-ask-ideas">
+          {suggestions.slice(0, 3).map((s) => <Row key={s} plain t={t(s)} onClick={() => send(t(s))} />)}
+        </div>
+      )}
       {asked && (
         <div className="reply" role="status" aria-live="polite" data-testid="orbit-reply">
           <div className="grow">
@@ -140,7 +154,7 @@ export function CommandBar({ suggestions, onDone, onOpen, running = true, whiteL
             {teachId && <TeachCard key={teachId} id={teachId} onDone={onDone} />}
             {error && <div className="answer">{typeof error === 'string' ? error : ts(error)}</div>}
           </div>
-          <button className="link-btn" style={{ minHeight: 24, padding: 0 }} aria-label={t('common.close')} onClick={() => { setChat({ asked: null, reply: null, error: null, steps: [], teachId: null }); setAsk(false); }}>×</button>
+          <button type="button" className="u-ask-clear" aria-label={t('common.close')} onClick={clear}><Ic n="x" size={16} w={2.2} /></button>
         </div>
       )}
       <form onSubmit={(e) => { e.preventDefault(); send(text); }}>
@@ -156,11 +170,11 @@ export function CommandBar({ suggestions, onDone, onOpen, running = true, whiteL
         />
         {!text && <kbd className="cmd-kbd" aria-hidden title={t('cmd.shortcut')}>/</kbd>}
         {text.trim() ? (
-          <button className="send" disabled={busy} aria-label={t('cmd.send')}>➤</button>
+          <button className="u-go" disabled={busy} aria-label={t('cmd.send')}><Ic n="send" size={22} w={2.2} /></button>
         ) : (
           <button
             type="button"
-            className={`mic ${listening ? 'on' : ''}`}
+            className={`u-go mic ${listening ? 'on' : ''}`}
             aria-label={t('cmd.hold')}
             onPointerDown={voice.start}
             onPointerUp={voice.stop}
@@ -168,13 +182,11 @@ export function CommandBar({ suggestions, onDone, onOpen, running = true, whiteL
             disabled={!voice.supported || voice.state === 'transcribing'}
             title={voice.supported ? t('cmd.hold') : t('cmd.no_voice')}
           >
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden>
-              <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-            </svg>
+            <Ic n="mic" size={22} />
           </button>
         )}
       </form>
     </div>
+    </>
   );
 }

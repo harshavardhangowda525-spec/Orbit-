@@ -1,13 +1,13 @@
 'use client';
 
-import Link from 'next/link';
 import { useState } from 'react';
 import { formatDate } from '@orbit/shared';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useMuse, type MusePost } from '@/components/muse/data';
-import { MusePage, Note, Thumb, Wait } from '@/components/muse/parts';
+import { MusePage, Thumb, Wait } from '@/components/muse/parts';
+import { Btn, Card, Glass, List, Row, Sec, Small, Two, Val } from '@/components/ui/Ui';
 
 interface Results {
   month: string; timezone: string; bookings: number; worth: number; currency: string; bioLink: string;
@@ -33,33 +33,33 @@ export default function MuseResults() {
   };
   const month = data && new Intl.DateTimeFormat(`${lang}-IN`, { month: 'long', timeZone: 'UTC' }).format(new Date(`${data.month}-15T00:00:00Z`));
   return (
-    <MusePage title={t('muse.b.title')} sub={month ? t('muse.b.sub', { month }) : undefined} back="/muse" wide testid="muse-results">
+    <MusePage title={t('muse.results')} back="/muse" narrow testid="muse-results">
       {!data ? <Wait error={error} retry={reload} /> : (
         <>
-          <div className="mu-big"><b>{t('muse.b.big', { count: data.bookings })}</b><p>{data.bookings ? t('muse.b.worth', { amount: money(data.worth, data.currency) }) : t('muse.b.zero')}</p></div>
-          <h2 style={{ marginBottom: 4 }}>{t('muse.b.worked')}</h2>
-          <div className="mu-card mu-worked">
-            {!data.posts.length && <p className="mu-quiet">{t('muse.b.none')}</p>}
-            {data.posts.map((p) => (
-              <Link key={p.id} href={`/muse/post/${p.id}`}><Thumb fileId={p.photo?.fileId} alt="" /><span><b>{ts(p.title)}</b><small>{under(p)}</small></span><span><b>{p.bookings}</b><small>{t('muse.b.bookings', { count: p.bookings })}</small></span></Link>
-            ))}
-          </div>
+          <Glass className="mu-big"><span>{t('muse.b.from', { month: month! })}</span><b>{data.bookings}</b>{data.bookings ? <p>{t('muse.b.worth_short', { amount: money(data.worth, data.currency) })}</p> : <p className="none">{t('muse.b.zero')}</p>}</Glass>
+          <Sec title={t('muse.b.best')}>
+            {data.posts.length ? (
+              <List>{data.posts.map((p) => <Row key={p.id} href={`/muse/post/${p.id}`} go={false} lead={<Thumb fileId={p.photo?.fileId} alt="" />} t={ts(p.title)} sub={under(p)} end={<Val mut={!p.bookings}>{t('muse.b.booked', { count: p.bookings })}</Val>} />)}</List>
+            ) : <Card><p>{t('muse.b.none')}</p></Card>}
+          </Sec>
           {data.suggest && (
-            <Note big>
-              {t('muse.b.suggest', { service: data.suggest.service })}
-              <div className="mu-yesno">
-                <button type="button" className={`mu-pill ${data.suggest.on ? 'green' : 'blue'}`} aria-pressed={data.suggest.on} onClick={() => answer(true)}>{t(data.suggest.on ? 'muse.b.yes_done' : 'muse.b.yes')}</button>
-                <button type="button" className="mu-pill" onClick={() => answer(false)}>{t('muse.b.no')}</button>
-              </div>
-            </Note>
+            <Card>
+              <p style={{ marginBottom: 12 }}>{t('muse.b.suggest', { service: data.suggest.service })}</p>
+              <Two>
+                <Btn small kind={data.suggest.on ? 'soft' : 'main'} aria-pressed={data.suggest.on} onClick={() => answer(true)}>{t(data.suggest.on ? 'muse.b.yes_done' : 'muse.b.yes')}</Btn>
+                <Btn small kind="soft" onClick={() => answer(false)}>{t('muse.b.no')}</Btn>
+              </Two>
+            </Card>
           )}
-          {problem && <p className="mu-err" role="alert">{problem}</p>}
-          <div className="mu-grow" />
-          <Note>
-            <b>{t('muse.b.bio')}</b><small>{t('muse.b.bio_sub')}</small>
-            <p className="mu-link">{data.bioLink}</p>
-            <div className="mu-yesno"><button type="button" className="mu-pill" onClick={() => navigator.clipboard.writeText(data.bioLink).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }, () => undefined)}>{copied ? t('common.copied') : t('common.copy')}</button></div>
-          </Note>
+          {problem && <p className="u-err" role="alert">{problem}</p>}
+          <Sec title={t('muse.b.bio')}>
+            <Card>
+              <p>{t('muse.b.bio_sub')}</p>
+              <p className="mu-link">{data.bioLink}</p>
+              <Btn small kind="soft" onClick={() => navigator.clipboard.writeText(data.bioLink).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000); }, () => undefined)}>{copied ? t('common.copied') : t('common.copy')}</Btn>
+            </Card>
+          </Sec>
+          <Small>{t('muse.b.how')}</Small>
         </>
       )}
     </MusePage>

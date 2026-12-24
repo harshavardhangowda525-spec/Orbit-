@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
-import type { View } from '@/lib/bridge-types';
+import { useBridgeNav, type Route } from '@/lib/bridge-nav';
+import { BarHead } from '@/components/ui/Head';
+import { Agent, Card, List, Meter, Page, Row, Sec, Tile, type IconName } from '@/components/ui/Ui';
 import './growth.css';
 
 export interface GuidesState { videoSeen: boolean; tourDone: boolean; welcomeDismissed: boolean; done: string[] }
@@ -35,15 +37,15 @@ export const BRIDGE_TOUR = [
 ];
 
 /** One-minute guides: each opens the right screen and points at the thing to use. */
-export const GUIDES: { key: string; view: View; selector: string; color: [string, string]; letter: string }[] = [
-  { key: 'reply', view: 'crew', selector: '[data-testid="crew-preview-btn"], .crew-card2', color: ['#5EE0B5', '#10332A'], letter: 'A' },
-  { key: 'book', view: 'details', selector: '[data-testid="services-card"]', color: ['#A99BFF', '#1E1660'], letter: 'B' },
-  { key: 'bill', view: 'today', selector: '[data-testid="scan-fab"]', color: ['#4FC3D9', '#0B3440'], letter: 'K' },
-  { key: 'teach', view: 'details', selector: '[data-testid="teach-input"], [data-testid="teach-panel"]', color: ['#FFC857', '#3D2A00'], letter: 'T' },
-  { key: 'undo', view: 'today', selector: '[data-testid="feed-why"], [data-testid="feed"]', color: ['#FF9A7A', '#451200'], letter: 'U' },
-  { key: 'team', view: 'team', selector: '[data-testid="team-invite"]', color: ['#FF8FC0', '#4A0F2B'], letter: 'S' },
-  { key: 'alerts', view: 'alerts', selector: '[data-testid="alerts-view"] .g-hero', color: ['#8C7DFF', '#FFFFFF'], letter: '!' },
-  { key: 'qr', view: 'grow', selector: '[data-testid="qr-kit"] .g-stand', color: ['#FF7A59', '#FFFFFF'], letter: 'Q' },
+export const GUIDES: { key: string; route: Route; selector: string; icon: IconName; secs: number }[] = [
+  { key: 'reply', route: { view: 'crew', agent: 'aria' }, selector: '[data-testid="message-agent"], [data-testid="crew-settings-aria"]', icon: 'chat', secs: 40 },
+  { key: 'book', route: { view: 'details' }, selector: '[data-testid="open-page"]', icon: 'cal', secs: 45 },
+  { key: 'bill', route: { view: 'money' }, selector: '[data-testid="books-scan"], [data-testid="money"]', icon: 'cam', secs: 30 },
+  { key: 'teach', route: { view: 'details' }, selector: '[data-testid="teach-panel"]', icon: 'bulb', secs: 30 },
+  { key: 'undo', route: { view: 'today' }, selector: '[data-testid="feed"]', icon: 'shield', secs: 35 },
+  { key: 'team', route: { view: 'team' }, selector: '[data-testid="team-new"]', icon: 'team', secs: 40 },
+  { key: 'alerts', route: { view: 'alerts' }, selector: '[data-testid="alerts-turn-on"], [data-testid="alerts-view"]', icon: 'bell', secs: 20 },
+  { key: 'qr', route: { view: 'grow' }, selector: '[data-testid="qr-kit"]', icon: 'globe', secs: 30 },
 ];
 
 const visible = (selector: string): HTMLElement | null => {
@@ -233,44 +235,37 @@ export function WelcomeOverlay({ name, video, onTour, onClose, onVideoSeen, whit
 /** Learn Orbit: replay the video or the tour, and one-minute guides that tick off as you go. */
 export function LearnView({ state, onVideo, onTour, onGuide, whiteLabel = false }: { state: GuidesState | null; onVideo: () => void; onTour: () => void; onGuide: (key: string) => void; whiteLabel?: boolean }) {
   const { t } = useI18n();
-  const done = new Set(state?.done ?? []);
-  const n = GUIDES.filter((g) => done.has(g.key)).length;
-  const C = 2 * Math.PI * 34;
+  const { back } = useBridgeNav();
   return (
-    <section className="stack" data-testid="learn-view">
-      <div className="card row g-rise" style={{ gap: 16 }}>
-        <div className="g-progress" role="img" aria-label={t('learn.progress', { done: n, total: GUIDES.length })}>
-          <svg width="84" height="84" viewBox="0 0 84 84" aria-hidden>
-            <circle cx="42" cy="42" r="34" fill="none" stroke="var(--soft)" strokeWidth="8" />
-            <circle className="arc" cx="42" cy="42" r="34" fill="none" stroke="#5EE0B5" strokeWidth="8" strokeLinecap="round" strokeDasharray={C} strokeDashoffset={C * (1 - n / GUIDES.length)} />
-          </svg>
-          <b>{n}/{GUIDES.length}</b>
-        </div>
-        <div className="grow"><h2 style={{ margin: 0 }}>{whiteLabel ? t('nav.learn_wl') : t('learn.title')}</h2><p className="small muted" style={{ margin: '4px 0 0' }}>{t('learn.sub')}</p></div>
-      </div>
-      <div className="g-learn-top g-rise" style={{ animationDelay: '.06s' }}>
-        <button className="video" onClick={onVideo} data-testid="learn-video">
-          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden><path d="M8 5.5v13l11-6.5z" fill="#fff" /></svg>
-          <b>{t('learn.video')}</b><span className="small" style={{ opacity: 0.85 }}>{t('learn.video_len')}</span>
-        </button>
-        <button onClick={onTour} data-testid="learn-tour">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><circle cx="12" cy="12" r="9" /><path d="M15.5 8.5l-2 5-5 2 2-5z" /></svg>
-          <b>{t('learn.tour')}</b><span className="small muted">{t('learn.tour_len')}</span>
-        </button>
-      </div>
-      <div className="stack" style={{ gap: 9 }}>
-        {GUIDES.map((g, k) => (
-          <div key={g.key} className="g-guide g-rise" style={{ animationDelay: `${0.1 + k * 0.04}s` }} data-testid={`guide-${g.key}`}>
-            <span className="ic" style={{ background: g.color[0], color: g.color[1] }} aria-hidden>{g.letter}</span>
-            <div className="grow" style={{ minWidth: 0 }}><b>{t(`learn.g.${g.key}`)}</b><div className="small muted">{t(`learn.g.${g.key}.sub`)}</div></div>
-            {done.has(g.key) ? (
-              <span className="okb" aria-label={t('learn.done')}><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 12.5l4.5 4.5L19 7.5" /></svg></span>
-            ) : (
-              <button className="btn small primary" onClick={() => onGuide(g.key)}>{t('learn.show_me')}</button>
-            )}
-          </div>
-        ))}
-      </div>
-    </section>
+    <Page className="u-narrow" data-testid="learn-view">
+      <BarHead root title={whiteLabel ? t('nav.learn_wl') : t('learn.title')} onBack={back} />
+      <LearnBody state={state} onVideo={onVideo} onTour={onTour} onGuide={onGuide} />
+    </Page>
+  );
+}
+
+function LearnBody({ state, onVideo, onTour, onGuide }: { state: GuidesState | null; onVideo: () => void; onTour: () => void; onGuide: (key: string) => void }) {
+  const { t } = useI18n();
+  const done = new Set(state?.done ?? []);
+  const finished = GUIDES.filter((g) => done.has(g.key));
+  const left = GUIDES.filter((g) => !done.has(g.key));
+  const row = (g: (typeof GUIDES)[number], ok: boolean) => (
+    <Row key={g.key} lead={ok ? <Tile n="check" ok /> : g.key === 'reply' ? <Agent agent="aria" size={36} /> : <Tile n={g.icon} />} t={t(`learn.g.${g.key}`)} sub={ok ? undefined : t('learn.secs', { count: g.secs })} label={`${t(`learn.g.${g.key}`)}, ${ok ? t('learn.done') : t('learn.show_me')}`} onClick={() => onGuide(g.key)} data-testid={`guide-${g.key}`} />
+  );
+  return (
+    <>
+      <Card>
+        <div className="ln-top"><b>{t('learn.count', { done: finished.length, total: GUIDES.length })}</b>{left.length > 0 && <span>{t('learn.left', { count: Math.max(1, Math.round(left.reduce((n, g) => n + g.secs, 0) / 60)) })}</span>}</div>
+        <Meter value={finished.length} max={GUIDES.length} tone="ok" />
+      </Card>
+      {left.length > 0 && <Sec title={t('people.next')}><List>{left.map((g) => row(g, false))}</List></Sec>}
+      {finished.length > 0 && <Sec title={t('learn.done')}><List>{finished.map((g) => row(g, true))}</List></Sec>}
+      <Sec title={t('learn.all')}>
+        <List>
+          <Row lead={<Tile n="play" />} t={t('learn.video')} sub={t('learn.video_len')} onClick={onVideo} data-testid="learn-video" />
+          <Row lead={<Tile n="bulb" />} t={t('learn.tour')} sub={t('learn.tour_len')} onClick={onTour} data-testid="learn-tour" />
+        </List>
+      </Sec>
+    </>
   );
 }

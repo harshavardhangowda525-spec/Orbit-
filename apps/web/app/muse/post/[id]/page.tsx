@@ -6,7 +6,8 @@ import { api, apiBlobUrl, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
 import { useMuse, usePlaces, useWhen, type Account, type MusePost } from '@/components/muse/data';
-import { MusePage, Note, PlaceIcon, Wait } from '@/components/muse/parts';
+import { MusePage, Wait } from '@/components/muse/parts';
+import { Btn, Card, Chip, List, Row, Small, Stack, Tile, Two } from '@/components/ui/Ui';
 
 /** One decided post: stop it, share it by hand, try again, or see it where it went out. */
 export default function PostDetail() {
@@ -73,35 +74,33 @@ export default function PostDetail() {
     : p.status === 'share' ? t(p.hold === 'permission' ? 'muse.d.permission' : 'muse.d.share_note')
     : p.status === 'held' ? t(p.hold === 'late' ? 'muse.d.held_late' : p.hold === 'off' ? 'muse.off' : 'muse.d.held_facts')
     : null;
+  const status = p && t(`muse.st.${p.status === 'skipped' || p.status === 'expired' ? 'held' : p.status}`);
   return (
-    <MusePage title={p ? ts(p.title) : ' '} sub={p ? (p.status === 'posted' && p.postedAt ? t('muse.posted_at', { time: when(p.postedAt) }) : t(`muse.st.${p.status === 'skipped' || p.status === 'expired' ? 'held' : p.status}`)) : undefined} back="/muse" testid="muse-post">
+    <MusePage title={p ? ts(p.title) : ' '} back="/muse" narrow testid="muse-post">
       {!p || p.status === 'draft' ? <Wait error={error} retry={reload} /> : (
         <>
-          <article className="mu-show" style={{ marginTop: 22 }}>
+          <Card pad={false} className="mu-show">
             {file ? <img className="mu-pic" src={file.url} alt={p.headline.replace(/\n/g, ' ')} /> : <div className="mu-pic" />}
-            <div className="mu-body">
-              <div className="mu-where">{p.targets.map((x) => <PlaceIcon key={x} place={x} />)}<span>{places(p.targets)}</span><span>{when(p.at)}</span></div>
-              <p>{p.caption}</p>
-            </div>
-          </article>
-          {(say || bad.length > 0) && <Note>{say}{bad.length > 0 && p.hold !== 'permission' && bad.map((x) => <div key={x.place}>{t(x.state === 'unsure' ? 'muse.d.unsure' : 'muse.d.failed', { place: t(`muse.p.${x.place}`) })}</div>)}</Note>}
-          {problem && <p className="mu-err" role="alert">{problem}</p>}
-          <div className="mu-grow" />
-          <div style={{ display: 'grid', gap: 10 }}>
-            {p.places.filter((x) => x.url && /^https:/.test(x.url)).map((x) => <a key={x.place} className="mu-btn" href={x.url!} target="_blank" rel="noreferrer">{t('muse.d.see_on', { place: t(`muse.p.${x.place}`) })}</a>)}
+            <p>{p.caption}</p>
+          </Card>
+          <List><Row lead={<Tile n="clock" />} t={p.status === 'posted' && p.postedAt ? t('muse.posted_at', { time: when(p.postedAt) }) : when(p.at, true)} sub={places(p.targets)} end={<Chip tone={['posted', 'approved', 'posting'].includes(p.status) ? 'ok' : 'attn'}>{status}</Chip>} /></List>
+          {(say || bad.length > 0) && <Small>{say}{bad.length > 0 && p.hold !== 'permission' && bad.map((x) => <span key={x.place}> {t(x.state === 'unsure' ? 'muse.d.unsure' : 'muse.d.failed', { place: t(`muse.p.${x.place}`) })}</span>)}</Small>}
+          {problem && <p className="u-err" role="alert">{problem}</p>}
+          <Stack>
+            {p.places.filter((x) => x.url && /^https:/.test(x.url)).map((x) => <Btn key={x.place} kind="soft" href={x.url!}>{t('muse.d.see_on', { place: t(`muse.p.${x.place}`) })}</Btn>)}
             {byHand && p.pictureId && (
               <>
-                {canShare && <button type="button" className="mu-btn blue" onClick={share} data-testid="post-share">{t('muse.d.share')}</button>}
-                <div className="mu-two">
-                  <button type="button" className="mu-btn" onClick={copy}>{copied ? t('common.copied') : t('muse.d.copy')}</button>
-                  {file && <a className="mu-btn" href={file.url} download="post.jpg">{t('muse.d.save_picture')}</a>}
-                </div>
-                <button type="button" className="mu-btn" disabled={busy} onClick={() => post('shared')} data-testid="post-shared">{t('muse.d.shared')}</button>
+                {canShare && <Btn onClick={share} data-testid="post-share">{t('muse.d.share')}</Btn>}
+                <Two>
+                  <Btn kind="soft" onClick={copy}>{copied ? t('common.copied') : t('muse.d.copy')}</Btn>
+                  {file && <a className="u-btn soft" href={file.url} download="post.jpg">{t('muse.d.save_picture')}</a>}
+                </Two>
+                <Btn kind={canShare ? 'soft' : 'main'} disabled={busy} onClick={() => post('shared')} data-testid="post-shared">{t('muse.d.shared')}</Btn>
               </>
             )}
-            {connected && p.hold !== 'off' && (['share', 'held', 'failed'].includes(p.status) || (p.status === 'posted' && bad.length > 0)) && <button type="button" className="mu-btn" disabled={busy} onClick={() => post('retry')} data-testid="post-retry">{t('muse.d.retry')}</button>}
-            {['approved', 'share', 'held', 'failed'].includes(p.status) && <button type="button" className="mu-text" disabled={busy} onClick={() => post('skip')} data-testid="post-stop">{t('muse.d.stop')}</button>}
-          </div>
+            {connected && p.hold !== 'off' && (['share', 'held', 'failed'].includes(p.status) || (p.status === 'posted' && bad.length > 0)) && <Btn kind="soft" disabled={busy} onClick={() => post('retry')} data-testid="post-retry">{t('muse.d.retry')}</Btn>}
+            {['approved', 'share', 'held', 'failed'].includes(p.status) && <Btn kind="bad" disabled={busy} onClick={() => post('skip')} data-testid="post-stop">{t('muse.d.stop')}</Btn>}
+          </Stack>
         </>
       )}
     </MusePage>

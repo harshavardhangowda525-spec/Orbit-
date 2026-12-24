@@ -8,7 +8,7 @@ import './premium.css';
  * ahead to the next tab and the back edge catches up a beat later, so it
  * stretches and then snaps. Sits inside `.lq-seg`.
  */
-export function SegPill({ index, count }: { index: number; count: number }) {
+export function SegPill({ index, count, pad = 3 }: { index: number; count: number; pad?: number }) {
   const last = useRef(index);
   const [dir, setDir] = useState<'' | 'fwd' | 'back'>('');
   useEffect(() => {
@@ -17,6 +17,6 @@ export function SegPill({ index, count }: { index: number; count: number }) {
     last.current = index;
   }, [index]);
   const way = index > last.current ? 'fwd' : index < last.current ? 'back' : dir;
-  const w = `(100% - 6px) / ${count}`;
-  return <span className={`lq-seg-pill seg-stretch ${way}`} aria-hidden data-testid="seg-pill" style={{ left: `calc(3px + ${w} * ${index})`, right: `calc(3px + ${w} * ${count - 1 - index})` }} />;
+  const w = `(100% - ${pad * 2}px) / ${count}`;
+  return <span className={`lq-seg-pill seg-stretch ${way}`} aria-hidden data-testid="seg-pill" style={{ left: `calc(${pad}px + ${w} * ${index})`, right: `calc(${pad}px + ${w} * ${count - 1 - index})` }} />;
 }

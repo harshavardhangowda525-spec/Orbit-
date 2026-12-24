@@ -122,3 +122,8 @@
   .pc-qr .beam,.dv-cam .frame::after,.pc-wait i{animation:none}
   .lk-sheet{animation:none}
 }
+.u-card .dv-url { margin: 4px 4px 14px; padding: 0; border: 0; background: none; text-align: left; font-family: inherit; font-size: 20px; line-height: 26px; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; color: var(--u-ink); }
+.dv-type2 { display: flex; gap: 8px; }
+.dv-type2 .u-input { flex: 1; letter-spacing: 0.14em; font-weight: 650; }
+.dv-type2 .u-btn { width: auto; padding: 8px 22px; }
+.u-link.dv-sure { color: var(--u-bad) !important; }

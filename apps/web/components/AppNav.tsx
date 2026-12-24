@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { useI18n } from '@/lib/i18n';
-import { LanguagePicker } from '@/components/LanguagePicker';
 import { api } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useLive, ownerLiveQuery } from '@/lib/live';
@@ -14,10 +13,12 @@ import { setLook, useLook } from '@/lib/sky';
 import { themeWipe, useToast } from '@/components/motion/Kit';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { BendGlass, type BendHandle } from '@/components/premium/BendGlass';
+import { Ic, List, Person, Round, Row, Sec } from '@/components/ui/Ui';
+import { CommandBar, toggleAsk, useAskOpen } from '@/components/CommandBar';
 import './app-nav.css';
 import type { View } from '@/lib/bridge-types';
 
-export type NavKey = View | 'inbox' | 'chat' | 'posts';
+export type NavKey = View | 'inbox' | 'chat' | 'posts' | 'computer' | 'account';
 
 const ICONS: Record<NavKey, React.ReactNode> = {
   today: <path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10" />,
@@ -35,6 +36,9 @@ const ICONS: Record<NavKey, React.ReactNode> = {
   grow: <><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z" /></>,
   team: <><circle cx="8" cy="8.5" r="3" /><path d="M2.5 19c.7-3 2.8-4.5 5.5-4.5s4.8 1.5 5.5 4.5" /><path d="M16 11.5v6M13 14.5h6" /></>,
   alerts: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></>,
+  look: <><path d="M12 3.5c3.5 4.2 6 7.6 6 10.6a6 6 0 0 1-12 0c0-3 2.5-6.4 6-10.6Z" /><path d="M9 14.5a3 3 0 0 0 3 3" /></>,
+  computer: <><rect x="3.5" y="5" width="17" height="11" rx="2" /><path d="M9 20h6M12 16v4" /></>,
+  account: <><circle cx="12" cy="8" r="3.6" /><path d="M5 20c1-4 3.6-6 7-6s6 2 7 6" /></>,
   learn: <><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" /></>,
 };
 
@@ -46,12 +50,17 @@ export function Icon({ k, size = 22 }: { k: NavKey; size?: number }) {
   );
 }
 
-const GROUPS: { label: string; items: NavKey[]; soon?: boolean }[] = [
-  { label: 'nav.group.home', items: ['today', 'chat', 'inbox'] },
-  { label: 'nav.group.customers', items: ['people', 'money', 'posts', 'grow'] },
-  { label: 'nav.group.team', items: ['crew', 'team'] },
-  { label: 'nav.group.setup', items: ['details', 'powers', 'plan', 'alerts', 'learn'] },
-  { label: 'nav.group.soon', items: ['tomorrow', 'rewind'], soon: true },
+/** The side menu on a laptop: the five everyday places, then Customers and Shop. */
+const SIDE: { label?: string; items: NavKey[] }[] = [
+  { items: ['today', 'inbox', 'chat', 'money', 'crew'] },
+  { label: 'nav.group.cust', items: ['people', 'posts', 'grow'] },
+  { label: 'nav.group.shop', items: ['details', 'team', 'powers', 'plan'] },
+];
+/** The Menu on a phone: everything that is not in the tab bar. */
+const MENU: { label: string; items: NavKey[] }[] = [
+  { label: 'nav.group.cust', items: ['people', 'posts', 'grow'] },
+  { label: 'nav.group.shop', items: ['details', 'team', 'powers', 'plan'] },
+  { label: 'nav.group.app', items: ['alerts', 'look', 'computer', 'learn'] },
 ];
 export const PHONE_TABS = ['today', 'inbox', 'money', 'crew'] as const;
 export type TabKey = (typeof PHONE_TABS)[number];
@@ -67,7 +76,13 @@ export const dockToPager = (d: number) => (d <= 1 ? d : d >= 3 ? d - 1 : 1 + (d 
 let sheetOpen = false;
 const sheetSubs = new Set<() => void>();
 const setSheet = (v: boolean) => { sheetOpen = v; sheetSubs.forEach((f) => f()); };
-export const openMoreSheet = () => setSheet(true);
+export const openMoreSheet = () => {
+  if (sheetOpen) return;
+  // A step of its own, so the phone's Back button closes the Menu instead of leaving the page.
+  window.history.pushState({ orbitMenuOpen: true }, '', window.location.href);
+  setSheet(true);
+};
+const closeMoreSheet = () => ((window.history.state as { orbitMenuOpen?: boolean } | null)?.orbitMenuOpen ? window.history.back() : setSheet(false));
 const useSheet = () => useSyncExternalStore((f) => { sheetSubs.add(f); return () => void sheetSubs.delete(f); }, () => sheetOpen, () => false);
 
 type Notes = { unread: number; items: { id: string; title: Sentence; link: string | null; at: string; readAt: string | null }[] };
@@ -81,13 +96,13 @@ export function useNotes(ready: boolean) {
 }
 
 /** The owner's round avatar (top right of each screen): opens the sheet; a red dot when notifications are unread. The look button sits just before it. */
-export function MeButton({ name, size = 40, look = true }: { name?: string | null; size?: number; look?: boolean }) {
+export function MeButton({ name, size = 44, look = true }: { name?: string | null; size?: number; look?: boolean }) {
   const { t } = useI18n();
   const { me, business } = useSession();
   const { notes } = useNotes(!!(me && (business || me.impersonation)));
   const who = name || me?.user.name || business?.name || '';
   const avatar = (
-    <button type="button" className="me-btn" style={{ width: size, height: size }} onClick={openMoreSheet} aria-label={who ? `${who} · ${t('nav.more')}` : t('nav.more')} data-testid="me-button">
+    <button type="button" className="me-btn" style={{ width: size, height: size, fontSize: Math.round(size * 0.39) }} onClick={openMoreSheet} aria-label={who ? `${who} · ${t('nav.more')}` : t('nav.more')} data-testid="me-button">
       {(who.trim()[0] ?? '•').toUpperCase()}
       {!!notes?.unread && <span className="me-dot" data-testid="bell-dot" aria-label={t('bridge.notifications', { count: notes.unread })} />}
     </button>
@@ -109,7 +124,7 @@ const LOOKS: ThemeKey[] = ['light', 'liquid', 'space'];
  * tap it, pick Orbit, Liquid or Dark, and the new look sweeps out from the button.
  * Saved to the business, so the computer and every phone match. Owners and managers only.
  */
-export function LookButton({ size = 40 }: { size?: number }) {
+export function LookButton({ size = 44 }: { size?: number }) {
   const { t } = useI18n();
   const toast = useToast();
   const { business } = useSession();
@@ -169,7 +184,7 @@ export function LookButton({ size = 40 }: { size?: number }) {
   return (
     <>
       <button ref={btn} type="button" className="look-btn" style={{ width: size, height: size }} onClick={toggle} aria-label={t('look.button', { look: name(look) })} aria-haspopup="true" aria-expanded={!!open} data-testid="look-button" data-look={look}>
-        <svg width={Math.round(size * 0.55)} height={Math.round(size * 0.55)} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{LOOK_ICONS[look]}</svg>
+        <svg width={Math.round(size * 0.48)} height={Math.round(size * 0.48)} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>{LOOK_ICONS[look]}</svg>
       </button>
       {open && createPortal(
         <div ref={pop} className={`look-pop look-pop-${look}`} role="radiogroup" aria-label={t('look.title')} style={{ top: open.top, right: open.right }} data-testid="look-pop">
@@ -187,9 +202,8 @@ export function LookButton({ size = 40 }: { size?: number }) {
 }
 
 /**
- * The app's navigation. Laptop: a grouped sidebar (icons only on narrower
- * laptops). Phone and tablet: the dock — a floating glass tab bar with the four
- * everyday places (Today, Inbox, Money, Crew) and, beside it, a round glass
+ * The app's navigation. Laptop: a grouped side menu. Phone and tablet: the dock — a floating glass tab bar with the five
+ * everyday places (Today, Inbox, Chat, Money, Crew) and, beside it, a round
  * "Ask Orbit" button. Tap a tab, or press anywhere on the bar and slide: the
  * glass bubble follows the finger (stretching with speed, the icon under it
  * growing) and springs onto the tab where you let go. While sliding, the page
@@ -197,29 +211,42 @@ export function LookButton({ size = 40 }: { size?: number }) {
  * in the middle; on release that page opens and the icon fades away. A page swipe
  * still drives the bubble (live).
  */
-export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = false, live = null, onLive, onAsk, asking = false }: {
-  active: NavKey; onSelect?: (v: View) => void; business?: string; badges?: Partial<Record<NavKey, number>>; whiteLabel?: boolean;
+export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = false, live = null, onLive, onAsk, asking = false, noAsk = false, noDock = false }: {
+  active: NavKey; onSelect?: (v: View, fromMenu?: boolean) => void; business?: string; badges?: Partial<Record<NavKey, number>>; whiteLabel?: boolean;
   live?: number | null; onLive?: (pos: number | null) => void; onAsk?: () => void; asking?: boolean;
+  /** noAsk: a screen with its own reply box; noDock: a full-screen thread (no tab bar on a phone). */
+  noAsk?: boolean; noDock?: boolean;
 }) {
   const { t, ts } = useI18n();
   const router = useRouter();
-  const { me, business: biz, signOut } = useSession();
+  const { me, business: biz } = useSession();
   const more = useSheet();
   const setMore = setSheet;
   const go = (k: NavKey) => {
+    // The open Menu is a step in the phone's history; the page chosen from it takes that step's place.
+    const menu = more;
     setMore(false);
-    if (k === 'chat') return router.push('/chat');
-    if (k === 'posts') return router.push('/muse');
-    if (onSelect) return onSelect(k as View);
-    if (k === 'inbox') return router.push('/inbox');
-    router.push(k === 'today' ? '/bridge' : `/bridge?view=${k}`);
+    const open = (url: string) => (menu ? router.replace(url) : router.push(url));
+    if (k === 'chat') return open('/chat');
+    if (k === 'posts') return open('/muse');
+    if (k === 'computer') return open('/devices');
+    if (onSelect) return onSelect(k as View, menu);
+    open(k === 'inbox' ? '/inbox' : k === 'today' ? '/bridge' : `/bridge?view=${k}`);
   };
-  const ask = () => (onAsk ? onAsk() : router.push('/bridge?ask=1'));
+  // Pages outside the Bridge bring their own Ask Orbit, so the mic works on every screen.
+  const own = !onAsk && !noAsk;
+  const askingNow = useAskOpen();
+  const ask = () => (onAsk ? onAsk() : toggleAsk());
   useEffect(() => {
     if (!more) return;
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setMore(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && closeMoreSheet();
+    const popped = () => setSheet(false);
     window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
+    window.addEventListener('popstate', popped);
+    return () => {
+      window.removeEventListener('keydown', esc);
+      window.removeEventListener('popstate', popped);
+    };
   }, [more]);
   useEffect(() => () => setSheet(false), []);
   const slots = DOCK_TABS.length;
@@ -234,8 +261,8 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
   const [landing, setLanding] = useState<NavKey | null>(null);
   const slotAt = (x: number) => {
     const r = barRef.current!.getBoundingClientRect();
-    const inner = r.width - 12; // 6px padding each side
-    return Math.max(0, Math.min(slots - 1, ((x - r.left - 6) / inner) * slots - 0.5));
+    const inner = r.width - 8; // 4px padding each side
+    return Math.max(0, Math.min(slots - 1, ((x - r.left - 4) / inner) * slots - 0.5));
   };
   useEffect(() => {
     const move = (e: PointerEvent) => {
@@ -293,49 +320,42 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
   // White-label businesses never see the Orbit name.
   const label = (k: NavKey) => (whiteLabel && k === 'learn' ? t('nav.learn_wl') : t(`nav.${k}`));
   const badge = (k: NavKey) => (badges[k] ? <span className="nav-badge" aria-label={t('nav.waiting', { count: badges[k]! })}>{badges[k]! > 99 ? '99+' : badges[k]}</span> : null);
-  const moreItems = GROUPS.flatMap((g) => g.items.map((k) => ({ k, soon: !!g.soon }))).filter((x) => !isDock(x.k));
-  const { notes, reload: reloadNotes } = useNotes(more && !!(me && (biz || me.impersonation)));
+  const { notes, reload: reloadNotes } = useNotes(!!(me && (biz || me.impersonation)));
   useEffect(() => {
     if (more && notes?.unread) api('/notifications/read', { body: {} }).then(reloadNotes).catch(() => undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [more, notes?.unread]);
   const who = me?.user.name || '';
   const calm = useReducedMotion();
-  // Phones: a glass panel from the left. Laptops: a small card under the avatar.
-  const phone = typeof window !== 'undefined' && window.matchMedia('(max-width: 1023px)').matches;
-  const away = calm ? { opacity: 0 } : phone ? { x: '-108%' } : { opacity: 0, y: -10 };
-  const hour = new Date().getHours();
-  const hello = t(hour < 12 ? 'menu.morning' : hour < 18 ? 'menu.afternoon' : 'menu.evening');
-
+  const planName = usePlanName(!!biz);
   return (
     <>
       <aside className="app-side" aria-label={t('nav.label')} data-testid="app-nav">
         <div className="side-brand">
-          {whiteLabel ? (
-            <span className="agent-dot a-orbit" aria-hidden>{(business ?? 'B')[0]?.toUpperCase()}</span>
-          ) : (
-            <div className="logo" aria-hidden><div className="ring" /><div className="core" /><div className="spin"><i /></div></div>
+          {whiteLabel ? <Person name={business || biz?.name} size={26} /> : (
+            <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden><circle cx="13" cy="13" r="11" fill="none" stroke="var(--u-main)" strokeOpacity=".4" strokeWidth="1.6" /><circle cx="13" cy="13" r="5" fill="var(--u-main)" /><circle cx="21.5" cy="6" r="2.6" fill="#c2500a" /></svg>
           )}
-          <div className="side-name">
-            <b>{whiteLabel ? (business || 'Workspace') : 'Orbit'}</b>
-            {!whiteLabel && business && <span>{business}</span>}
-          </div>
+          <b>{whiteLabel ? (business || biz?.name || '') : 'Orbit'}</b>
         </div>
         <nav className="side-groups">
-          {GROUPS.map((g) => (
-            <div key={g.label} className={`side-group ${g.soon ? 'soon' : ''}`}>
-              <div className="side-label">{t(g.label)}</div>
+          {SIDE.map((g) => (
+            <div key={g.label ?? 'main'}>
+              {g.label && <div className="side-label">{t(g.label)}</div>}
               {g.items.map((k) => (
-                <button key={k} className="side-item" aria-current={active === k ? 'page' : undefined} onClick={() => go(k)} title={label(k)} data-nav={k}>
-                  <Icon k={k} />
-                  <span className="side-text">{label(k)}</span>
+                <button key={k} type="button" className="side-item" aria-current={active === k || (k === 'team' && active === 'alerts') ? 'page' : undefined} onClick={() => go(k)} data-nav={k}>
+                  <Icon k={k} size={21} />
+                  <span className="side-text">{k === 'team' ? t('nav.team_alerts') : label(k)}</span>
                   {badge(k)}
                 </button>
               ))}
             </div>
           ))}
         </nav>
-        <div className="side-foot"><LanguagePicker compact /></div>
+        <button type="button" className="side-acct" onClick={() => router.push('/account')} data-testid="side-account">
+          <Me name={who} size={36} />
+          <span className="side-acct-tx"><b>{biz?.name ?? business ?? who}</b>{planName && <span>{t('menu.plan_only', { plan: planName })}</span>}</span>
+          {!!notes?.unread && <span className="nav-badge" aria-label={t('bridge.notifications', { count: notes.unread })}>{notes.unread}</span>}
+        </button>
       </aside>
 
       {(drag || landing) && (
@@ -346,7 +366,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
           </div>
         </div>
       )}
-      <div className="dock">
+      {!noDock && <div className="dock">
         <nav ref={barRef} className={`tabbar ${drag ? 'dragging' : ''} ${lifted ? 'lifted' : ''}`} aria-label={t('nav.label')} data-testid="tab-bar" onPointerDown={onBarDown}>
           <BendGlass ref={bend} />
           <span className="tab-pill-track" aria-hidden style={{ ['--slots' as string]: slots }}>
@@ -367,52 +387,55 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
             </button>
           ))}
         </nav>
-        <button type="button" className={`ask-btn ${asking ? 'on' : ''}`} aria-label={t('nav.ask')} aria-expanded={asking} onClick={ask} data-testid="ask-orbit">
-          <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" aria-hidden><path d="M12 3.5a3 3 0 0 0-3 3V12a3 3 0 0 0 6 0V6.5a3 3 0 0 0-3-3ZM5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v2.5" /></svg>
+        <button type="button" className={`ask-btn ${asking || askingNow ? 'on' : ''}`} aria-label={t('nav.ask')} aria-expanded={asking || askingNow} onClick={ask} data-testid="ask-orbit">
+          <Ic n="mic" size={26} />
         </button>
-      </div>
+      </div>}
+      {own && <CommandBar suggestions={['suggest.how_today', 'suggest.tomorrow_bookings', 'suggest.who_unpaid']} onDone={() => undefined} running={false} whiteLabel={whiteLabel}
+        onOpen={(screen, id) => router.push(screen === 'conversation' && id ? `/inbox/${id}` : screen === 'today' ? '/bridge' : screen === 'inbox' ? '/inbox' : `/bridge?view=${screen}`)} />}
 
       <AnimatePresence>
       {more && (
-        <motion.div key="more" className="more-sheet" role="dialog" aria-modal="true" aria-label={t('nav.more')} onClick={(e) => e.target === e.currentTarget && setMore(false)}
-          initial={{ backgroundColor: 'rgba(20, 24, 40, 0)' }} animate={{ backgroundColor: 'rgba(20, 24, 40, 0.26)' }} exit={{ backgroundColor: 'rgba(20, 24, 40, 0)' }} transition={{ duration: 0.24 }}>
-          <motion.div className="more-card" data-testid="more-card" initial={away} animate={{ x: 0, y: 0, opacity: 1 }} exit={away}
-            transition={calm ? { duration: 0.15 } : { type: 'spring', stiffness: 380, damping: 36, mass: 0.9 }}
-            drag={phone && !calm ? 'x' : false} dragDirectionLock dragConstraints={{ left: 0, right: 0 }} dragElastic={{ left: 0.9, right: 0.04 }}
-            onDragEnd={(_, i) => { if (i.offset.x < -70 || i.velocity.x < -450) setMore(false); }}>
-            <div className="more-hello"><span>{hello}</span>{who && <b>{who.split(' ')[0]}</b>}</div>
-            <div className="more-me">
-              <button type="button" className="more-acct" onClick={() => { setMore(false); router.push('/account'); }} data-testid="open-account">
-                <span className="me-btn" aria-hidden style={{ width: 44, height: 44 }}>{(who.trim()[0] ?? '•').toUpperCase()}</span>
-                <span className="more-who"><b>{biz?.name ?? who}</b><span>{t('account.title')} ›</span></span>
-              </button>
-              <button className="more-out" onClick={signOut}>{t('bridge.sign_out')}</button>
-            </div>
-            <div className="more-grid">
-              {moreItems.map(({ k, soon }) => (
-                <button key={k} className={`more-item ${soon ? 'soon' : ''}`} aria-current={active === k ? 'page' : undefined} onClick={() => go(k)} data-nav={k}>
-                  <Icon k={k} />
-                  <span>{label(k)}</span>
-                  {badge(k)}
-                  {soon && <small>{t('nav.soon')}</small>}
-                </button>
-              ))}
-            </div>
-            <div className="more-notes" data-testid="notes">
-              <div className="more-h">{t('bridge.notifications_title')}</div>
-              {!notes?.items.length && <p className="more-empty">{t('bridge.no_notifications')}</p>}
-              {notes?.items.slice(0, 6).map((n) => (
-                <a key={n.id} href={n.link ?? '#'} className={`more-row ${n.readAt ? '' : 'unread'}`}>
-                  <span>{ts(n.title)}</span>
-                  <small>{timeAgo(n.at, t)}</small>
-                </a>
-              ))}
-            </div>
-            <div className="more-foot"><span>{t('common.language')}</span><LanguagePicker compact /></div>
-          </motion.div>
+        <motion.div key="more" className="more-sheet" role="dialog" aria-modal="true" aria-label={t('nav.menu')} data-noswipe
+          initial={calm ? { opacity: 0 } : { x: '100%' }} animate={{ x: 0, opacity: 1 }} exit={calm ? { opacity: 0 } : { x: '100%' }} transition={calm ? { duration: 0.15 } : { type: 'spring', stiffness: 380, damping: 38, mass: 0.9 }}>
+          <div className="more-card u-page" data-testid="more-card">
+            <header className="u-top">
+              <div><h1>{t('nav.menu')}</h1></div>
+              <Round n="x" label={t('common.close')} onClick={closeMoreSheet} />
+            </header>
+            <List>
+              <Row lead={<Me name={who} size={48} />} t={biz?.name ?? who} sub={planName ? (who ? t('menu.plan', { name: who.split(' ')[0]!, plan: planName }) : t('menu.plan_only', { plan: planName })) : who} onClick={() => { setMore(false); router.replace('/account'); }} data-testid="open-account" />
+            </List>
+            {!!notes?.items.length && (
+              <Sec title={t('menu.latest')} data-testid="notes">
+                <List>
+                  {notes.items.slice(0, 3).map((n) => <Row key={n.id} plain t={ts(n.title)} when={timeAgo(n.at, t)} onClick={() => { setMore(false); router.replace(n.link || '/bridge'); }} go={false} className={n.readAt ? '' : 'unread'} />)}
+                </List>
+              </Sec>
+            )}
+            {MENU.map((g) => (
+              <Sec key={g.label} title={t(g.label)}>
+                <List>
+                  {g.items.map((k) => <Row key={k} className="more-item" lead={<span className="more-ic"><Icon k={k} size={24} /></span>} t={label(k)} end={badge(k)} onClick={() => go(k)} data-nav={k} />)}
+                </List>
+              </Sec>
+            ))}
+          </div>
         </motion.div>
       )}
       </AnimatePresence>
     </>
   );
+}
+
+/** The owner's own avatar, always the same warm colour. */
+export const Me = ({ name, size = 44 }: { name?: string | null; size?: number }) => <span className="u-av me-face" aria-hidden style={{ width: size, height: size, fontSize: Math.round(size * 0.38) }}>{(name?.trim()[0] ?? '•').toUpperCase()}</span>;
+
+/** The plan's name, for the account rows. */
+export function usePlanName(ready: boolean) {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    if (ready) api<{ plan: { name: string } }>('/billing').then((b) => setName(b.plan.name)).catch(() => undefined);
+  }, [ready]);
+  return name;
 }

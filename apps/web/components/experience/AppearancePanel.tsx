@@ -1,163 +1,95 @@
 'use client';
 
+import './look.css';
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { AVATAR_STYLES, THEMES, planFor, type AvatarStyle, type ThemeKey } from '@orbit/shared';
 import { setLook, useLook } from '@/lib/sky';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { useBridgeNav } from '@/lib/bridge-nav';
+import { useLoad } from '@/lib/useLoad';
+import { BarHead } from '@/components/ui/Head';
+import { Chip, Ic, List, Page, Row, Sec, Sheet } from '@/components/ui/Ui';
 import type { ExperienceData } from '@/lib/bridge-types';
 import { FeatureLockSheet } from './FeatureLockSheet';
 import { themeWipe, useToast } from '@/components/motion/Kit';
 
+const UI_LANGS = [['en', 'English'], ['hi', 'हिन्दी'], ['kn', 'ಕನ್ನಡ']] as const;
 const BRAND_SWATCHES = ['#D97706', '#E11D48', '#0D9488', '#2563EB', '#7C3AED', '#059669'];
 
-/** Appearance & themes settings panel (Details view). Undoable for 24 hours. */
-export function AppearancePanel({
-  experience,
-  onChanged,
-  onUpgrade,
-}: {
-  experience: ExperienceData;
-  onChanged: () => unknown;
-  onUpgrade: () => void;
-}) {
-  const toast = useToast();
+/** Look and language: Orbit, Liquid or Dark, the owner's language, and (by plan) Crew pictures and the shop's own colour. */
+export function LookView() {
   const { t } = useI18n();
-  const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [lockedFeature, setLockedFeature] = useState<string | null>(null);
-  const exp = experience.plan.experience;
-  const app = experience.appearance;
-  const hasBrand = exp.perks.includes('brandColor');
-  const hasAvatars = exp.perks.includes('avatarStyles');
-  const look = useLook();
+  const { back } = useBridgeNav();
+  return <Page className="u-narrow"><BarHead title={t('nav.look')} onBack={back} /><LookBody /></Page>;
+}
 
+/** Changes save at once and can be undone for 24 hours (Safety, Recent changes). Owners and managers only for the look; everyone picks a language. */
+export function LookBody() {
+  const toast = useToast();
+  const router = useRouter();
+  const { t, lang, setLang } = useI18n();
+  const { data: exp, reload } = useLoad<ExperienceData>('/experience');
+  const [err, setErr] = useState<string | null>(null);
+  const [locked, setLocked] = useState<string | null>(null);
+  const [open, setOpen] = useState<'avatar' | 'brand' | null>(null);
+  const look = useLook();
+  const perks = exp?.plan.experience.perks ?? [];
   const patch = async (body: Record<string, unknown>) => {
-    setBusy(true);
     setErr(null);
-    setSaved(false);
     try {
       await api('/experience/appearance', { method: 'PATCH', body });
-      setSaved(true);
-      await onChanged();
+      window.dispatchEvent(new Event('orbit:look'));
+      await reload();
       return true;
     } catch (e) {
       setErr((e as ApiError).message);
       return false;
-    } finally {
-      setBusy(false);
     }
   };
-
-
+  const choose = (th: ThemeKey, e: React.MouseEvent) => {
+    if (look === th) return;
+    const prev = look;
+    // Show the new look at once and wipe it in; save it behind the animation.
+    themeWipe(e.clientX || e.clientY ? { clientX: e.clientX, clientY: e.clientY } : null, () => setLook(th));
+    void patch({ theme: th }).then((ok) => (ok ? toast.show({ title: t('exp.theme_set', { theme: t(`exp.theme.${th}`) }) }) : setLook(prev)));
+  };
+  const plan = (perk: 'avatarStyles' | 'brandColor', name: string) => planFor(exp?.allPlans ?? [], perk)?.name ?? name;
+  const app = exp?.appearance;
   return (
-    <section className="card stack" data-testid="appearance-panel">
-      <div>
-        <h3 style={{ margin: 0 }}>{t('exp.appearance.title')}</h3>
-        <p className="muted small" style={{ margin: '4px 0 0' }}>{t('exp.appearance.sub')}</p>
+    <div className="u-col" data-testid="appearance-panel">
+      <div className="lk-row" role="radiogroup" aria-label={t('exp.appearance.themes')}>
+        {THEMES.map((th: ThemeKey) => (
+          <button key={th} type="button" role="radio" aria-checked={look === th} className={`lk-opt lk-${th}`} data-testid={`theme-${th}`} onClick={(e) => choose(th, e)}>
+            <span aria-hidden><i /><i /><i /></span>{t(`exp.theme.${th}`)}
+          </button>
+        ))}
       </div>
-
-      {/* Look: Orbit, Liquid or Dark, on every plan (also on the round button beside the photo) */}
-      <div className="stack" style={{ gap: 8 }}>
-        <span className="label" style={{ color: 'var(--muted)' }}>{t('exp.appearance.themes')}</span>
-        <div className="look-row" role="radiogroup" aria-label={t('exp.appearance.themes')}>
-          {THEMES.map((th: ThemeKey) => {
-            const active = look === th;
-            return (
-              <button
-                key={th}
-                type="button"
-                role="radio"
-                aria-checked={active}
-                className={`look-opt ${active ? 'on' : ''}`}
-                disabled={busy}
-                data-testid={`theme-${th}`}
-                onClick={(e) => {
-                  if (active) return;
-                  const prev = look;
-                  const at = { clientX: e.clientX, clientY: e.clientY };
-                  // Show the new look at once and wipe it in; save it behind the animation.
-                  themeWipe(at.clientX || at.clientY ? at : null, () => setLook(th));
-                  patch({ theme: th }).then((ok) => {
-                    if (ok) toast.show({ title: t('exp.theme_set', { theme: t(`exp.theme.${th}`) }) });
-                    else setLook(prev);
-                  });
-                }}
-              >
-                <span className={`look-sw look-sw-${th}`} aria-hidden />
-                {t(`exp.theme.${th}`)}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Crew avatar style (Pro+) */}
-      <div className="stack" style={{ gap: 6 }}>
-        <div className="row between">
-          <span className="label" style={{ color: 'var(--muted)' }}>{t('exp.avatars.title')}</span>
-          {hasAvatars ? (
-            <span className="included-pill">{t('exp.included')}</span>
-          ) : (
-            <span className="lock-pill">🔒 {planFor(experience.allPlans, 'avatarStyles')?.name ?? 'Pro'}</span>
-          )}
-        </div>
-        <div className="row" style={{ flexWrap: 'wrap' }}>
-          {AVATAR_STYLES.map((st: AvatarStyle) => {
-            const locked = st !== 'initials' && !hasAvatars;
-            const active = app.effectiveAvatar === st;
-            return (
-              <button
-                key={st}
-                type="button"
-                className={`btn small ${active ? 'primary' : ''}`}
-                disabled={busy}
-                data-testid={`avatar-${st}`}
-                onClick={() => (locked ? setLockedFeature('avatarStyles') : patch({ avatarStyle: st }))}
-              >
-                {locked ? '🔒 ' : ''}{t(`exp.avatar.${st}`)}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Custom brand colour (Business+) */}
-      <div className="stack" style={{ gap: 6 }}>
-        <div className="row between">
-          <span className="label" style={{ color: 'var(--muted)' }}>{t('exp.brand.title')}</span>
-          {hasBrand ? (
-            <span className="included-pill">{t('exp.included')}</span>
-          ) : (
-            <span className="lock-pill">🔒 {planFor(experience.allPlans, 'brandColor')?.name ?? 'Business'}</span>
-          )}
-        </div>
-        <p className="small muted" style={{ margin: 0 }}>{t('exp.brand.hint')}</p>
-        <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>
-          {BRAND_SWATCHES.map((hex) => (
-            <button
-              key={hex}
-              type="button"
-              aria-label={hex}
-              disabled={busy}
-              data-testid={`brand-color-${hex.slice(1)}`}
-              onClick={() => (hasBrand ? patch({ brandColor: hex }) : setLockedFeature('brandColor'))}
-              style={{
-                width: 34, height: 34, borderRadius: 999, background: hex, cursor: 'pointer',
-                border: app.brandColor === hex ? '3px solid #fff' : '2px solid rgba(255,255,255,0.25)',
-              }}
-            />
-          ))}
-        </div>
-      </div>
-
-      {saved && <p className="small" style={{ color: '#5ee0b5', margin: 0 }}>{t('exp.appearance.saved')}</p>}
-      {err && <p className="error small" style={{ margin: 0 }}>{err}</p>}
-
-      {lockedFeature && (
-        <FeatureLockSheet feature={lockedFeature} onClose={() => setLockedFeature(null)} onUpgrade={onUpgrade} />
+      <Sec title={t('common.language')}>
+        <List>{UI_LANGS.map(([code, label]) => <Row key={code} plain t={<span lang={code}>{label}</span>} go={false} onClick={() => setLang(code)} pressed={lang === code} end={lang === code && <span style={{ color: 'var(--u-link)', display: 'grid' }}><Ic n="check" size={22} w={2.4} /></span>} data-lang={code} />)}</List>
+      </Sec>
+      {app && (
+        <Sec title={t('look.more')}>
+          <List>
+            <Row plain t={t('look.pictures')} end={perks.includes('avatarStyles') ? <span className="u-val mut">{t(`exp.avatar.${app.effectiveAvatar}`)}</span> : <Chip>{plan('avatarStyles', 'Pro')}</Chip>} onClick={() => (perks.includes('avatarStyles') ? setOpen('avatar') : setLocked('avatarStyles'))} data-testid="open-avatars" />
+            <Row plain t={t('look.brand')} end={perks.includes('brandColor') ? app.brandColor && <span className="lk-dot" style={{ background: app.brandColor }} /> : <Chip>{plan('brandColor', 'Business')}</Chip>} onClick={() => (perks.includes('brandColor') ? setOpen('brand') : setLocked('brandColor'))} data-testid="open-brand" />
+          </List>
+        </Sec>
       )}
-    </section>
+      {err && <p className="u-err">{err}</p>}
+      {open === 'avatar' && (
+        <Sheet title={t('look.pictures')} onClose={() => setOpen(null)}>
+          <List className="in">{AVATAR_STYLES.map((st: AvatarStyle) => <Row key={st} plain t={t(`exp.avatar.${st}`)} go={false} on={app!.effectiveAvatar === st} onClick={() => patch({ avatarStyle: st })} end={app!.effectiveAvatar === st && <Ic n="check" size={22} w={2.4} />} data-testid={`avatar-${st}`} />)}</List>
+        </Sheet>
+      )}
+      {open === 'brand' && (
+        <Sheet title={t('look.brand')} onClose={() => setOpen(null)}>
+          <p className="u-small">{t('exp.brand.hint')}</p>
+          <div className="lk-brand">{BRAND_SWATCHES.map((hex) => <button key={hex} type="button" aria-label={hex} aria-pressed={app!.brandColor === hex} data-testid={`brand-color-${hex.slice(1)}`} onClick={() => patch({ brandColor: hex })} style={{ background: hex }} />)}</div>
+        </Sheet>
+      )}
+      {locked && <FeatureLockSheet feature={locked} onClose={() => setLocked(null)} onUpgrade={() => router.push('/bridge?view=plan')} />}
+    </div>
   );
 }

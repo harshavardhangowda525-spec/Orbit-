@@ -169,3 +169,17 @@
 .g-seg .chip[aria-pressed='true'] { background: var(--primary); border-color: var(--primary); color: #fff; }
 .g-seg .chip { min-height: 44px; padding: 0 18px; }
 .space-theme .btn.g-wa { background: #25d366; border-color: #25d366; color: #06301a; }
+
+/* ---- alerts, learn and grow pages ---- */
+.al-off { padding: 14px 16px 16px; border-radius: 22px; background: var(--u-attn-bg); color: var(--u-attn-ink); font-size: 15px; line-height: 21px; }
+.al-off b { font-size: 16px; line-height: 22px; font-weight: 650; }
+.al-off p { margin: 2px 0 12px; }
+.al-off p:last-child { margin-bottom: 0; }
+.ln-top { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-size: 16px; }
+.ln-top b { font-weight: 650; }
+.ln-top span { color: var(--u-mut); }
+.gr-code { padding: 20px; text-align: center; }
+.gr-code h2 { margin: 0 0 12px; font-size: 16px; line-height: 22px; font-weight: 650; }
+.gr-code p { margin: 12px 0 16px; font-size: 15px; line-height: 21px; color: var(--u-mut); }
+.gr-qr { width: 178px; height: 178px; box-sizing: border-box; margin: 0 auto; padding: 14px; border-radius: 18px; background: #fff; }
+.gr-qr svg { width: 100%; height: 100%; display: block; }

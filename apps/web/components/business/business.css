@@ -1,0 +1,9 @@
+.hr-time { min-height: 44px; padding: 0; border: 0; background: none; color: var(--u-ink); font: inherit; font-size: 15px; line-height: 20px; font-weight: 500; text-align: right; cursor: pointer; }
+.hr-time:hover { color: var(--u-link); }
+ol.sv-order { margin: 0; padding: 0; list-style: none; }
+.mk-grip { width: 44px; height: 44px; margin-right: -12px; display: grid; place-items: center; border: 0; background: none; color: var(--u-mut); cursor: grab; touch-action: none; }
+.pp-head { display: flex; align-items: center; gap: 16px; }
+.pp-head > div:not(.u-two) { flex: 1; min-width: 0; }
+.pp-head b { display: block; font-size: 22px; line-height: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.pp-head > div > span { color: var(--u-mut); font-size: 15px; }
+.pp-head > .u-two { width: 230px; }

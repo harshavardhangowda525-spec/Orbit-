@@ -1,6 +1,5 @@
 'use client';
 
-import { SegPill } from '@/components/premium/SegPill';
 import Link from 'next/link';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,7 +7,12 @@ import { useRouter } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useLive, ownerLiveQuery } from '@/lib/live';
-import { timeAgo } from '@/components/bridge/Feed';
+import { timeAgo } from '@/lib/time';
+import { usePhone } from '@/lib/use-phone';
+import { Find, List, Note, Page, Person, Sec, Seg as Tabs } from '@/components/ui/Ui';
+import { TopHead } from '@/components/ui/Head';
+import { Thread } from '@/components/inbox/Thread';
+import './inbox/inbox.css';
 import { AnimatePresence, Collapse, haptic, useToast } from '@/components/motion/Kit';
 
 interface Row {
@@ -16,15 +20,14 @@ interface Row {
 }
 const SEGS = ['all', 'waiting', 'leads'] as const;
 type Seg = (typeof SEGS)[number];
-const TINTS: [string, string][] = [['#E1ECFF', '#0A64FF'], ['#FFE8DA', '#D9480F'], ['#DDF5E8', '#1E9E5A'], ['#EEE6FF', '#6B3FD9'], ['#E4E5EB', '#3C3C43']];
-const initials = (name: string | null) => (name ?? '?').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') || '?';
-const tint = (id: string) => TINTS[[...id].reduce((a, ch) => a + ch.charCodeAt(0), 0) % TINTS.length];
-
 /**
- * The Inbox: every channel in one list. All / Waiting / Leads at the top.
- * Swipe a conversation right to mark it done, left for Done and Reply; tap to open it.
+ * The Inbox: every channel in one list, the people waiting for you first. Swipe a
+ * conversation right to mark it done, left for Done and Reply; tap to open it. On a
+ * laptop the open conversation sits beside the list.
  */
-export function InboxView() {
+export function InboxView({ owner, selected }: { owner?: string | null; selected?: string }) {
+  const phone = usePhone();
+  const [q, setQ] = useState('');
   const { t } = useI18n();
   const router = useRouter();
   const [seg, setSeg] = useState<Seg>('all');
@@ -38,7 +41,8 @@ export function InboxView() {
 
   const waiting = (rows ?? []).filter((r) => r.status === 'waiting_staff');
   const leads = (rows ?? []).filter((r) => r.isLead && r.status !== 'closed');
-  const shown = seg === 'waiting' ? waiting : seg === 'leads' ? leads : rows ?? [];
+  const find = q.trim().toLowerCase();
+  const shown = (seg === 'waiting' ? waiting : seg === 'leads' ? leads : rows ?? []).filter((r) => !find || `${r.customer ?? ''} ${r.preview ?? ''}`.toLowerCase().includes(find));
   const toast = useToast();
   const done = async (id: string) => {
     const who = rows?.find((r) => r.id === id)?.customer;
@@ -51,38 +55,50 @@ export function InboxView() {
     }
     load();
   };
-  const label = (s: Seg) => (s === 'all' ? t('inbox.filter.all') : s === 'waiting' ? `${t('inbox.seg.waiting')} · ${waiting.length}` : `${t('inbox.seg.leads')} · ${leads.length}`);
-  const segIndex = SEGS.indexOf(seg);
+  const groups = ([
+    ['inbox.group.waiting', shown.filter((r) => r.status === 'waiting_staff')],
+    ['inbox.group.aria', shown.filter((r) => r.status !== 'waiting_staff' && r.status !== 'closed' && r.handledBy === 'aria')],
+    ['inbox.group.you', shown.filter((r) => r.status !== 'waiting_staff' && r.status !== 'closed' && r.handledBy !== 'aria')],
+    ['inbox.group.done', shown.filter((r) => r.status === 'closed')],
+  ] as [string, Row[]][]).filter(([, list]) => list.length);
+  const current = selected ?? (phone ? undefined : groups[0]?.[1][0]?.id);
 
-  return (
-    <section className="lq-inbox" data-testid="inbox">
-      <div className="lq-seg rv" role="tablist" aria-label={t('inbox.filters')} style={{ ['--n' as any]: SEGS.length }}>
-        <SegPill index={segIndex} count={SEGS.length} />
-        {SEGS.map((s) => (
-          <button key={s} role="tab" aria-selected={seg === s} onClick={() => setSeg(s)} data-seg={s}>{label(s)}</button>
+  const list = (
+    <div className="ib-side">
+      <div className="u-stack">
+        <Find label={t('inbox.search')} value={q} onChange={setQ} />
+        <Tabs label={t('inbox.filters')} value={seg} onChange={setSeg} attr="data-seg" items={[
+          { k: 'all', label: t('inbox.filter.all') },
+          { k: 'waiting', label: waiting.length ? `${t('inbox.seg.waiting')} ${waiting.length}` : t('inbox.seg.waiting') },
+          { k: 'leads', label: t('inbox.seg.leads') },
+        ]} />
+      </div>
+      {error && <p className="u-err">{error}</p>}
+      {rows && shown.length === 0 && <List><div className="u-empty">{q ? t('inbox.none_found') : t('inbox.empty')}</div></List>}
+      <div className="u-col" data-testid="inbox-list">
+        {groups.map(([k, items]) => (
+          <Sec key={k} title={t(k)}>
+            <ul className="u-list">
+              <AnimatePresence initial={false}>
+                {items.map((c) => <SwipeRow key={c.id} row={c} on={c.id === current} onOpen={() => router.push(`/inbox/${c.id}`)} onDone={() => done(c.id)} />)}
+              </AnimatePresence>
+            </ul>
+          </Sec>
         ))}
       </div>
-      {error && <p className="error small">{error}</p>}
-      {rows && shown.length === 0 && <div className="lq-list lq-empty rv">{t('inbox.empty')}</div>}
-      {shown.length > 0 && (
-        <>
-          <ul className="lq-list lq-convs rv" data-testid="inbox-list">
-            <AnimatePresence initial={false}>
-              {shown.map((c) => (
-                <SwipeRow key={c.id} row={c} onOpen={() => router.push(`/inbox/${c.id}`)} onDone={() => done(c.id)} />
-              ))}
-            </AnimatePresence>
-          </ul>
-          <p className="lq-hint rv">{t('inbox.swipe_hint')}</p>
-        </>
-      )}
-      {!rows && !error && <div className="lq-list rv" aria-busy="true">{[0, 1, 2].map((i) => <div key={i} className="lq-conv-sk" />)}</div>}
-    </section>
+      {!rows && !error && <div className="u-sk" style={{ height: 220 }} aria-busy="true" />}
+    </div>
+  );
+  return (
+    <Page data-testid="inbox">
+      <TopHead title={t('nav.inbox')} owner={owner} />
+      {phone ? list : <div className="u-panes">{list}{current ? <Thread key={current} id={current} phone={false} /> : <div className="u-convo empty">{rows && t('inbox.empty')}</div>}</div>}
+    </Page>
   );
 }
 
 /** A conversation row: swipe left to show Done and Reply (152px), tap to open. */
-function SwipeRow({ row: c, onOpen, onDone }: { row: Row; onOpen: () => void; onDone: () => void }) {
+function SwipeRow({ row: c, on, onOpen, onDone }: { row: Row; on: boolean; onOpen: () => void; onDone: () => void }) {
   const { t } = useI18n();
   const [dx, setDx] = useState(0);
   const [open, setOpen] = useState(false);
@@ -132,22 +148,21 @@ function SwipeRow({ row: c, onOpen, onDone }: { row: Row; onOpen: () => void; on
   };
   const x = g.current?.axis === 'x' ? dx : open ? -W : 0;
   const waiting = c.status === 'waiting_staff';
-  const typing = c.handledBy === 'aria' && c.status === 'open';
-  const [bg, fg] = tint(c.id);
   return (
-    <Collapse as="li" className={`lq-conv ${open ? 'open' : ''} ${c.status === 'closed' ? 'closed' : ''}`} data-status={c.status}>
-      <div className={`lq-conv-right ${x > R * 0.8 ? 'armed' : ''}`} aria-hidden style={{ visibility: x > 0 ? 'visible' : 'hidden' }}>
+    <Collapse as="li" className={`ib-row ${open ? 'open' : ''}`} data-status={c.status}>
+      <div className={`ib-right ${x > R * 0.8 ? 'armed' : ''}`} aria-hidden style={{ visibility: x > 0 ? 'visible' : 'hidden' }}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
         <span>{t('inbox.swipe.done')}</span>
       </div>
-      <div className="lq-conv-acts" aria-hidden={!open} style={{ visibility: x < 0 ? 'visible' : 'hidden' }}>
+      <div className="ib-acts" aria-hidden={!open} style={{ visibility: x < 0 ? 'visible' : 'hidden' }}>
         <button className="done" onClick={() => { setOpen(false); onDone(); }} tabIndex={open ? 0 : -1}>{t('inbox.swipe.done')}</button>
         <button className="reply" onClick={onOpen} tabIndex={open ? 0 : -1}>{t('inbox.swipe.reply')}</button>
       </div>
       <Link
         href={`/inbox/${c.id}`}
         draggable={false}
-        className="lq-conv-front rowbtn"
+        className={`u-row sub clip ib-front ${on ? 'on' : ''}`}
+        aria-current={on ? 'true' : undefined}
         style={{ transform: `translateX(${x}px)`, transition: g.current?.axis === 'x' ? 'none' : undefined }}
         onPointerDown={onDown}
         onPointerMove={onMove}
@@ -155,14 +170,12 @@ function SwipeRow({ row: c, onOpen, onDone }: { row: Row; onOpen: () => void; on
         onPointerCancel={onUp}
         onClick={(e) => { if (moved.current || open) { e.preventDefault(); if (!moved.current) setOpen(false); } }}
       >
-        <span className="lq-av" style={{ background: bg, color: fg }} aria-hidden>{initials(c.customer)}</span>
-        <span className="lq-grow">
-          <span className="lq-conv-top">
-            <b>{c.customer ?? t('details.visitor')}</b>
-            <span className={`lq-when ${waiting ? 'attn' : typing ? 'aria' : ''}`}>{waiting ? (c.lastMessageAt ? timeAgo(c.lastMessageAt, t) : '') : typing ? 'Aria' : c.lastMessageAt ? timeAgo(c.lastMessageAt, t) : ''}</span>
+        <Person name={c.customer ?? t('details.visitor')} size={44} />
+        <span className="u-row-in">
+          <span className="u-row-tx">
+            <span className="u-row-t"><span style={{ minWidth: 0 }}>{c.customer ?? t('details.visitor')}</span>{c.lastMessageAt && <Note tone={waiting ? 'attn' : ''}>{timeAgo(c.lastMessageAt, t)}</Note>}</span>
+            <span className="u-row-s">{c.preview ?? ''}</span>
           </span>
-          <span className="lq-conv-msg">{c.preview ?? ''}</span>
-          <span className="lq-conv-meta">{t(`channel.${c.channel}`)} · {c.handledBy === 'aria' ? 'Aria' : t('inbox.you')}{waiting ? ` · ${t('conv.waiting_staff')}` : ''}</span>
         </span>
       </Link>
     </Collapse>

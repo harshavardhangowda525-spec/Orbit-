@@ -159,7 +159,7 @@ export function CallScreen({ agent, name, moon, ownerPhone, onEnd }: { agent: st
 
   const mm = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   const label = phase === 'listen' ? t('crewchat.call.listening') : phase === 'think' ? `${t('crewchat.call.thinking')}…` : phase === 'speak' ? t('crewchat.call.speaking') : SR ? `${t('crewchat.call.connecting')}…` : t('crewchat.call.hold_hint');
-  const status = !SR || phase !== 'idle' || muted ? `${mm} · ${muted ? t('crewchat.call.muted_short') : label}` : label;
+  const status = !SR || phase !== 'idle' || muted ? `${mm}, ${muted ? t('crewchat.call.muted_short') : label}` : label;
   const isLive = phase === 'listen' || phase === 'speak';
   const speed = phase === 'think' ? 2 : phase === 'speak' ? 3.5 : 7;
   // The live words being heard show as the owner's bubble until they are sent.
@@ -172,7 +172,7 @@ export function CallScreen({ agent, name, moon, ownerPhone, onEnd }: { agent: st
         <div className="call-status" data-testid="call-status">{status}</div>
         <div className="call-name">{name}</div>
         <div className="call-role">
-          {t(`agent.${agent}.role`)} ·{' '}
+          {t(`agent.${agent}.role`)},{' '}
           <button className="call-lang" aria-label={t('crewchat.call.language')} onClick={() => setLang(CALL_LANGS[(CALL_LANGS.indexOf(lang as any) + 1) % CALL_LANGS.length])}>{LANG_LABEL[lang]}</button>
         </div>
       </div>

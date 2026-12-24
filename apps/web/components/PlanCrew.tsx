@@ -1,9 +1,13 @@
 'use client';
 
+import './plan.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import type { BillingPeriod } from '@orbit/shared';
+import { useBridgeNav } from '@/lib/bridge-nav';
+import { BarHead } from './ui/Head';
+import { Btn, Card, Field, Ic, List, Meter, Page, Row, Sec, Seg, Sheet, Small } from './ui/Ui';
 import { BillingPeriodDialog, type PeriodPlan } from './BillingPeriodDialog';
 import { openRazorpayCheckout } from '@/lib/razorpay';
 import { useSession } from '@/lib/session';
@@ -21,7 +25,8 @@ interface TestOrder { orderId: string; code: string; name: string; amount: numbe
 
 /** Plan: what the business is on, this month's use, and upgrading via Razorpay Standard Checkout. */
 export function PlanView() {
-  const { t, money } = useI18n();
+  const { t, money, lang } = useI18n();
+  const { back, phone } = useBridgeNav();
   const { business, me, refresh } = useSession();
   const owner = business?.role === 'owner';
   const [b, setB] = useState<Billing | null>(null);
@@ -150,84 +155,117 @@ export function PlanView() {
       setEnding('ask');
     }
   };
-  if (!b) return <p className="muted">{msg ?? t('common.loading')}</p>;
+  const shown = b?.plans.filter((p) => p.code !== b.plan.code && !p.features.customPricing) ?? [];
+  // Start on the next plan up; that is the one most owners want to look at.
+  const next = shown.find((p) => p.prices.INR > (b?.plan.prices.INR ?? 0)) ?? shown[0];
+  const [pick, setPick] = useState<string | null>(null);
+  const [talk, setTalk] = useState(false);
+  const loc = lang === 'en' ? 'en-IN' : `${lang}-IN`;
+  const bar = <BarHead root title={t('nav.plan')} onBack={back} />;
+  if (!b) return <Page className="plan">{bar}{msg ? <p className="u-err" role="alert">{msg}</p> : <div className="u-sk" style={{ height: 320 }} aria-busy="true" />}</Page>;
   const lim = b.plan.limits;
   const m = b.meters;
-  const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) : '');
-  // On Free, the next plan's biggest gains (from the plan configuration).
-  const idx = b.plans.findIndex((p) => p.code === b.plan.code);
-  const next = b.plans.slice(idx + 1).find((p) => !p.features.customPricing && p.prices.INR > 0);
-  const gains = (p: Plan) => [
-    p.limits.aiConversationsPerMonth ? t('plan.ai_month_n', { n: p.limits.aiConversationsPerMonth }) : p.limits.aiConversationsPerDay ? t('plan.ai_day_n', { n: p.limits.aiConversationsPerDay }) : t('plan.ai_unlimited'),
-    ...p.features.agents.filter((a) => a !== 'orbit' && !b.plan.features.agents.includes(a)).map((a) => t(`agent.${a}.name`)),
-    ...(p.limits.callMinutesPerMonth > 0 ? [t('plan.calls_n', { n: p.limits.callMinutesPerMonth })] : []),
-  ];
-  const bar = (used: number, cap: number | null) => (cap == null ? null : <div className="bar"><i style={{ width: `${Math.min(100, (used / Math.max(1, cap)) * 100)}%` }} className={used >= cap ? 'full' : ''} /></div>);
+  const day = (iso: string) => new Date(iso).toLocaleDateString(loc, { day: 'numeric', month: 'short' });
+  const when = (iso?: string) => (iso ? t('plan.resets_at', { time: new Date(iso).toLocaleString(loc, { weekday: 'short', hour: 'numeric', minute: '2-digit' }) }) : undefined);
+  const price = (p: Plan) => p.billingPrices?.monthly ?? p.prices.INR;
+  const sub = b.subscription?.status === 'active' ? b.subscription : null;
+  const gains = (p: Plan) => {
+    const l = p.limits;
+    const crew = p.features.agents.filter((a) => a !== 'orbit');
+    const more = crew.filter((a) => !b.plan.features.agents.includes(a));
+    const names = (x: string[]) => new Intl.ListFormat(loc, { type: 'conjunction' }).format(x.map((a) => t(`agent.${a}.name`)));
+    return [
+      l.aiConversationsPerMonth != null ? t('plan.ai_month_n', { n: l.aiConversationsPerMonth.toLocaleString(loc) }) : l.aiConversationsPerDay != null ? t('plan.ai_day_n', { n: l.aiConversationsPerDay }) : t('plan.ai_unlimited'),
+      l.callMinutesPerMonth > 0 ? t('plan.calls_n', { n: l.callMinutesPerMonth }) : null,
+      l.staffCalendars == null ? t('plan.staff_unlimited') : t('plan.staff_n', { n: l.staffCalendars, count: l.staffCalendars }),
+      price(p) > b.plan.prices.INR ? (more.length ? t('plan.adds', { names: names(more) }) : null) : t('plan.crew', { names: names(crew) }),
+      p.code === 'business' ? t('plan.brand') : null,
+    ].filter((x): x is string => !!x);
+  };
+  const meter = (key: string, label: string, used: number, cap: number | null, note?: string) => (
+    <div className="pl-meter" data-testid={key}>
+      <div><span>{label}</span><span>{cap != null ? t('plan.used_of', { used: used.toLocaleString(loc), cap: cap.toLocaleString(loc) }) : t('plan.used', { used: used.toLocaleString(loc) })}</span></div>
+      {cap != null && <Meter value={used} max={cap} tone={used >= cap ? 'full' : ''} />}
+      {note && cap != null && used >= cap * 0.8 && <small>{note}</small>}
+    </div>
+  );
+  const card = (p: Plan, main: boolean) => (
+    <Card key={p.code} className="plan-card" data-plan={p.code}>
+      <div className="pl-head"><b className="plan-name">{p.name}</b><span><b>{money(price(p))}</b> {t('plan.a_month')}</span></div>
+      <ul className="pl-ticks">{gains(p).map((g) => <li key={g}><Ic n="check" size={20} w={2.3} />{g}</li>)}</ul>
+      {owner && p.prices.INR > 0 && <Btn kind={main ? 'main' : 'soft'} disabled={!!busy} onClick={() => choose(p)}>{busy === p.code ? t('common.wait') : t('plan.choose', { plan: p.name })}</Btn>}
+    </Card>
+  );
+  const chosen = shown.find((p) => p.code === pick) ?? next;
+  const custom = b.plans.find((p) => p.features.customPricing && p.code !== b.plan.code);
+  const rows = [
+    custom && owner && <Row key="ent" t={custom.name} sub={t('plan.talk_sub')} onClick={() => setTalk(true)} data-testid="plan-talk" />,
+    sub?.url && <Row key="bills" plain t={t('plan.bills')} href={sub.url} />,
+    owner && sub && !sub.cancelAtCycleEnd && <Row key="end" plain bad t={t('plan.cancel')} go={false} onClick={() => setEnding('ask')} data-testid="plan-cancel" />,
+  ].filter(Boolean);
   return (
-    <section className="stack plan" data-testid="plan">
-      <div>
-        <h2>{t('view.plan')}</h2>
-        <p className="muted small">{t('plan.current', { plan: b.plan.name })}{b.subscription?.status === 'active' && b.subscription.billingPeriod ? ` · ${t(`plan.option_${b.subscription.billingPeriod}`)}` : ''}{b.subscription?.status === 'active' && b.subscription.currentEnd ? ` · ${t(b.subscription.cancelAtCycleEnd ? 'plan.ends' : 'plan.renews', { date: new Date(b.subscription.currentEnd).toLocaleDateString() })}` : ''}</p>
-        {b.testMode && <span className="chip test-mode-chip" data-testid="billing-test-mode">{t('plan.test_mode')}</span>}
-      </div>
+    <Page className="plan" data-testid="plan">
+      {bar}
       {receipt && <ReceiptPrinter receipt={receipt} onClose={() => setReceipt(null)} />}
       {ending && <HoldDialog title={t('plan.cancel')} body={t('plan.cancel_confirm')} action={t('plan.hold_cancel')} busy={ending === 'busy'} error={endError} onConfirm={cancel} onClose={() => { setEnding(null); setEndError(null); }} />}
       {testOrder && <TestCheckout order={testOrder} onDone={finishTest} />}
       {selected && <BillingPeriodDialog plan={selected} onClose={() => setSelected(null)}
         onCheckout={(period, amount) => { setSelected(null); void upgrade(selected.code, period, amount); }}
         onRequested={() => { setSelected(null); setMsg(null); setOkMsg(t('plan.quote_sent')); }} />}
-      {msg && <p role="alert" className="error">{msg}</p>}
-      {okMsg && !msg && <p role="status" className="note small" data-testid="plan-ok">{okMsg}</p>}
-      <div className="card stack">
-        <h3>{t('plan.usage')}</h3>
-        {m?.today.cap != null && (
-          <>
-            <div className="usage-row" data-testid="meter-today"><span>{t('plan.today_replies', { used: m.today.used, cap: m.today.cap })}</span><small className="muted">{t('plan.resets_at', { time: when(m.today.resetsAt) })}</small></div>
-            {bar(m.today.used, m.today.cap)}
-          </>
-        )}
-        {m && (
-          <>
-            <div className="usage-row" data-testid="meter-month"><span>{m.month.cap != null ? t('plan.month_conversations', { used: m.month.used, cap: m.month.cap }) : t('plan.month_unlimited', { used: m.month.used })}</span>{m.month.cap != null && <small className="muted">{t('plan.resets_at', { time: when(m.month.resetsAt) })}</small>}</div>
-            {bar(m.month.used, m.month.cap)}
-            {m.wallet > 0 && <div className="usage-row small"><span>{t('plan.wallet', { amount: money(m.wallet) })}</span></div>}
-          </>
-        )}
-        <div className="usage-row"><span>{t('plan.staff')}</span><b>{b.usage.staff}{lim.staffCalendars != null ? ` / ${lim.staffCalendars}` : ''}</b></div>
-        {bar(b.usage.staff, lim.staffCalendars)}
-      </div>
-      {next && owner && b.plan.prices.INR === 0 && (
-        <div className="card stack plan-next" data-testid="plan-next">
-          <b>{t('plan.next_adds', { plan: next.name })}</b>
-          <ul className="small">{gains(next).map((g) => <li key={g}>{g}</li>)}</ul>
-          <button className="btn primary" disabled={!!busy} onClick={() => choose(next)}>{busy === next.code ? t('common.wait') : t('plan.choose', { plan: next.name })}</button>
-        </div>
-      )}
-      <div className="plan-grid">
-        {b.plans.map((p) => {
-          const current = p.code === b.plan.code;
-          return (
-            <div key={p.code} className={`card plan-card ${current ? 'current' : ''}`} data-plan={p.code}>
-              <b className="plan-name">{p.name}</b>
-              <div className="plan-price">{p.features.customPricing ? <>{t('plan.custom_price')}</> : <>{money(p.billingPrices?.monthly ?? p.prices.INR)}<span>{t('plan.per_month')}</span></>}</div>
-              <ul className="small">
-                <li>{p.limits.aiConversationsPerMonth != null ? t('plan.ai_month_n', { n: p.limits.aiConversationsPerMonth }) : p.limits.aiConversationsPerDay != null ? t('plan.ai_day_n', { n: p.limits.aiConversationsPerDay }) : t('plan.ai_unlimited')}</li>
-                {p.limits.callMinutesPerMonth > 0 && <li>{t('plan.calls_n', { n: p.limits.callMinutesPerMonth })}</li>}
-                <li>{p.limits.staffCalendars == null ? t('plan.staff_unlimited') : t('plan.staff_n', { n: p.limits.staffCalendars })}</li>
-                <li>{t('plan.crew', { names: p.features.agents.filter((a) => a !== 'orbit').map((a) => t(`agent.${a}.name`)).join(', ') })}</li>
-              </ul>
-              {current ? <span className="chip">{t('plan.your_plan')}</span> : p.features.customPricing ? (
-                <span className="chip">{t('plan.custom')}</span>
-              ) : p.prices.INR > 0 && owner ? (
-                <button className="btn primary" disabled={!!busy} onClick={() => choose(p)}>{busy === p.code ? t('common.wait') : t('plan.choose', { plan: p.name })}</button>
-              ) : null}
-            </div>
-          );
-        })}
-      </div>
-      {!b.billing && <p className="note small">{t('plan.no_billing')}</p>}
-      {owner && b.subscription?.status === 'active' && !b.subscription.cancelAtCycleEnd && <button className="link-btn small" onClick={() => setEnding('ask')}>{t('plan.cancel')}</button>}
-    </section>
+      {talk && custom && <TalkToUs plan={custom} onClose={() => setTalk(false)} onSent={() => { setTalk(false); setMsg(null); setOkMsg(t('plan.quote_sent')); }} />}
+      {msg && <p role="alert" className="u-err">{msg}</p>}
+      {okMsg && !msg && <p role="status" className="u-okmsg" data-testid="plan-ok">{okMsg}</p>}
+      <Sec title={t('plan.your_plan')} end={b.testMode ? <span className="u-chip attn" data-testid="billing-test-mode">{t('plan.test_mode')}</span> : undefined} className="pl-now">
+        <Card className="plan-card current" data-plan={b.plan.code}>
+          <div className="pl-head"><b className="plan-name">{b.plan.name}</b>{b.plan.features.customPricing ? <span>{t('plan.custom_price')}</span> : <span><b>{money(price(b.plan))}</b> {t('plan.a_month')}</span>}</div>
+          {sub && <p className="u-small">{[sub.billingPeriod && t(`plan.option_${sub.billingPeriod}`), sub.currentEnd && t(sub.cancelAtCycleEnd ? 'plan.ends' : 'plan.renews', { date: day(sub.currentEnd) })].filter(Boolean).join(', ')}</p>}
+          {m?.today.cap != null && meter('meter-today', t('plan.m_today'), m.today.used, m.today.cap, when(m.today.resetsAt))}
+          {m && meter('meter-month', t('plan.m_month'), m.month.used, m.month.cap, when(m.month.resetsAt))}
+          {meter('meter-staff', t('plan.staff'), b.usage.staff, lim.staffCalendars)}
+          {m && m.wallet > 0 && <p className="u-small">{t('plan.wallet', { amount: money(m.wallet) })}</p>}
+        </Card>
+      </Sec>
+      {next && chosen && (phone ? (
+        <Sec title={t('plan.further')} data-testid="plan-next">
+          <Seg label={t('plan.further')} items={shown.map((p) => ({ k: p.code, label: p.name }))} value={chosen.code} onChange={setPick} attr="data-pick" />
+          {card(chosen, chosen.prices.INR > b.plan.prices.INR)}
+        </Sec>
+      ) : (
+        <Sec title={t('plan.others')} data-testid="plan-next"><div className="pl-grid">{shown.map((p) => card(p, p === next))}</div></Sec>
+      ))}
+      {rows.length > 0 && <List className="pl-now">{rows}</List>}
+      {!b.billing && <Small>{t('plan.no_billing')}</Small>}
+    </Page>
+  );
+}
+
+/** Many shops: ask the Orbit team for a price. They get a note in their console and write back. */
+function TalkToUs({ plan, onClose, onSent }: { plan: Plan; onClose: () => void; onSent: () => void }) {
+  const { t } = useI18n();
+  const [details, setDetails] = useState('');
+  const [requestId] = useState(() => crypto.randomUUID());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      await api('/billing/contact-sales', { body: { plan: plan.code, requestId, details } });
+      onSent();
+    } catch (x) {
+      setError((x as ApiError).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet title={plan.name} onClose={onClose} testId="talk-form">
+      <form className="u-stack" onSubmit={send}>
+        <Field label={t('plan.bulk_details')}><textarea className="u-input" rows={4} maxLength={800} value={details} onChange={(e) => setDetails(e.target.value)} /></Field>
+        {error && <p className="u-err">{error}</p>}
+        <Btn type="submit" disabled={busy}>{busy ? t('common.wait') : t('plan.request_quote')}</Btn>
+      </form>
+    </Sheet>
   );
 }
 
@@ -260,81 +298,5 @@ function TestCheckout({ order, onDone }: { order: TestOrder; onDone: (outcome: '
         <button type="button" className="btn" disabled={sending} data-testid="test-fail" onClick={() => pick('failed')}>{t('plan.test_fail')}</button>
       </div>
     </dialog>
-  );
-}
-
-interface CrewRow { agent: string; name: string; personality: string; enabled: boolean; permissions: Record<string, boolean> }
-const PERMS: Record<string, string[]> = { nudge: ['reviewRequests', 'renewals', 'followUps'], ledger: ['invoiceReminders'] };
-/** The rule each switch controls ("Change this rule" from a Why? sheet lands on it). */
-const PERM_RULE: Record<string, string> = { reviewRequests: 'nudge.review_request', renewals: 'nudge.renewal', followUps: 'nudge.follow_up', invoiceReminders: 'ledger.invoice_reminder' };
-
-/** One Crew member's settings: on/off, name, tone, and what it may do on its own. */
-export function CrewSettings({ agent }: { agent: string }) {
-  const { t } = useI18n();
-  const [s, setS] = useState<{ canName?: boolean; reviewUrl: string | null; crew: CrewRow[] } | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [planAgents, setPlanAgents] = useState<string[] | null>(null);
-  const load = useCallback(() => {
-    api<any>('/crew/settings').then(setS).catch(() => undefined);
-    api<Billing>('/billing').then((b) => setPlanAgents(b.plan.features.agents)).catch(() => undefined);
-  }, []);
-  useEffect(() => {
-    load();
-  }, [load]);
-  const row = s?.crew.find((c) => c.agent === agent);
-  const onPlan = !planAgents || planAgents.includes(agent);
-  if (!row) return null;
-  const patch = async (body: object) => {
-    setErr(null);
-    setSaved(false);
-    try {
-      const r = await api<CrewRow>(`/crew/${agent}`, { method: 'PATCH', body });
-      setS((x) => (x ? { ...x, crew: x.crew.map((c) => (c.agent === agent ? r : c)) } : x));
-      setSaved(true);
-    } catch (e) {
-      setErr((e as ApiError).message);
-    }
-  };
-  const saveLink = async (url: string) => {
-    setErr(null);
-    try {
-      await api('/crew/settings/review-link', { method: 'PATCH', body: { url } });
-      setSaved(true);
-    } catch (e) {
-      setErr((e as ApiError).message);
-    }
-  };
-  return (
-    <div className="crew-settings stack" data-testid={`crew-settings-${agent}`}>
-      {agent !== 'orbit' && (
-        <label className="check-line">
-          <input type="checkbox" checked={row.enabled} disabled={!onPlan && !row.enabled} onChange={(e) => patch({ enabled: e.target.checked })} />
-          <span>{row.enabled ? t('crew.on_label', { name: row.name }) : t('crew.off_label', { name: row.name })}{!onPlan ? ` (${t('powers.upgrade')})` : ''}</span>
-        </label>
-      )}
-      <div className="grid2">
-        <label className="field"><span>{t('crew.name')}{s?.canName === false ? ` · ${t('crew.name_pro')}` : ''}</span><input className="input" defaultValue={row.name} maxLength={40} disabled={s?.canName === false} title={s?.canName === false ? t('crew.name_locked') : undefined} onBlur={(e) => e.target.value.trim() && e.target.value.trim() !== row.name && patch({ displayName: e.target.value.trim() })} /></label>
-        <label className="field"><span>{t('crew.tone')}</span>
-          <select className="input" value={row.personality} onChange={(e) => patch({ personality: e.target.value })}>
-            {['friendly', 'formal', 'energetic'].map((p) => <option key={p} value={p}>{t(`crew.tone.${p}`)}</option>)}
-          </select>
-        </label>
-      </div>
-      {(PERMS[agent] ?? []).map((k) => (
-        <label key={k} className="check-line" data-rule={PERM_RULE[k]}>
-          <input type="checkbox" checked={row.permissions?.[k] !== false} disabled={!row.enabled} onChange={(e) => patch({ permissions: { [k]: e.target.checked } })} />
-          <span>{t(`crew.perm.${k}`)}</span>
-        </label>
-      ))}
-      {agent === 'nudge' && (
-        <label className="field"><span>{t('crew.review_link')}</span>
-          <input className="input" type="url" placeholder="https://g.page/r/…/review" defaultValue={s?.reviewUrl ?? ''} onBlur={(e) => e.target.value !== (s?.reviewUrl ?? '') && saveLink(e.target.value.trim())} />
-          <small className="muted">{t('crew.review_link_hint')}</small>
-        </label>
-      )}
-      {err && <p className="error small">{err}</p>}
-      {saved && !err && <p className="small muted">{t('crew.saved')}</p>}
-    </div>
   );
 }

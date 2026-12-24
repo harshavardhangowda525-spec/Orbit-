@@ -5,6 +5,9 @@ import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { usePush } from '@/lib/push';
 import { useLoad } from '@/lib/useLoad';
+import { useBridgeNav } from '@/lib/bridge-nav';
+import { BarHead } from '@/components/ui/Head';
+import { Btn, Field, List, Page, Row, Sec, Sheet, Small, Tile, Toggle, Two } from '@/components/ui/Ui';
 import './growth.css';
 
 interface Settings { publicKey: string; devices: number; prefs: Record<'bookings' | 'payments' | 'needsYou' | 'morning', boolean>; quiet: { start: number; end: number } }
@@ -63,9 +66,16 @@ export function AlertsPrompt({ onOpen }: { onOpen: () => void }) {
 
 /** Phone alerts: turn on for this phone, choose what to hear about, quiet hours, a test, and home-screen install. */
 export function AlertsView() {
+  const { t } = useI18n();
+  const { back } = useBridgeNav();
+  return <Page className="u-narrow"><BarHead title={t('nav.alerts')} onBack={back} root /><AlertsBody /></Page>;
+}
+
+export function AlertsBody() {
   const { t, lang } = useI18n();
   const { state, turnOn, turnOff, canInstall, install, standalone } = usePush();
   const { data, reload, setData } = useLoad<Settings>('/push/settings');
+  const [hours, setHours] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -93,65 +103,46 @@ export function AlertsView() {
     }
   };
 
+  const why = state === 'ios_install' ? t('alerts.ios_steps') : state === 'denied' ? t('alerts.denied') : state === 'unsupported' ? t('alerts.unsupported') : t('alerts.off_sub');
+  const range = data && `${hourLabel(data.quiet.start, lang)} – ${hourLabel(data.quiet.end, lang)}`;
+  const pickHour = (k: 'start' | 'end', label: string) => (
+    <Field label={label}>
+      <select className="u-input" value={data!.quiet[k]} onChange={(e) => save({ quiet: { ...data!.quiet, [k]: Number(e.target.value) } })}>
+        {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h, lang)}</option>)}
+      </select>
+    </Field>
+  );
   return (
-    <section className="stack" data-testid="alerts-view">
-      <div className="g-hero card g-rise">
-        <Bell />
-        <h2>{t('alerts.title')}</h2>
-        <p>{t('alerts.sub')}</p>
-        {state === 'on' ? (
-          <div className="g-chip-row">
-            <span className="chip" data-testid="alerts-on">✓ {t('alerts.on_here')}</span>
-            <button className="btn small" disabled={busy} onClick={() => act(async () => setMsg(t('alerts.test_sent', { count: (await api<{ sent: number }>('/push/test', { method: 'POST' })).sent })))}>{t('alerts.test')}</button>
-            <button className="btn small ghost" disabled={busy} onClick={() => act(turnOff)}>{t('alerts.turn_off')}</button>
-          </div>
-        ) : state === 'ios_install' ? (
-          <p className="small">{t('alerts.ios_steps')}</p>
-        ) : state === 'denied' ? (
-          <p className="small">{t('alerts.denied')}</p>
-        ) : state === 'unsupported' ? (
-          <p className="small">{t('alerts.unsupported')}</p>
-        ) : (
-          <button className="btn primary g-big block" disabled={busy} onClick={() => act(turnOn)} data-testid="alerts-turn-on">{t('alerts.turn_on')}</button>
-        )}
-        {msg && <p className="small" role="status">{msg}</p>}
-        {error && <p className="error small">{error}</p>}
-      </div>
-
+    <div className="u-col" data-testid="alerts-view">
+      {state === 'on' ? (
+        <List>
+          <Row lead={<Tile n="bell" />} t={t('alerts.on_here')} sub={data ? t('alerts.devices', { count: data.devices }) : ' '} data-testid="alerts-on" />
+          <Row plain t={t('alerts.test')} go={false} disabled={busy} onClick={() => act(async () => setMsg(t('alerts.test_sent', { count: (await api<{ sent: number }>('/push/test', { method: 'POST' })).sent })))} />
+          <Row plain t={t('alerts.turn_off')} go={false} disabled={busy} onClick={() => act(turnOff)} />
+        </List>
+      ) : (
+        <div className="al-off">
+          <b>{t('alerts.off_here')}</b>
+          <p>{why}</p>
+          {!['ios_install', 'denied', 'unsupported'].includes(state) && <Btn small disabled={busy} onClick={() => act(turnOn)} data-testid="alerts-turn-on">{t('alerts.turn_on')}</Btn>}
+        </div>
+      )}
+      {msg && <p className="u-okmsg" role="status">{msg}</p>}
+      {error && <p className="u-err">{error}</p>}
       {data && (
-        <div className="card stack g-rise" style={{ animationDelay: '.08s' }}>
-          <b>{t('alerts.what')}</b>
-          <div>
-            {(['bookings', 'payments', 'needsYou', 'morning'] as const).map((k) => (
-              <label key={k} className="g-toggle">
-                <span>{t(`alerts.kind.${k}`)}</span>
-                <input type="checkbox" checked={data.prefs[k]} onChange={(e) => save({ prefs: { ...data.prefs, [k]: e.target.checked } })} data-testid={`alerts-${k}`} />
-              </label>
-            ))}
-          </div>
-          <div className="row between" style={{ flexWrap: 'wrap', gap: 10 }}>
-            <b>{t('alerts.quiet')}</b>
-            <div className="row" style={{ gap: 6 }}>
-              <select className="input" style={{ width: 'auto', minHeight: 44 }} aria-label={t('alerts.quiet_from')} value={data.quiet.start} onChange={(e) => save({ quiet: { ...data.quiet, start: Number(e.target.value) } })}>
-                {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h, lang)}</option>)}
-              </select>
-              <span className="small muted">–</span>
-              <select className="input" style={{ width: 'auto', minHeight: 44 }} aria-label={t('alerts.quiet_to')} value={data.quiet.end} onChange={(e) => save({ quiet: { ...data.quiet, end: Number(e.target.value) } })}>
-                {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourLabel(h, lang)}</option>)}
-              </select>
-            </div>
-          </div>
-          <p className="small muted" style={{ margin: 0 }}>{t('alerts.devices', { count: data.devices })}</p>
-        </div>
+        <>
+          <Sec title={t('alerts.what')}>
+            <List>{(['bookings', 'payments', 'needsYou', 'morning'] as const).map((k) => <Row key={k} plain t={t(`alerts.kind.${k}`)} end={<Toggle on={data.prefs[k]} label={t(`alerts.kind.${k}`)} onChange={(on) => save({ prefs: { ...data.prefs, [k]: on } })} data-testid={`alerts-${k}`} />} />)}</List>
+          </Sec>
+          <List><Row plain t={t('alerts.quiet')} end={<span className="u-val mut">{range}</span>} onClick={() => setHours(true)} data-testid="alerts-quiet" /></List>
+        </>
       )}
-
-      {!standalone && (
-        <div className="card row g-rise" style={{ gap: 14, animationDelay: '.16s' }}>
-          <span className="agent-dot a-orbit" aria-hidden>O</span>
-          <div className="grow"><b>{t('alerts.install.title')}</b><div className="small muted">{canInstall ? t('alerts.install.sub') : t('alerts.install.manual')}</div></div>
-          {canInstall && <button className="btn small primary" onClick={() => install()}>{t('alerts.install.add')}</button>}
-        </div>
+      {!standalone && <List><Row lead={<Tile n="plus" />} t={t('alerts.install.title')} sub={canInstall ? t('alerts.install.sub') : t('alerts.install.manual')} go={canInstall} onClick={canInstall ? () => install() : undefined} /></List>}
+      {hours && data && (
+        <Sheet title={t('alerts.quiet')} onClose={() => setHours(false)}>
+          <div className="u-stack"><Small>{t('alerts.quiet_sub')}</Small><Two>{pickHour('start', t('alerts.quiet_from'))}{pickHour('end', t('alerts.quiet_to'))}</Two><Btn onClick={() => setHours(false)}>{t('learn.done')}</Btn></div>
+        </Sheet>
       )}
-    </section>
+    </div>
   );
 }

@@ -7,7 +7,8 @@ import { useI18n } from '@/lib/i18n';
 import { preparePhotos } from '@/lib/photos';
 import { useSession } from '@/lib/session';
 import { tintsFor, useMuse, type MusePhoto } from '@/components/muse/data';
-import { Camera, MusePage, Note, Plus, Thumb, Tick, Wait } from '@/components/muse/parts';
+import { MusePage, Thumb, Wait } from '@/components/muse/parts';
+import { Ic, List, Row, Sec, Small } from '@/components/ui/Ui';
 
 interface Ask { key: string; title: Sentence; tip: Sentence }
 
@@ -47,42 +48,43 @@ export default function MusePhotos() {
   };
   const left = (asks ?? []).filter((a) => !got.includes(a.key)).length;
   return (
-    <MusePage title={t('muse.ph.title')} sub={t('muse.ph.sub')} back="/muse" wide testid="muse-photos">
+    <MusePage title={t('muse.ph.title')} back="/muse" testid="muse-photos">
       {!data ? <Wait error={error} retry={reload} /> : (
         <>
+          <div className="u-stack">
+            <label className={`u-btn main mu-file u-narrow ${busy === 'add' ? 'busy' : ''}`}><Ic n="plus" size={20} />{busy === 'add' ? t('common.wait') : t('muse.add_photos')}<input type="file" accept="image/*" multiple disabled={!!busy} onChange={(e) => add(e.target)} aria-label={t('muse.ph.add')} data-testid="add-photos" /></label>
+            <Small>{t('muse.ph.note')} {t('muse.ph.face')}{data.whatsapp ? ` ${t('muse.ph.wa')}` : ''}</Small>
+          </div>
+          {problem && <p className="u-err" role="alert">{problem}</p>}
           {!!asks?.length && (
-            <>
-              <h2>{left ? t('muse.ph.needs', { count: left }) : t('muse.r.done')}</h2>
-              <div className="mu-card mu-asks">
+            <Sec title={left ? t('muse.ph.needs', { count: left }) : t('muse.r.done')} className="u-narrow">
+              <List>
                 {asks.map((a) => {
                   const done = got.includes(a.key);
                   return (
-                    <div key={a.key}>
-                      <span><b>{ts(a.title)}</b><small>{done ? t('muse.ph.thanks') : ts(a.tip)}</small></span>
-                      <label className={`mu-cam ${done ? 'got' : ''} ${busy === a.key ? 'busy' : ''}`}>
-                        {done ? <Tick /> : <Camera />}
+                    <Row key={a.key} t={ts(a.title)} sub={done ? t('muse.ph.thanks') : ts(a.tip)} end={
+                      <label className={`mu-cam mu-file ${done ? 'got' : ''} ${busy === a.key ? 'busy' : ''}`}>
+                        <Ic n={done ? 'check' : 'cam'} size={22} />
                         <input type="file" accept="image/*" capture="environment" disabled={!!busy || done} onChange={(e) => add(e.target, a.key)} aria-label={t(done ? 'muse.ph.added' : 'muse.ph.take', { label: ts(a.title) })} data-testid="ask-photo" />
                       </label>
-                    </div>
+                    } />
                   );
                 })}
-              </div>
-            </>
+              </List>
+            </Sec>
           )}
-          <Note>{t('muse.ph.face')}</Note>
-          {problem && <p className="mu-err" role="alert">{problem}</p>}
-          <div className="mu-row"><h2>{t('muse.ph.ready')}</h2><span>{t('muse.ph.count', { count: data.photos.length })}</span></div>
-          <div className="mu-grid">
-            {data.photos.map((p) => (
-              <div key={p.id} className="mu-tile" data-testid="photo-tile">
-                <button type="button" className="mu-tile" style={{ width: '100%' }} onClick={() => setOpen(open === p.id ? null : p.id)} aria-label={p.label ?? t('muse.ph.photo')} aria-expanded={open === p.id}><Thumb fileId={p.fileId} alt="" /></button>
-                {open === p.id && <button type="button" className="mu-rm" onClick={() => remove(p.id)}>{t('muse.ph.remove')}</button>}
+          {data.photos.length > 0 && (
+            <Sec title={t('muse.ph.ready')} end={String(data.photos.length)}>
+              <div className="mu-grid">
+                {data.photos.map((p) => (
+                  <div key={p.id} className="mu-tile" data-testid="photo-tile">
+                    <button type="button" onClick={() => setOpen(open === p.id ? null : p.id)} aria-label={p.label ?? t('muse.ph.photo')} aria-expanded={open === p.id}><Thumb fileId={p.fileId} alt="" /></button>
+                    {open === p.id && <button type="button" className="mu-rm" onClick={() => remove(p.id)}>{t('muse.ph.remove')}</button>}
+                  </div>
+                ))}
               </div>
-            ))}
-            <label className={`mu-add ${busy === 'add' ? 'busy' : ''}`}><Plus /><input type="file" accept="image/*" multiple disabled={!!busy} onChange={(e) => add(e.target)} aria-label={t('muse.ph.add')} data-testid="add-photos" /></label>
-          </div>
-          <div className="mu-grow" />
-          {data.whatsapp && <p className="mu-foot">{t('muse.ph.wa')}</p>}
+            </Sec>
+          )}
         </>
       )}
     </MusePage>

@@ -2,12 +2,14 @@
 
 import '@/components/link/link.css';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { useI18n } from '@/lib/i18n';
-import { AnimatePresence, Collapse, haptic, useToast } from '@/components/motion/Kit';
+import { haptic, useToast } from '@/components/motion/Kit';
+import { AppPage } from '@/components/ui/AppPage';
+import { BarHead } from '@/components/ui/Head';
+import { Btn, Card, List, Page, Row, Sec, Small, Tile } from '@/components/ui/Ui';
 import { timeAgo } from '@/components/bridge/Feed';
 
 interface Device { id: string; label: string; createdAt: string; lastSeenAt: string }
@@ -24,7 +26,7 @@ function codeFrom(raw: string): string | null {
  */
 export default function DevicesPage() {
   const { t, lang } = useI18n();
-  const { me, loading } = useSession();
+  const { me } = useSession();
   const router = useRouter();
   const toast = useToast();
   const [list, setList] = useState<Device[] | null>(null);
@@ -32,11 +34,8 @@ export default function DevicesPage() {
   const [sure, setSure] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [canScan, setCanScan] = useState(false);
+  const [typing, setTyping] = useState(false);
   const [pcUrl, setPcUrl] = useState('');
-
-  useEffect(() => {
-    if (!loading && !me) router.replace('/login');
-  }, [loading, me, router]);
 
   useEffect(() => {
     setPcUrl(`${window.location.origin}/pc`);
@@ -52,11 +51,13 @@ export default function DevicesPage() {
 
   const go = (code: string) => router.push(`/link?c=${code}`);
   const share = `${t('link.devices.share_text')} ${pcUrl}`;
-  const copy = async () => {
+  /** The phone's own share sheet (WhatsApp, email, anything); otherwise the address is copied. */
+  const send = async () => {
     try {
+      if (navigator.share) return await navigator.share({ text: share });
       await navigator.clipboard.writeText(pcUrl);
       toast?.show({ title: t('link.devices.copied'), sub: pcUrl, color: '#0A64FF', initial: '⧉' });
-    } catch { /* no clipboard */ }
+    } catch { /* closed, or no clipboard */ }
   };
 
   const logOut = async (d: Device) => {
@@ -79,67 +80,40 @@ export default function DevicesPage() {
 
   const date = (iso: string) => new Intl.DateTimeFormat(lang === 'en' ? 'en-IN' : `${lang}-IN`, { day: 'numeric', month: 'short' }).format(new Date(iso));
 
+  const back = () => (window.history.length > 1 ? router.back() : router.push('/bridge'));
   return (
-    <main className="lk-page" data-testid="devices-page">
-      <div className="lk-blob b1" aria-hidden />
-      <div className="lk-blob b2" aria-hidden />
-      <div className="dv-wrap">
-        <div className="dv-bar">
-          <Link href="/chat" className="dv-round" aria-label={t('link.approve.back')}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m15 5-7 7 7 7" /></svg>
-          </Link>
-          <h1>{t('link.devices.title')}</h1>
-        </div>
-
-        <section className="dv-hero lk-glass">
-          <h2>{t('link.devices.open_title')}</h2>
-          <p>{t('link.devices.open_sub')}</p>
+    <AppPage active="computer" anyone noDock testId="devices-page">
+      <Page className="u-narrow">
+        <BarHead root title={t('nav.computer')} onBack={back} />
+        <Card>
+          <Small>{t('link.devices.open_title')}</Small>
           <div className="dv-url" data-testid="pc-url">{pcUrl.replace(/^https?:\/\//, '')}</div>
-          <div className="dv-share">
-            <button className="lk-btn ghost" onClick={copy}>{t('link.devices.copy')}</button>
-            <a className="lk-btn wa" href={`https://wa.me/?text=${encodeURIComponent(share)}`} target="_blank" rel="noreferrer">WhatsApp</a>
-            <a className="lk-btn ghost" href={`mailto:?subject=${encodeURIComponent('Orbit')}&body=${encodeURIComponent(share)}`}>{t('link.devices.email')}</a>
+          <Btn kind="soft" small onClick={send}>{t('link.devices.send')}</Btn>
+        </Card>
+        <Card>
+          <Small>{t('link.devices.scan_title')}</Small>
+          <div className="u-stack tight" style={{ marginTop: 12 }}>
+            {canScan && <Btn ic="cam" onClick={() => setScanning(true)} data-testid="scan-btn">{t('link.devices.scan')}</Btn>}
+            {canScan && !typing ? <Btn kind="text" onClick={() => setTyping(true)}>{t('link.devices.type_open')}</Btn> : (
+              <form className="dv-type2" onSubmit={(e) => { e.preventDefault(); const c = codeFrom(typed); if (c) go(c); }}>
+                <input className="u-input" value={typed} onChange={(e) => setTyped(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))} placeholder="ABC123" aria-label={t('link.devices.type')} inputMode="text" autoCapitalize="characters" autoComplete="off" data-testid="code-input" />
+                <Btn disabled={typed.length !== 6} type="submit">{t('link.devices.go')}</Btn>
+              </form>
+            )}
           </div>
-        </section>
-
-        <section className="dv-scan lk-glass">
-          <h2>{t('link.devices.scan_title')}</h2>
-          <p>{t('link.devices.scan_sub')}</p>
-          {canScan && <button className="lk-btn wide" onClick={() => setScanning(true)} data-testid="scan-btn">{t('link.devices.scan')}</button>}
-          <form className="dv-type" onSubmit={(e) => { e.preventDefault(); const c = codeFrom(typed); if (c) go(c); }}>
-            <input value={typed} onChange={(e) => setTyped(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))} placeholder="ABC123" aria-label={t('link.devices.type')} inputMode="text" autoCapitalize="characters" autoComplete="off" data-testid="code-input" />
-            <button className="lk-btn" disabled={typed.length !== 6} type="submit">{t('link.devices.go')}</button>
-          </form>
-        </section>
-
-        <section className="dv-list" aria-live="polite">
-          <h2>{t('link.devices.signed_in')}</h2>
-          {!list && [0, 1].map((i) => <div key={i} className="dv-sk" />)}
-          {list && list.length === 0 && <p className="dv-empty">{t('link.devices.none')}</p>}
-          {list && list.length > 0 && (
-            <ul data-testid="device-list">
-              <AnimatePresence initial={false}>
-                {list.map((d) => (
-                  <Collapse as="li" key={d.id}>
-                    <div className="dv-row" data-testid="device-row">
-                      <span className="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg></span>
-                      <span className="mid">
-                        <b>{d.label}</b>
-                        <small>{t('link.devices.row', { date: date(d.createdAt), ago: timeAgo(d.lastSeenAt, t) })}</small>
-                      </span>
-                      <button className={`dv-out${sure === d.id ? ' sure' : ''}`} onClick={() => logOut(d)} data-testid="device-logout">
-                        {sure === d.id ? t('link.devices.sure') : t('link.devices.log_out')}
-                      </button>
-                    </div>
-                  </Collapse>
-                ))}
-              </AnimatePresence>
-            </ul>
+        </Card>
+        <Sec title={t('link.devices.signed_in')}>
+          {!list && <div className="u-sk" style={{ height: 64 }} aria-busy="true" />}
+          {list && !list.length && <List><Row plain t={t('link.devices.none')} /></List>}
+          {!!list?.length && (
+            <List data-testid="device-list">
+              {list.map((d) => <Row key={d.id} lead={<Tile n="pc" />} t={d.label} sub={t('link.devices.row', { date: date(d.createdAt), ago: timeAgo(d.lastSeenAt, t) })} data-testid="device-row" end={<button type="button" className={`u-link tap ${sure === d.id ? 'dv-sure' : ''}`} onClick={() => logOut(d)} data-testid="device-logout">{t(sure === d.id ? 'link.devices.sure' : 'link.devices.log_out')}</button>} />)}
+            </List>
           )}
-        </section>
-      </div>
+        </Sec>
+      </Page>
       {scanning && <Scanner onCode={(c) => { setScanning(false); go(c); }} onClose={() => setScanning(false)} />}
-    </main>
+    </AppPage>
   );
 }
 

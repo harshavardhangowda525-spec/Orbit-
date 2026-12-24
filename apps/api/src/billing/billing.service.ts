@@ -350,12 +350,12 @@ export class BillingService {
   }
 
   async contactSales(t: Tenant, raw: unknown) {
-    const parsed = z.object({ plan: z.enum(['pro', 'business']), requestId: z.string().uuid(), details: z.string().trim().max(800).default('') }).safeParse(raw);
+    const parsed = z.object({ plan: z.enum(['pro', 'business', 'enterprise']), requestId: z.string().uuid(), details: z.string().trim().max(800).default('') }).safeParse(raw);
     if (!parsed.success) throw badRequest('invalid_input', 'Please check your bulk pricing request.');
     const { plan, requestId, details } = parsed.data;
     await this.db.adminTx(async (tx) => {
       const owner = await tx.one(`SELECT b.name AS workspace, u.email, u.phone FROM businesses b JOIN users u ON u.id = $2 WHERE b.id = $1`, [t.businessId, t.userId]);
-      const title = `Bulk pricing · ${owner.workspace} · ${plan === 'pro' ? 'Pro' : 'Business'}`;
+      const title = `Bulk pricing · ${owner.workspace} · ${{ pro: 'Pro', business: 'Business', enterprise: 'Enterprise' }[plan]}`;
       await tx.q(`INSERT INTO admin_notifications (type, title, body, link, data)
         VALUES ('bulk_pricing', $1, $2, $3, $4) ON CONFLICT DO NOTHING`, [
         title, [owner.email, owner.phone, details].filter(Boolean).join(' · '), `/admin?tab=businesses&id=${t.businessId}`,
