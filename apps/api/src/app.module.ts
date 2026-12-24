@@ -33,6 +33,7 @@ import { AdminCoreModule } from './admin/admin-core.module';
 import { TrustModule } from './trust/trust.controller';
 import { FilesModule } from './files/files.service';
 import { SnapModule } from './snap/snap.controller';
+import { ShopModule } from './shop/shop.controller';
 import { KhataModule } from './khata/khata.controller';
 import { TeachModule } from './teach/teach.controller';
 import { TranscribeModule } from './voice/transcribe.service';
@@ -63,6 +64,7 @@ class HealthController {
     TrustModule,
     FilesModule,
     SnapModule,
+    ShopModule,
     KhataModule,
     TeachModule,
     TranscribeModule,
