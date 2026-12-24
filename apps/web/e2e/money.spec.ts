@@ -7,13 +7,13 @@ test('the owner sets GST, writes an invoice with a live GST preview, and the cus
   // Money opens on Khata's books; invoices are the second tab.
   await page.getByTestId('tab-invoices').click();
   const money = page.getByTestId('money');
-  await expect(money).toContainText('received today');
+  await expect(money).toContainText('Still to come in');
 
-  await money.getByRole('button', { name: 'GST and invoice settings' }).first().click();
+  await money.getByRole('button', { name: /Add your GSTIN/ }).click();
   const gst = page.getByTestId('gst-settings');
   await gst.getByPlaceholder('29ABCDE1234F1Z5').fill('29ABCDE1234F1Z5');
   await gst.getByRole('button', { name: 'Save' }).click();
-  await expect(money.getByText('Add your GSTIN')).toHaveCount(0);
+  await expect(money.getByText('GST and invoice settings')).toBeVisible();
 
   await money.getByRole('button', { name: 'New invoice' }).click();
   const form = page.getByTestId('invoice-form');
@@ -26,17 +26,22 @@ test('the owner sets GST, writes an invoice with a live GST preview, and the cus
   await expect(form).toContainText('₹90');
   await form.getByRole('button', { name: 'Save and send' }).click();
 
-  const row = money.locator('.rowbtn', { hasText: 'Priya Nair' }).first();
-  await expect(row).toContainText(/INV\/\d{2}-\d{2}\/\d{4}/);
-  await expect(row).toContainText('₹1,180');
-
-  // Send again shows the customer's link (no messaging channel is connected locally).
-  await money.getByRole('button', { name: 'Send again' }).click();
-  const link = await money.locator('input[readonly]').first().inputValue();
+  // The invoice opens with how the sending went, and the customer's link (no messaging channel is connected locally).
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/INV\/\d{2}-\d{2}\/\d{4}/);
+  await expect(page.getByRole('status')).toBeVisible();
+  const link = await page.getByRole('textbox', { name: 'Invoice' }).inputValue();
   expect(link).toMatch(/\/i\/[0-9a-f-]{36}\./);
+  await page.getByRole('button', { name: 'Back' }).click();
+  const row = money.locator('.u-row', { hasText: 'Priya Nair' }).first();
+  await expect(row).toContainText('Hair spa');
+  await expect(row).toContainText('₹1,180');
   const customer = await context.newPage();
   await customer.goto(link);
-  const inv = customer.getByTestId('invoice');
+  // What the customer sees first: the amount and what it is for.
+  await expect(customer.getByTestId('invoice')).toContainText('₹1,180');
+  await expect(customer.getByTestId('invoice')).toContainText('Hair spa');
+  // The full tax invoice is what prints and downloads.
+  const inv = customer.getByTestId('invoice-paper');
   await expect(inv).toContainText('Tax invoice');
   await expect(inv).toContainText('GSTIN: 29ABCDE1234F1Z5');
   await expect(inv).toContainText('Priya Nair');

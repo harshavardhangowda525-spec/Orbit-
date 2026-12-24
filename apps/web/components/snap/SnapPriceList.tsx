@@ -25,7 +25,7 @@ type Row = Draft & { keep: boolean; dupAction: 'update' | 'add' | 'skip' };
 type Stage = { s: 'pick' } | { s: 'reading'; preview: string | null } | { s: 'review'; snapId: string; rows: Row[] } | { s: 'problem'; problem: string } | { s: 'done'; count: number };
 
 /** Photo inputs: camera on phones ("Snap"), files elsewhere ("Upload photo or PDF"). */
-export function PhotoButtons({ onFiles, snapLabel, uploadLabel, busy }: { onFiles: (f: File[]) => void; snapLabel: string; uploadLabel: string; busy?: boolean }) {
+export function PhotoButtons({ onFiles, snapLabel, uploadLabel, busy, quiet }: { onFiles: (f: File[]) => void; snapLabel: string; uploadLabel: string; busy?: boolean; /** A side option, not the main step. */ quiet?: boolean }) {
   const cam = useRef<HTMLInputElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -35,11 +35,11 @@ export function PhotoButtons({ onFiles, snapLabel, uploadLabel, busy }: { onFile
   };
   return (
     <div className="snap-buttons">
-      <button type="button" className="btn primary snap-big" disabled={busy} onClick={() => cam.current?.click()} data-testid="snap-camera">
+      <button type="button" className={`u-btn ${quiet ? "soft" : "main"}`} disabled={busy} onClick={() => cam.current?.click()} data-testid="snap-camera">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.6" /></svg>
         {snapLabel}
       </button>
-      <button type="button" className="link-btn" disabled={busy} onClick={() => file.current?.click()}>{uploadLabel}</button>
+      <button type="button" className="u-btn text" disabled={busy} onClick={() => file.current?.click()}>{uploadLabel}</button>
       <input ref={cam} type="file" accept="image/*" capture="environment" multiple hidden onChange={pick} data-testid="snap-input-camera" />
       <input ref={file} type="file" accept="image/*,application/pdf" multiple hidden onChange={pick} data-testid="snap-input-file" />
     </div>
@@ -127,7 +127,7 @@ export function SnapPriceList({ onDone, onCancel, currency = 'INR' }: { onDone: 
             <p className="muted small" style={{ margin: '4px 0 0' }}>{t('snap.sub')}</p>
           </div>
           <PhotoButtons onFiles={read} snapLabel={t('snap.snap')} uploadLabel={t('snap.upload')} />
-          {onCancel && <button className="link-btn small" onClick={onCancel}>{t('snap.type_instead')}</button>}
+          {onCancel && <button className="u-btn text" onClick={onCancel}>{t('snap.type_instead')}</button>}
         </>
       )}
       {stage.s === 'reading' && <Scanning preview={stage.preview} label={t('snap.reading')} />}
@@ -136,14 +136,14 @@ export function SnapPriceList({ onDone, onCancel, currency = 'INR' }: { onDone: 
           <p><b>{t(`snap.problem.${stage.problem}`)}</b></p>
           {stage.problem === 'unreadable' && <p className="small muted">{t('snap.tips')}</p>}
           <PhotoButtons onFiles={read} snapLabel={t('snap.retake')} uploadLabel={t('snap.upload')} />
-          {onCancel && <button className="link-btn small" onClick={onCancel}>{t('snap.type_instead')}</button>}
+          {onCancel && <button className="u-btn text" onClick={onCancel}>{t('snap.type_instead')}</button>}
         </div>
       )}
       {stage.s === 'review' && (
         <>
           <div className="row between">
             <h3 style={{ margin: 0 }}>{t('snap.found', { count: stage.rows.length })}</h3>
-            <button className="link-btn small" onClick={() => setStage({ s: 'pick' })}>{t('snap.retake')}</button>
+            <button className="u-btn text" onClick={() => setStage({ s: 'pick' })}>{t('snap.retake')}</button>
           </div>
           <p className="muted small" style={{ margin: 0 }}>{t('snap.review_sub')}</p>
           <ul className="snap-rows">
@@ -151,17 +151,17 @@ export function SnapPriceList({ onDone, onCancel, currency = 'INR' }: { onDone: 
               <li key={r.ref} className={`snap-row ${r.keep ? '' : 'off'}`} data-testid="snap-row">
                 <label className="snap-keep"><input type="checkbox" checked={r.keep} onChange={(e) => set(r.ref, { keep: e.target.checked })} aria-label={t('snap.keep', { name: r.name })} /></label>
                 <div className="snap-fields">
-                  <input className={`input ${r.check.includes('name') ? 'check' : ''}`} value={r.name} onChange={(e) => set(r.ref, { name: e.target.value })} aria-label={t('snap.name')} />
-                  {r.nameEn !== null && <input className="input small-input" value={r.nameEn ?? ''} placeholder={t('snap.name_en')} onChange={(e) => set(r.ref, { nameEn: e.target.value || null })} aria-label={t('snap.name_en')} />}
+                  <input className={`u-input ${r.check.includes('name') ? 'check' : ''}`} value={r.name} onChange={(e) => set(r.ref, { name: e.target.value })} aria-label={t('snap.name')} />
+                  {r.nameEn !== null && <input className="u-input small-input" value={r.nameEn ?? ''} placeholder={t('snap.name_en')} onChange={(e) => set(r.ref, { nameEn: e.target.value || null })} aria-label={t('snap.name_en')} />}
                   <div className="snap-line2">
                     <label className={`snap-price ${r.check.includes('price') ? 'check' : ''}`}>
                       <span>{r.priceType === 'from' ? t('snap.from') : '₹'}</span>
-                      <input className="input" inputMode="decimal" value={r.price ?? ''} onChange={(e) => set(r.ref, { price: e.target.value === '' ? null : Number(e.target.value.replace(/[^\d.]/g, '')) })} aria-label={t('snap.price')} />
-                      {r.priceType === 'range' && <><span>–</span><input className="input" inputMode="decimal" value={r.priceMax ?? ''} onChange={(e) => set(r.ref, { priceMax: e.target.value === '' ? null : Number(e.target.value.replace(/[^\d.]/g, '')) })} aria-label={t('snap.price_max')} /></>}
+                      <input className="u-input" inputMode="decimal" value={r.price ?? ''} onChange={(e) => set(r.ref, { price: e.target.value === '' ? null : Number(e.target.value.replace(/[^\d.]/g, '')) })} aria-label={t('snap.price')} />
+                      {r.priceType === 'range' && <><span>–</span><input className="u-input" inputMode="decimal" value={r.priceMax ?? ''} onChange={(e) => set(r.ref, { priceMax: e.target.value === '' ? null : Number(e.target.value.replace(/[^\d.]/g, '')) })} aria-label={t('snap.price_max')} /></>}
                       {r.priceType === 'per_hour' && <span>{t('snap.per_hour')}</span>}
                     </label>
                     <label className="snap-mins">
-                      <input className="input" inputMode="numeric" value={r.durationMin} onChange={(e) => set(r.ref, { durationMin: Number(e.target.value.replace(/\D/g, '')) || 0, durationSuggested: false })} aria-label={t('snap.minutes')} />
+                      <input className="u-input" inputMode="numeric" value={r.durationMin} onChange={(e) => set(r.ref, { durationMin: Number(e.target.value.replace(/\D/g, '')) || 0, durationSuggested: false })} aria-label={t('snap.minutes')} />
                       <span>{t('snap.min')}</span>
                       {r.durationSuggested && <em>{t('snap.suggested')}</em>}
                     </label>
@@ -182,8 +182,8 @@ export function SnapPriceList({ onDone, onCancel, currency = 'INR' }: { onDone: 
             ))}
           </ul>
           <div className="snap-actions">
-            <button className="btn primary" disabled={busy || !stage.rows.length} onClick={() => add(false)} data-testid="snap-add-all">{t('snap.add_all')}</button>
-            <button className="btn" disabled={busy || !stage.rows.some((r) => r.keep)} onClick={() => add(true)}>{t('snap.add_selected', { count: stage.rows.filter((r) => r.keep).length })}</button>
+            <button className="u-btn main" disabled={busy || !stage.rows.length} onClick={() => add(false)} data-testid="snap-add-all">{t('snap.add_all')}</button>
+            <button className="u-btn soft" disabled={busy || !stage.rows.some((r) => r.keep)} onClick={() => add(true)}>{t('snap.add_selected', { count: stage.rows.filter((r) => r.keep).length })}</button>
           </div>
         </>
       )}
@@ -191,7 +191,7 @@ export function SnapPriceList({ onDone, onCancel, currency = 'INR' }: { onDone: 
         <div className="snap-done pop" role="status" data-testid="snap-done">
           <div className="snap-stack" aria-hidden><i /><i /><i /></div>
           <b>{t('snap.added', { count: shown })}</b>
-          <button className="btn primary" onClick={() => onDone(stage.count)}>{t('common.continue')}</button>
+          <button className="u-btn main" onClick={() => onDone(stage.count)}>{t('common.continue')}</button>
         </div>
       )}
       {error && <p className="error small">{error}</p>}

@@ -49,34 +49,40 @@ test('Learn Orbit: “Show me” opens the right screen, points at the thing, an
   await salon.patch('/guides', { resetGuides: true });
   await signIn(page, SEED.salon);
   await page.goto('/bridge?view=learn');
-  await expect(page.getByTestId('learn-view')).toContainText('0/8');
+  await expect(page.getByTestId('learn-view')).toContainText('0 of 8 done');
   await expect(page.getByTestId('learn-view')).toContainText('Learn Orbit');
-  await page.getByTestId('guide-qr').getByRole('button', { name: 'Show me' }).click();
+  await page.getByTestId('guide-qr').click();
   await expect(page.getByTestId('qr-kit')).toBeVisible();
   await expect(page.getByTestId('tour-tip')).toContainText('Put a QR on the counter');
   await page.getByTestId('tour-next').click();
   await expect.poll(async () => (await salon.get('/guides')).state.done).toContain('qr');
   await page.goto('/bridge?view=learn');
-  await expect(page.getByTestId('guide-qr').getByLabel('Done')).toBeVisible();
+  await expect(page.getByTestId('guide-qr')).toHaveAttribute('aria-label', /Done/);
 });
 
 test('Grow: invite link to share on WhatsApp; counter QR with the shop’s UPI ID, and the page customers see', async ({ page, browser }) => {
   await signIn(page, SEED.salon);
   await page.goto('/bridge?view=grow');
-  await expect(page.getByTestId('invite-friend')).toContainText('Give a month');
+  await expect(page.getByTestId('invite-friend')).toBeVisible();
+  await page.getByTestId('invite-open').click();
   await expect(page.getByTestId('refer-link')).toHaveValue(/\/r\/[A-Z0-9]{4,}$/);
   await expect(page.getByTestId('refer-whatsapp')).toHaveAttribute('href', /^https:\/\/wa\.me\/\?text=/);
-  const kit = page.getByTestId('qr-kit');
+  await page.getByRole('button', { name: 'Close' }).click();
+  const kit = page.getByRole('dialog');
+  await page.getByTestId('qr-upi-open').click();
   await kit.getByTestId('qr-upi').fill('not a upi');
   await kit.getByRole('button', { name: 'Save' }).click();
   await expect(kit).toContainText('does not look like a UPI ID');
   await kit.getByTestId('qr-upi').fill('glowstudio@okaxis');
   await kit.getByRole('button', { name: 'Save' }).click();
-  await expect(kit).toContainText('Saved. Customers and staff can now pay to this UPI ID.');
+  await expect(page.getByTestId('qr-upi-open')).toContainText('glowstudio@okaxis');
+  await page.getByTestId('qr-print-open').click();
   await kit.getByRole('button', { name: 'Door sticker' }).click();
   await expect(kit.getByTestId('qr-print')).toHaveAttribute('href', '/print/qr?format=sticker');
+  await page.getByRole('button', { name: 'Close' }).click();
 
   // What a customer sees after scanning.
+  await page.getByTestId('invite-open').click();
   const code = (await page.getByTestId('refer-link').inputValue()).split('/r/')[1];
   const customer = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await customer.goto(`/s/glow-studio`);
@@ -96,6 +102,7 @@ test('Grow: invite link to share on WhatsApp; counter QR with the shop’s UPI I
 test('Team: the owner makes a WhatsApp invite link; the person joins and gets their own “My day”', async ({ page, browser }) => {
   await signIn(page, SEED.salon);
   await page.goto('/bridge?view=team');
+  await page.getByTestId('team-new').click();
   await page.getByTestId('team-invite').click();
   const link = await page.getByTestId('team-link').getByRole('textbox').inputValue();
   expect(link).toMatch(/\/join\/[A-Za-z0-9_-]{20,}$/);
@@ -126,7 +133,7 @@ test('Alerts: what to hear about and quiet hours are saved per person', async ({
   await signIn(page, SEED.salon);
   await page.goto('/bridge?view=alerts');
   const view = page.getByTestId('alerts-view');
-  await expect(view).toContainText('Alerts on your phone');
+  await expect(view).toContainText('Quiet hours');
   const bookings = page.getByTestId('alerts-bookings');
   if (!(await bookings.isChecked())) {
     await bookings.check();

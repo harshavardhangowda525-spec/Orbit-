@@ -40,7 +40,7 @@
 .u-top { display: flex; align-items: center; gap: 8px; min-height: 52px; }
 .u-top > div:first-child { flex: 1; min-width: 0; }
 .u-top .u-date { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 19px; color: var(--u-mut); font-weight: 500; }
-.u-top h1, .u-h1 { margin: 0; font-size: 29px; line-height: 34px; letter-spacing: -0.03em; font-weight: 750; color: var(--u-ink); overflow-wrap: anywhere; }
+.u-top h1 { margin: 0; font-size: 29px; line-height: 34px; letter-spacing: -0.03em; font-weight: 750; color: var(--u-ink); overflow-wrap: anywhere; }
 .u-bar { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(44px, auto); align-items: center; gap: 8px; min-height: 44px; }
 .u-bar h1 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 700; letter-spacing: -0.015em; text-align: center; color: var(--u-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .u-round {
@@ -63,7 +63,6 @@
 .u-card { background: var(--u-card); border-radius: 22px; box-shadow: var(--u-card-shadow); color: var(--u-ink); overflow: hidden; margin: 0; }
 .u-card.pad { padding: 16px; }
 .u-card p { margin: 0; font-size: 15px; line-height: 21px; }
-.u-rule { height: 0; border: 0; border-top: 0.5px solid var(--u-line); margin: 0; }
 
 /* ---- rows ---- */
 .u-list { list-style: none; padding: 0; margin: 0; background: var(--u-card); border-radius: 22px; box-shadow: var(--u-card-shadow); color: var(--u-ink); overflow: hidden; }

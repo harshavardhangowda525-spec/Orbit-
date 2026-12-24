@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { Client } from 'pg';
 import { signIn, SEED } from './helpers';
 
@@ -31,12 +31,23 @@ async function holdSomething() {
   }
 }
 
+/** A line of "What your Crew did", opened: its details and "Why?" sit under it. */
+async function openLine(page: Page, name: string, type?: string) {
+  const all = page.getByTestId('feed-all');
+  await expect(page.getByTestId('feed')).toBeVisible();
+  if ((await all.count()) && /See all|सब देखें/.test(await all.innerText())) await all.click();
+  const row = page.getByTestId('feed').locator(type ? `li[data-type="${type}"]` : 'li', { hasText: name }).first();
+  const line = row.locator('.u-row').first();
+  if ((await line.getAttribute('aria-expanded')) !== 'true') await line.click();
+  return row;
+}
+
 test.use({ viewport: { width: 1440, height: 900 } });
 
 test('Why?: one plain sentence from the real reasons, the facts it used, and “Looks good”', async ({ page }) => {
   await signIn(page, SEED.salon);
   // Found by the customer's name, which stays the same in every language.
-  const row = page.getByTestId('feed').locator('li[data-type="handover"]', { hasText: 'Priya' });
+  let row = await openLine(page, 'Priya', 'handover');
   await expect(row).toContainText('Aria passed Priya to you');
   await row.getByTestId('feed-why').click();
   const sheet = page.getByTestId('why-sheet');
@@ -44,27 +55,31 @@ test('Why?: one plain sentence from the real reasons, the facts it used, and “
   await expect(sheet).toContainText('Based on');
   await expect(sheet).toContainText('No approval needed');
   await sheet.getByRole('button', { name: 'Looks good' }).click();
-  await expect(sheet).toContainText('Thanks — noted.');
+  await expect(sheet).toContainText('Thanks, noted.');
   await page.keyboard.press('Escape');
   await expect(sheet).toHaveCount(0);
 
   // A Needs You card explains itself too.
   // (Whichever decision is on top: another test may already have answered Priya's.)
-  await page.locator('.decision').getByTestId('card-why').click();
+  await page.getByTestId('card-why').first().click();
   await expect(page.getByTestId('why-sentence')).toHaveText(/so (Aria asked you before offering Priya a discount|Nudge drafted a reply to Rahul’s review for you to check)\.$/);
   await page.keyboard.press('Escape');
 
   // In Hindi, from the same stored reasons.
-  await page.getByLabel('Language').first().selectOption('hi');
+  await page.goto('/bridge?view=look');
+  await page.getByRole('button', { name: /हिन्दी/ }).click();
+  await page.goto('/bridge');
+  row = await openLine(page, 'Priya', 'handover');
   await row.getByTestId('feed-why').click();
   await expect(page.getByTestId('why-sentence')).toContainText('Aria ने Priya की चैट आपको सौंपी');
   await page.keyboard.press('Escape');
-  await page.getByLabel('भाषा').first().selectOption('en');
+  await page.goto('/bridge?view=look');
+  await page.getByRole('button', { name: /English/ }).click();
 });
 
 test('“Don’t do this again for Lakshmi” switches it off for her, and Safety lists it with a way back', async ({ page }) => {
   await signIn(page, SEED.salon);
-  const row = page.getByTestId('feed').locator('li', { hasText: 'Lakshmi' });
+  const row = await openLine(page, 'Lakshmi');
   await row.getByTestId('feed-why').click();
   await expect(page.getByTestId('why-sentence')).toContainText('so Nudge asked Lakshmi for a review (your “Review requests” rule).');
   await page.getByTestId('why-exception').click();
@@ -78,28 +93,28 @@ test('“Don’t do this again for Lakshmi” switches it off for her, and Safet
   await expect(page).toHaveURL(/view=crew.*highlight=nudge\.review_request/);
   await expect(page.locator('[data-rule="nudge.review_request"]')).toBeVisible();
 
+  await page.goto('/bridge?view=crew&section=safety');
   const safety = page.getByTestId('safety');
   await expect(safety).toContainText('Lakshmi Iyer');
   await safety.getByRole('button', { name: 'Turn back on' }).click();
   await expect(safety).toContainText('None yet.');
 });
 
-test('Undo: the bar counts down above Ask Orbit; Undo cancels it and nothing is sent', async ({ page }) => {
+test('Undo: the bar counts down at the bottom of the screen; Undo cancels it and nothing is sent', async ({ page }) => {
   const held = await holdSomething();
   try {
     await signIn(page, SEED.salon);
     const bar = page.getByTestId('undo-bar');
     await expect(bar).toContainText('Orbit is sending your message to 38 customers');
-    // It sits just above Ask Orbit (the round button on a phone, the bar on a desktop).
     const barBox = (await bar.boundingBox())!;
-    const cmdBox = (await page.locator('[data-testid="ask-orbit"]:visible, [data-testid="command-bar"]:visible').first().boundingBox())!;
-    expect(barBox.y + barBox.height).toBeLessThanOrEqual(cmdBox.y + 4);
+    expect(barBox.y).toBeGreaterThan(600);
+    expect(barBox.y + barBox.height).toBeLessThanOrEqual(900);
     await bar.getByTestId('undo').click();
     await expect(bar).toContainText('Cancelled. Nothing was sent.');
     await expect(bar.getByRole('button', { name: 'Edit and send again' })).toBeVisible();
     expect(await held.status()).toBe('cancelled');
     await bar.getByRole('button', { name: 'Edit and send again' }).click();
-    await expect(page.locator('.cmd input').first()).toHaveValue('Hi {{name}}, open till 10 tonight!');
+    await expect(page.locator('.u-ask input').first()).toHaveValue('Hi {{name}}, open till 10 tonight!');
   } finally {
     await held.end();
   }

@@ -117,6 +117,10 @@ function Invoices() {
   );
 }
 
+interface SentResult { url: string; delivered: boolean; channel?: string }
+/** "Save and send" opens the invoice's own page: how the sending went is shown there. */
+let justSent: (SentResult & { id: string }) | null = null;
+
 function InvoicePage({ id }: { id: string }) {
   const { t, money, lang } = useI18n();
   const { back } = useBridgeNav();
@@ -130,16 +134,22 @@ function InvoicePage({ id }: { id: string }) {
   useEffect(() => {
     api<Invoice>(`/ledger/invoices/${id}`).then(setInv).catch((e) => setMsg({ ok: false, text: (e as ApiError).message }));
   }, [id]);
+  const sent = (r: SentResult) => {
+    setLink(r.url);
+    setMsg(r.delivered ? { ok: true, text: t('money.sent_on', { channel: t(`channel.${r.channel}`) }) } : { ok: false, text: t('money.not_sent') });
+  };
+  useEffect(() => {
+    if (justSent?.id === id) sent(justSent);
+    justSent = null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
   const act = async (path: string, body?: object) => {
     setBusy(true);
     setMsg(null);
     try {
       const r = await api<any>(`/ledger/invoices/${id}/${path}`, { body: body ?? {} });
       setInv(r);
-      if (path === 'send') {
-        setLink(r.url);
-        setMsg(r.delivered ? { ok: true, text: t('money.sent_on', { channel: t(`channel.${r.channel}`) }) } : { ok: false, text: t('money.not_sent') });
-      }
+      if (path === 'send') sent(r);
     } catch (e) {
       setMsg({ ok: false, text: (e as ApiError).message });
     } finally {
@@ -249,7 +259,7 @@ function InvoiceForm({ profile, onDone }: { profile: Profile; onDone: (id: strin
           lines: lines.filter((l) => l.description.trim()).map((l) => ({ description: l.description, qty: Number(l.qty) || 1, unitPrice: Number(l.unitPrice) || 0, taxRate: profile.gstin ? l.taxRate : 0 })),
         },
       });
-      if (send) await api(`/ledger/invoices/${inv.id}/send`, { body: {} });
+      if (send) justSent = { ...(await api<SentResult>(`/ledger/invoices/${inv.id}/send`, { body: {} })), id: inv.id };
       onDone(inv.id);
     } catch (e) {
       setErr((e as ApiError).message);

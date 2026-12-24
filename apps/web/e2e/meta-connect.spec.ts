@@ -18,11 +18,11 @@ test.describe('One-click WhatsApp on a phone', () => {
     // The upgrade celebration is not what this test is about.
     psql(`UPDATE plan_changes SET seen_at = now() WHERE business_id = (SELECT id FROM businesses WHERE slug = 'glow-studio')`);
   });
-  test.afterAll(() => psql(`UPDATE businesses SET plan_id = (SELECT id FROM plans WHERE code = 'free') WHERE slug = 'glow-studio'`));
+  test.afterAll(() => psql(`UPDATE businesses SET plan_id = (SELECT id FROM plans WHERE code = 'plus') WHERE slug = 'glow-studio'`));
 
   const connectWhatsApp = async (page: import('@playwright/test').Page) => {
     await page.goto('/bridge?view=powers');
-    await page.locator('[data-power="whatsapp"] button.primary').click();
+    await page.locator('[data-power="whatsapp"]').getByRole('button', { name: /Connect/ }).click();
   };
 
   test('goes to Meta\'s sign-in page and comes back to Orbit', async ({ page }) => {

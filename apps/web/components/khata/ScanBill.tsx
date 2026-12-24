@@ -6,6 +6,7 @@ import { api, apiUpload, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { preparePhotos } from '@/lib/photos';
 import { PhotoButtons, Scanning } from '@/components/snap/SnapPriceList';
+import { Seg } from '@/components/ui/Ui';
 import '@/components/snap/snap.css';
 import './khata.css';
 
@@ -89,7 +90,7 @@ export function ScanBill({ onDone, manual = false, currency = 'INR', month }: { 
         <>
           <p className="muted small" style={{ margin: 0 }}>{t('khata.scan.sub')}</p>
           <PhotoButtons onFiles={read} snapLabel={t('khata.scan.snap')} uploadLabel={t('snap.upload')} />
-          <button className="link-btn small" onClick={() => setStage({ s: 'review', r: { snapId: '', problem: null }, d: blank(), auto: false })}>{t('khata.scan.type')}</button>
+          <button className="u-btn text" onClick={() => setStage({ s: 'review', r: { snapId: '', problem: null }, d: blank(), auto: false })}>{t('khata.scan.type')}</button>
         </>
       )}
       {stage.s === 'reading' && <Scanning preview={stage.preview} label={t('khata.scan.reading')} />}
@@ -98,7 +99,7 @@ export function ScanBill({ onDone, manual = false, currency = 'INR', month }: { 
           <p role="alert"><b>{t(`snap.problem.${stage.problem}`)}</b></p>
           {stage.problem === 'unreadable' && <p className="small muted">{t('snap.tips')}</p>}
           <PhotoButtons onFiles={read} snapLabel={t('snap.retake')} uploadLabel={t('snap.upload')} />
-          <button className="link-btn small" onClick={() => setStage({ s: 'review', r: { snapId: '', problem: null }, d: blank(), auto: false })}>{t('khata.scan.type')}</button>
+          <button className="u-btn text" onClick={() => setStage({ s: 'review', r: { snapId: '', problem: null }, d: blank(), auto: false })}>{t('khata.scan.type')}</button>
         </>
       )}
       {stage.s === 'review' && (
@@ -106,18 +107,18 @@ export function ScanBill({ onDone, manual = false, currency = 'INR', month }: { 
           <div className="bill-hero">
             <label className={`bill-amount ${chk('total')}`}>
               <span>₹</span>
-              <input className="input" inputMode="decimal" value={stage.d.total || ''} onChange={(e) => set({ total: num(e.target.value) ?? 0 })} aria-label={t('khata.bill.amount')} required data-testid="bill-total" />
+              <input className="u-input" inputMode="decimal" value={stage.d.total || ''} onChange={(e) => set({ total: num(e.target.value) ?? 0 })} aria-label={t('khata.bill.amount')} required data-testid="bill-total" />
             </label>
-            <input className={`input bill-vendor ${chk('vendorName')}`} value={stage.d.vendorName} placeholder={t('khata.bill.vendor')} onChange={(e) => set({ vendorName: e.target.value })} aria-label={t('khata.bill.vendor')} required data-testid="bill-vendor" />
+            <input className={`u-input bill-vendor ${chk('vendorName')}`} value={stage.d.vendorName} placeholder={t('khata.bill.vendor')} onChange={(e) => set({ vendorName: e.target.value })} aria-label={t('khata.bill.vendor')} required data-testid="bill-vendor" />
             <div className="bill-row">
-              <input className={`input ${chk('billDate')}`} type="date" value={stage.d.billDate} onChange={(e) => set({ billDate: e.target.value })} aria-label={t('khata.bill.date')} required />
-              <select className="input" value={stage.d.category} onChange={(e) => set({ category: e.target.value, categorySource: 'guess' })} aria-label={t('khata.bill.category')} data-testid="bill-category">
+              <input className={`u-input ${chk('billDate')}`} type="date" value={stage.d.billDate} onChange={(e) => set({ billDate: e.target.value })} aria-label={t('khata.bill.date')} required />
+              <select className="u-input" value={stage.d.category} onChange={(e) => set({ category: e.target.value, categorySource: 'guess' })} aria-label={t('khata.bill.category')} data-testid="bill-category">
                 {EXPENSE_CATEGORIES.map((c) => <option key={c} value={c}>{t(`khata.cat.${c}`)}</option>)}
               </select>
             </div>
             <label className="bill-month">
               <span>{t('khata.bill.month')}</span>
-              <input className="input" type="month" value={booksMonth} onChange={(e) => e.target.value && setBooksMonth(e.target.value)} required data-testid="bill-month" />
+              <input className="u-input" type="month" value={booksMonth} onChange={(e) => e.target.value && setBooksMonth(e.target.value)} required data-testid="bill-month" />
             </label>
             {stage.d.categorySource === 'vendor' && <small className="muted">{t('khata.bill.learned', { vendor: stage.d.vendorName })}</small>}
             {stage.d.check.length > 0 && <span className="snap-check">{t('snap.please_check')}</span>}
@@ -125,11 +126,11 @@ export function ScanBill({ onDone, manual = false, currency = 'INR', month }: { 
           <details className="bill-more">
             <summary>{t('khata.bill.more')}</summary>
             <div className="bill-grid">
-              <label><span>{t('khata.bill.number')}</span><input className={`input ${chk('billNumber')}`} value={stage.d.billNumber ?? ''} onChange={(e) => set({ billNumber: e.target.value || null })} /></label>
-              <label><span>GSTIN</span><input className={`input ${chk('gstin')}`} value={stage.d.gstin ?? ''} onChange={(e) => set({ gstin: e.target.value.toUpperCase() || null })} /></label>
-              <label><span>{t('khata.bill.subtotal')}</span><input className="input" inputMode="decimal" value={stage.d.subtotal ?? ''} onChange={(e) => set({ subtotal: num(e.target.value) })} /></label>
+              <label><span>{t('khata.bill.number')}</span><input className={`u-input ${chk('billNumber')}`} value={stage.d.billNumber ?? ''} onChange={(e) => set({ billNumber: e.target.value || null })} /></label>
+              <label><span>GSTIN</span><input className={`u-input ${chk('gstin')}`} value={stage.d.gstin ?? ''} onChange={(e) => set({ gstin: e.target.value.toUpperCase() || null })} /></label>
+              <label><span>{t('khata.bill.subtotal')}</span><input className="u-input" inputMode="decimal" value={stage.d.subtotal ?? ''} onChange={(e) => set({ subtotal: num(e.target.value) })} /></label>
               {(['cgst', 'sgst', 'igst', 'cess'] as const).map((k) => (
-                <label key={k}><span>{k.toUpperCase()}</span><input className={`input ${chk('tax')}`} inputMode="decimal" value={stage.d.tax[k] ?? ''} onChange={(e) => set({ tax: { ...stage.d.tax, [k]: num(e.target.value) } })} /></label>
+                <label key={k}><span>{k.toUpperCase()}</span><input className={`u-input ${chk('tax')}`} inputMode="decimal" value={stage.d.tax[k] ?? ''} onChange={(e) => set({ tax: { ...stage.d.tax, [k]: num(e.target.value) } })} /></label>
               ))}
             </div>
           </details>
@@ -144,15 +145,15 @@ export function ScanBill({ onDone, manual = false, currency = 'INR', month }: { 
               <b>{t('khata.bill.duplicate')}</b>
               <span className="small">{[dup.vendorName, dup.billNumber, dup.billDate, money(dup.total, currency)].filter(Boolean).join(', ')}</span>
               <div className="snap-actions">
-                <button type="button" className="btn" disabled={busy} onClick={() => save(true)}>{t('khata.bill.save_anyway')}</button>
-                <button type="button" className="btn" onClick={() => onDone()}>{t('khata.bill.dont_save')}</button>
+                <button type="button" className="u-btn soft" disabled={busy} onClick={() => save(true)}>{t('khata.bill.save_anyway')}</button>
+                <button type="button" className="u-btn soft" onClick={() => onDone()}>{t('khata.bill.dont_save')}</button>
               </div>
             </div>
           )}
           {!dup && (
             <div className="snap-actions">
-              <button className="btn primary" disabled={busy || !stage.d.vendorName || !(stage.d.total > 0)} data-testid="bill-save">{t('khata.bill.save')}</button>
-              <button type="button" className="btn" onClick={() => onDone()}>{t('common.cancel')}</button>
+              <button className="u-btn main" disabled={busy || !stage.d.vendorName || !(stage.d.total > 0)} data-testid="bill-save">{t('khata.bill.save')}</button>
+              <button type="button" className="u-btn soft" onClick={() => onDone()}>{t('common.cancel')}</button>
             </div>
           )}
         </form>
@@ -162,8 +163,8 @@ export function ScanBill({ onDone, manual = false, currency = 'INR', month }: { 
           <b>{stage.auto ? t('khata.bill.saved_auto', { amount: money(stage.amount, currency) }) : t('khata.bill.saved', { amount: money(stage.amount, currency) })}</b>
           <span className="small" data-testid="bill-saved-month">{t('khata.bill.added_to', { month: `~mo:${stage.booksMonth}` })}</span>
           <div className="snap-actions">
-            <button className="btn primary" onClick={() => onDone(stage.booksMonth)}>{t('common.continue')}</button>
-            <button className="btn" onClick={() => undo(stage.versionId)}>{t('held.undo')}</button>
+            <button className="u-btn main" onClick={() => onDone(stage.booksMonth)}>{t('common.continue')}</button>
+            <button className="u-btn soft" onClick={() => undo(stage.versionId)}>{t('held.undo')}</button>
           </div>
         </div>
       )}
@@ -219,28 +220,26 @@ export function AddSale({ onDone, currency = 'INR' }: { onDone: () => void; curr
       <section className="u-stack snap-done pop" role="status" data-testid="sale-saved">
         <b>{t('khata.sale.saved', { amount: money(saved.amount, currency) })}</b>
         <div className="snap-actions">
-          <button className="btn primary" onClick={onDone}>{t('common.continue')}</button>
-          <button className="btn" onClick={async () => { await api(`/trust/changes/${saved.versionId}/undo`, { method: 'POST' }).catch(() => undefined); onDone(); }}>{t('held.undo')}</button>
+          <button className="u-btn main" onClick={onDone}>{t('common.continue')}</button>
+          <button className="u-btn soft" onClick={async () => { await api(`/trust/changes/${saved.versionId}/undo`, { method: 'POST' }).catch(() => undefined); onDone(); }}>{t('held.undo')}</button>
         </div>
       </section>
     );
   }
   return (
     <form className="u-stack khata-sale" onSubmit={save} data-testid="add-sale">
-      <label className="bill-amount"><span>₹</span><input className="input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="8,500" aria-label={t('khata.bill.amount')} required autoFocus data-testid="sale-amount" /></label>
-      <div className="seg">
-        {(['cash', 'upi', 'card', 'other'] as const).map((m) => <button key={m} type="button" className="chip" aria-pressed={mode === m} onClick={() => setMode(m)}>{t(`khata.mode.${m}`)}</button>)}
-      </div>
+      <label className="bill-amount"><span>₹</span><input className="u-input" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="8,500" aria-label={t('khata.bill.amount')} required autoFocus data-testid="sale-amount" /></label>
+      <Seg label={t('khata.sale.how')} value={mode} onChange={setMode} items={(['cash', 'upi', 'card', 'other'] as const).map((m) => ({ k: m, label: t(`khata.mode.${m}`) }))} />
       <div className="bill-row">
-        <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t('khata.bill.date')} />
-        <input className="input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('khata.sale.note')} aria-label={t('khata.sale.note')} />
+        <input className="u-input" type="date" value={date} onChange={(e) => setDate(e.target.value)} aria-label={t('khata.bill.date')} />
+        <input className="u-input" value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('khata.sale.note')} aria-label={t('khata.sale.note')} />
       </div>
-      {reading ? <Scanning preview={null} label={t('khata.sale.reading')} /> : <PhotoButtons onFiles={readShot} snapLabel={t('khata.sale.screenshot')} uploadLabel={t('snap.upload')} />}
       <div className="snap-actions">
-        <button className="btn primary" disabled={!amount}>{t('khata.bill.save')}</button>
-        <button type="button" className="btn" onClick={onDone}>{t('common.cancel')}</button>
+        <button className="u-btn main" disabled={!amount}>{t('khata.bill.save')}</button>
+        <button type="button" className="u-btn soft" onClick={onDone}>{t('common.cancel')}</button>
       </div>
       {error && <p className="error small">{error}</p>}
+      {reading ? <Scanning preview={null} label={t('khata.sale.reading')} /> : <PhotoButtons onFiles={readShot} snapLabel={t('khata.sale.screenshot')} uploadLabel={t('snap.upload')} quiet />}
     </form>
   );
 }

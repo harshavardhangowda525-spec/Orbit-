@@ -143,7 +143,7 @@ function Bridge({ initialView }: { initialView?: View }) {
   const go = useCallback((r: Route, how: { replace?: boolean; menu?: boolean } = {}) => {
     setRoute(r);
     const tab = (PHONE_TABS as readonly string[]).includes(r.view) && !r.section && !r.id && !r.agent;
-    if (tab || how.replace) window.history.replaceState(how.menu ? { orbitSub: true, orbitMenu: true } : null, '', routeUrl(r));
+    if (tab || how.replace) window.history.replaceState(how.menu ? { orbitSub: true, orbitMenu: true } : tab ? null : window.history.state, '', routeUrl(r));
     else window.history.pushState({ orbitSub: true }, '', routeUrl(r));
     if (!tab) window.scrollTo(0, 0);
   }, []);
@@ -155,7 +155,10 @@ function Bridge({ initialView }: { initialView?: View }) {
       if (st.orbitMenu && window.innerWidth < 1024) setTimeout(openMoreSheet, 60);
       return;
     }
-    go(route.section || route.id || route.agent ? { view: route.view } : { view: 'today' }, { replace: true });
+    // Opened from a link, with nothing behind it: go up one level.
+    const up: Route = route.view === 'money' && ['invoice', 'new-invoice', 'gst', 'deposits'].includes(route.section ?? '') ? { view: 'money', section: 'invoices' }
+      : route.section || route.id || route.agent ? { view: route.view } : { view: 'today' };
+    go(up, { replace: true });
   }, [go, route]);
   const selectView = useCallback((v: View) => go({ view: v }), [go]);
 
@@ -367,7 +370,7 @@ function Bridge({ initialView }: { initialView?: View }) {
       <MaintenanceBanner />
       {me?.impersonation && !framed && (
         <p className="u-strip" style={{ margin: '0 0 12px' }}>
-          <span>{t('bridge.impersonating')}</span>
+          <span>{t('bridge.impersonating', { business: data?.business.name ?? '' })}</span>
           <button className="u-link tap" style={{ paddingRight: 8 }} onClick={() => {
             const admin = sessionStorage.getItem('orbit.admin.token');
             session.setToken(admin || null);

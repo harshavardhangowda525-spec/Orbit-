@@ -8,7 +8,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 test('Snap your price list: review shows what was read, nothing is saved until Add, then the services appear', async ({ page }) => {
   await signIn(page, SEED.salon);
-  await page.goto('/bridge?view=details');
+  await page.goto('/bridge?view=details&section=services');
   await page.getByTestId('details-snap').click();
   await page.getByTestId('snap-input-file').setInputFiles(PHOTO);
   await expect(page.getByTestId('snap-row')).toHaveCount(4);
@@ -22,7 +22,7 @@ test('Snap your price list: review shows what was read, nothing is saved until A
   await expect(page.getByTestId('snap-done')).toContainText(/services? added/);
   await page.getByTestId('snap-done').getByRole('button', { name: 'Continue' }).click();
   await expect(page.getByTestId('services-card')).toContainText('Hair spa');
-  await expect(page.getByTestId('services-card')).toContainText('from ₹ ₹800');
+  await expect(page.getByTestId('services-card')).toContainText('from ₹800');
 });
 
 test('Scan a bill from The Bridge: one review card, Save, Undo; then it is in the books', async ({ page }) => {
@@ -51,7 +51,8 @@ test('Scan a bill from The Bridge: one review card, Save, Undo; then it is in th
   await page.getByTestId('bill-saved').getByRole('button', { name: 'Continue' }).click();
   const row = page.locator('.bill-item', { hasText: '₹3,450' });
   await expect(row).toContainText('BESCOM');
-  await row.getByRole('button', { name: 'Why?' }).click();
+  await row.click();
+  await page.getByTestId('bill').getByRole('button', { name: 'Why?' }).click();
   await expect(page.getByTestId('why-sentence')).toContainText('Khata saved the ₹3,450 bill from BESCOM');
 });
 
@@ -59,7 +60,7 @@ test('Add sale: the cash line goes up by exactly the sale', async ({ page }) => 
   await signIn(page, SEED.salon);
   await page.goto('/bridge?view=money');
   // Only this test logs sales, so the cash line is safe to compare while other tests add bills.
-  const cash = page.locator('.books-bars li', { hasText: 'Cash and other sales' }).locator('b');
+  const cash = page.locator('.mn-came li', { hasText: 'Cash and other sales' }).locator('b');
   await expect(cash).toContainText('₹');
   const amount = async () => Number((await cash.innerText()).replace(/[^\d]/g, ''));
   const before = await amount();

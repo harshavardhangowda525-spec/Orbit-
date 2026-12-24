@@ -75,12 +75,6 @@ button.why-fact:hover { background: rgba(169, 155, 255, 0.14); }
 
 /* ---- Crew → Safety ---- */
 .safety { display: flex; flex-direction: column; gap: 14px; }
-.safety-holds { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.safety-holds label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; }
-.safety-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.safety-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); font-size: 14px; }
-.safety-list li small { display: block; color: var(--muted); font-size: 12px; }
-.safety-toggles { display: flex; flex-wrap: wrap; gap: 8px; }
 .highlight-flash { animation: flash 1.6s ease 2; border-radius: 16px; }
 @keyframes flash { 0%, 100% { box-shadow: 0 0 0 0 rgba(169, 155, 255, 0); } 50% { box-shadow: 0 0 0 4px rgba(169, 155, 255, 0.55); } }
 
@@ -92,7 +86,6 @@ button.why-fact:hover { background: rgba(169, 155, 255, 0.14); }
 
 /* Feed rows: "Why?" sits in the row's bottom-right corner. */
 .feed2 li > .feed-why { position: absolute; right: 10px; bottom: 8px; z-index: 2; }
-.feed2 li > .rowbtn { padding-right: 56px; }
 
 /* The space theme puts its direct children in the flow; these two float above everything. */
 .space-theme > div.undo-stack, .space-theme > div.why-sheet { position: fixed; }

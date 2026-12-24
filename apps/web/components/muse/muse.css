@@ -9,7 +9,7 @@
 .mu-hero-top { display: flex; align-items: center; gap: 12px; }
 .mu-hero-top b { display: block; font-size: 18px; line-height: 24px; font-weight: 700; }
 .mu-hero-top small { display: block; font-size: 15px; line-height: 20px; color: #d9f0ef; }
-.space-theme.space-theme .mu-hero .u-btn { margin-top: 14px; background: #fff; color: #075a56; }
+.space-theme.space-theme .mu-hero .u-btn.u-btn.u-btn { margin-top: 14px; background: #fff; color: #075a56; }
 .mu-date { width: 34px; flex: none; text-align: center; }
 .mu-date small { display: block; font-size: 13px; line-height: 16px; color: var(--u-mut); }
 .mu-date b { display: block; font-size: 20px; line-height: 24px; font-weight: 700; }

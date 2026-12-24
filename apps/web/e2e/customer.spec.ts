@@ -15,22 +15,22 @@ test('a customer asks a question in the chat and gets the answer from the knowle
 
 test('a customer books a real free slot from the public page', async ({ page }) => {
   await page.goto('/glow-studio');
-  await page.getByRole('button', { name: /Book now/ }).click();
+  await page.getByTestId('shop-book').click();
   const flow = page.getByTestId('booking');
   await flow.getByRole('button', { name: /^Haircut/ }).click();
-  await flow.getByRole('button', { name: 'Anyone available' }).click();
-  // A later day, so the slot is never inside the 2-hour "no changes" window.
-  await flow.locator('.day-tabs .chip').nth(1).click();
-  await flow.locator('.slot-grid .btn').last().click();
+  // Nobody has to be picked; a later day, so the slot is never inside the 2-hour "no changes" window.
+  await flow.getByTestId('day').nth(1).click();
+  await flow.getByTestId('slot').last().click();
+  await flow.getByRole('button', { name: 'Continue' }).click();
   await flow.getByLabel('Your name').fill('Rekha');
   await flow.getByLabel('Mobile number').fill(`98${String(Date.now()).slice(-8)}`);
   await flow.getByRole('button', { name: 'Confirm booking' }).click();
-  await expect(flow).toContainText('You are booked!');
-  // The manage link lets the customer cancel.
-  await flow.getByRole('link', { name: 'Change or cancel' }).click();
+  await expect(flow).toContainText('You’re booked, Rekha');
+  // The manage link lets the customer cancel, after asking once.
+  await flow.getByRole('link', { name: 'Change it' }).click();
   await expect(page.getByTestId('manage')).toContainText('Haircut');
-  page.once('dialog', (d) => d.accept());
-  await page.getByRole('button', { name: 'Cancel booking' }).click();
+  await page.getByRole('button', { name: 'Cancel this booking' }).click();
+  await page.getByTestId('cancel-sheet').getByRole('button', { name: 'Cancel booking' }).click();
   await expect(page.getByText('Your booking is cancelled.')).toBeVisible();
 });
 

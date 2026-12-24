@@ -1,6 +1,5 @@
 /* Snap (price lists, bills): big camera button, scanning light, review cards. Uses the app's tokens. */
-.snap-buttons { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.snap-big { width: 100%; min-height: 64px; font-size: 17px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-radius: 18px; }
+.snap-buttons { display: flex; flex-direction: column; gap: 4px; }
 
 .snap-scan { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0; }
 .snap-scan p { margin: 0; font-weight: 700; }
@@ -20,15 +19,15 @@
 .snap-keep { padding-top: 10px; }
 .snap-keep input { width: 20px; height: 20px; }
 .snap-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.snap-fields .input { min-height: 40px; }
+.snap-fields .u-input { min-height: 40px; }
 .snap-fields .small-input { font-size: 13px; min-height: 34px; }
 .snap-line2 { display: flex; gap: 8px; flex-wrap: wrap; }
 .snap-price, .snap-mins { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
-.snap-price .input { width: 96px; }
-.snap-mins .input { width: 64px; }
+.snap-price .u-input { width: 96px; }
+.snap-mins .u-input { width: 64px; }
 .snap-mins em { font-style: normal; font-size: 11px; font-weight: 700; color: var(--muted); padding: 2px 6px; border-radius: 999px; background: rgba(169, 155, 255, 0.18); }
 /* Low confidence: soft amber with "Please check". */
-.input.check, .snap-price.check .input { border-color: #f5b74a !important; background: rgba(255, 200, 87, 0.14) !important; }
+.u-input.check, .snap-price.check .u-input { border-color: #f5b74a !important; background: rgba(255, 200, 87, 0.14) !important; }
 .snap-check { font-size: 12px; font-weight: 700; color: #b57a00; }
 @media (prefers-color-scheme: dark) { .snap-check { color: #ffc857; } }
 .space-theme .snap-check { color: #ffc857; }
@@ -36,7 +35,7 @@
 .snap-dup span { flex-basis: 100%; }
 .snap-dup .chip[aria-pressed='true'] { background: var(--primary); color: #fff; border-color: var(--primary); }
 .snap-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-.snap-actions .btn { flex: 1 1 160px; }
+.snap-actions .u-btn { flex: 1 1 160px; }
 
 .snap-done { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 12px 0; }
 .snap-done b { font-size: 20px; font-variant-numeric: tabular-nums; }
@@ -53,6 +52,3 @@
 }
 
 /* The big "Snap your price list" call to action (onboarding, Details). */
-.snap-cta { display: flex; align-items: center; gap: 12px; text-align: left; padding: 14px 16px; min-height: 68px; border-radius: 18px; border: 1.5px dashed var(--primary); background: rgba(91, 76, 224, 0.08); }
-.snap-cta span { display: flex; flex-direction: column; }
-.snap-cta small { font-size: 12px; font-weight: 600; color: var(--muted); }

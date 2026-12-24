@@ -7,7 +7,7 @@ import { SEED, signIn } from './helpers';
  */
 test('a tapped theme spreads in at once, even when saving is slow', async ({ page }) => {
   await signIn(page, SEED.gym); // not the salon: other tests change its theme in parallel
-  await page.goto('/bridge?view=details');
+  await page.goto('/bridge?view=look');
   const panel = page.getByTestId('appearance-panel');
   await expect(panel).toBeVisible();
 
@@ -28,7 +28,7 @@ test('a tapped theme spreads in at once, even when saving is slow', async ({ pag
   await page.screenshot({ path: test.info().outputPath('mid-wipe.png') });
 
   // The toast confirms once the save lands, and the theme stays.
-  await expect(page.getByText(/Theme set|theme/i).first()).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/ is on$/).first()).toBeVisible({ timeout: 10_000 });
   await page.waitForTimeout(500);
   await expect(shell).toHaveAttribute('data-theme', target);
 

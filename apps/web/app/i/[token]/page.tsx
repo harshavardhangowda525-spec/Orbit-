@@ -57,7 +57,7 @@ export default function PublicInvoice() {
         <p className="op-small">{t('inv.powered')}</p>
       </OpenPage>
       <div className="inv-page" aria-hidden>
-      <article className="inv-sheet">
+      <article className="inv-sheet" data-testid="invoice-paper">
         <header className="inv-head">
           <div>
             <h1>{inv.seller?.legalName || inv.seller?.name}</h1>

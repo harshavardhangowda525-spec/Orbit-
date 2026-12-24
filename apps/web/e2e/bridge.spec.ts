@@ -36,22 +36,22 @@ test('The Bridge renders seeded data on a mid-range phone in under 2 seconds', a
   await expect(page.locator('.tiles.phone [data-testid="tile-need-you"]')).toContainText('1');
 
   // Language switch re-renders everything.
-  // On a phone the language picker lives in the sheet behind the owner's avatar.
-  await page.getByTestId('me-button').first().click();
-  const sheet = page.locator('.more-sheet');
-  await sheet.getByLabel('Language').selectOption('kn');
+  // The language lives on its own page, "Look and language".
+  await page.goto('/bridge?view=look');
+  await page.getByRole('button', { name: /ಕನ್ನಡ/ }).click();
+  await expect(page.getByRole('button', { name: /हिन्दी/ })).toBeVisible();
+  await page.goto('/bridge');
   await expect(page.getByText('ನಿಮ್ಮ ಅಗತ್ಯವಿದೆ')).toBeVisible();
-  await sheet.getByLabel('ಭಾಷೆ').selectOption('hi');
-  await expect(page.getByText('आपकी ज़रूरत है')).toBeVisible();
-  await sheet.getByLabel('भाषा').selectOption('en');
-  await page.keyboard.press('Escape');
-  await expect(sheet).toHaveCount(0);
+  await page.goto('/bridge?view=look');
+  await page.getByRole('button', { name: /English/ }).click();
+  await page.goto('/bridge');
+  await expect(page.getByTestId('pulse')).toBeVisible();
 
   // Tapping an agent in the orbit opens it in the Crew view.
   // Agents keep orbiting (never "stable" for Playwright), so tap without waiting for stillness.
   await page.getByRole('button', { name: /^Vox:/ }).click({ force: true });
-  await expect(page.locator('[data-agent="vox"]')).toContainText('Not on your plan');
-  await expect(page.locator('[data-agent="aria"]')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Vox', level: 1 })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Unlock on Pro' })).toBeVisible();
 });
 
 test('new activity arrives live over WebSocket without reloading', async ({ page, request }) => {
@@ -70,35 +70,25 @@ test('new activity arrives live over WebSocket without reloading', async ({ page
   await expect(page.getByTestId('feed')).toContainText('Live was booked for Haircut', { timeout: 5000 });
 });
 
-test('desktop: key numbers on top, three columns, Ask Orbit docked at the bottom, only the Crew feed scrolls', async ({ browser }) => {
+test('desktop: decisions beside the day at a glance, Ask Orbit on top, nothing wider than the screen', async ({ browser }) => {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'en-IN', timezoneId: 'Asia/Kolkata' });
   const page = await ctx.newPage();
   await signIn(page, SEED.salon);
   await expect(page.getByTestId('pulse')).toBeVisible();
-  const hero = await page.getByTestId('pulse').boundingBox();
-  const needs = await page.getByTestId('needs-you').boundingBox();
-  const feed = await page.getByTestId('feed').boundingBox();
-  expect(hero!.x).toBeLessThan(needs!.x);
-  expect(needs!.x).toBeLessThan(feed!.x);
-  // The day's key numbers sit in one row above the columns.
-  const kpi = page.getByTestId('kpi-strip');
-  await expect(kpi.getByTestId('tile-need-you')).toBeVisible();
-  await expect(kpi.getByTestId('kpi-earned')).toBeVisible();
-  expect((await kpi.boundingBox())!.y).toBeLessThan(hero!.y);
-  await expect(page.locator('.tiles.phone')).toBeHidden();
-  // Ask Orbit is docked at the bottom of the screen.
+  const hero = (await page.getByTestId('pulse').boundingBox())!;
+  const needs = (await page.getByTestId('needs-you').boundingBox())!;
+  const tiles = (await page.getByTestId('tiles').boundingBox())!;
+  const nav = (await page.getByTestId('app-nav').boundingBox())!;
+  // Side menu, then what needs the owner, then the Pulse with the day's numbers under it.
+  expect(nav.x + nav.width).toBeLessThan(needs.x);
+  expect(needs.x + needs.width).toBeLessThan(hero.x);
+  expect(tiles.y).toBeGreaterThanOrEqual(hero.y + hero.height);
+  expect(tiles.y + tiles.height).toBeLessThan(900);
+  // Ask Orbit is at the top of every page.
   const bar = (await page.getByTestId('command-bar').boundingBox())!;
-  expect(bar.y + bar.height).toBeGreaterThan(900 - 40);
-  // The page itself does not scroll; the Crew feed does.
-  const sizes = await page.evaluate(() => {
-    const feed = document.querySelector('.feed-col') as HTMLElement;
-    return { page: document.documentElement.scrollHeight, feedScroll: feed.scrollHeight > feed.clientHeight, feedOverflow: getComputedStyle(feed).overflowY, mid: getComputedStyle(document.querySelector('.mid-col')!).overflowY };
-  });
-  expect(sizes.page).toBeLessThanOrEqual(900);
-  expect(sizes.feedOverflow).toBe('auto');
-  expect(sizes.feedScroll).toBe(true);
-  expect(sizes.mid).toBe('auto');
-  // "/" jumps to the bar.
+  expect(bar.y + bar.height).toBeLessThan(hero.y + 1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440);
+  // "/" jumps to it.
   await page.keyboard.press('/');
   await expect(page.getByTestId('command-bar').locator('input')).toBeFocused();
   await ctx.close();
@@ -112,11 +102,11 @@ test('asking Orbit shows each step, opens the screen, and answers', async ({ pag
   await bar.getByRole('textbox').fill('show my customers');
   await bar.getByRole('button', { name: 'Send' }).click();
   const reply = page.locator('[data-testid="orbit-reply"]:visible');
-  await expect(reply).toContainText('Opening People');
+  await expect(reply).toContainText('Opening Customers');
   await expect(reply).toContainText('Looking up customers');
   await expect(reply).toContainText('Here are your customers');
   // Orbit switched the screen in front of the owner, and the answer stayed on screen.
-  await expect(page.getByRole('heading', { name: 'People' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Customers' })).toBeVisible();
 });
 
 /**

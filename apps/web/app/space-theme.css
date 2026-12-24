@@ -38,23 +38,16 @@ body:has(.space-theme.sky-dark) { background: #05040f; }
 /* Liquid glass: the big surfaces get real blur plus a light catch on the top edge. */
 .space-theme.sky-dark .card,
 .space-theme.sky-dark .decision,
-.space-theme.sky-dark .hero-card,
 .space-theme.sky-dark .earn,
 .space-theme.sky-dark .briefing,
-.space-theme.sky-dark .crew-card2,
 .space-theme.sky-dark .clear,
 .space-theme.sky-dark .cmd form,
-.space-theme.sky-dark .switcher,
 .space-theme.sky-dark .notes {
   background: var(--glass);
   -webkit-backdrop-filter: blur(20px) saturate(170%);
   backdrop-filter: blur(20px) saturate(170%);
   border: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow: var(--glass-edge), var(--shadow);
-}
-.space-theme.sky-dark .hero-card {
-  background: linear-gradient(150deg, rgba(122, 104, 255, 0.38) 0%, rgba(36, 32, 94, 0.55) 55%, rgba(20, 18, 60, 0.6) 100%);
-  box-shadow: var(--glass-edge), 0 20px 60px rgba(40, 30, 140, 0.45);
 }
 .space-theme.sky-dark .earn { background: linear-gradient(150deg, rgba(255, 255, 255, 0.1), rgba(8, 7, 26, 0.6)); }
 .space-theme.sky-dark .clear { background: linear-gradient(150deg, rgba(94, 224, 181, 0.2), rgba(94, 224, 181, 0.06)); }
@@ -66,8 +59,7 @@ body:has(.space-theme.sky-dark) { background: #05040f; }
 .space-theme.sky-dark .cmd .reply { background: rgba(16, 14, 44, 0.97); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.2); }
 
 /* Smaller surfaces: translucent, no blur. */
-.space-theme.sky-dark .tile,
-.space-theme.sky-dark .feed2 li > .rowbtn {
+.space-theme.sky-dark .tile {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.12);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
@@ -75,12 +67,11 @@ body:has(.space-theme.sky-dark) { background: #05040f; }
 .space-theme.sky-dark .tile.attn { background: rgba(255, 154, 122, 0.22); border-color: rgba(255, 154, 122, 0.45); }
 .space-theme.sky-dark .tile.attn b, .space-theme.sky-dark .tile.attn span { color: #ffd9cc; }
 @media (hover: hover) {
-  .space-theme.sky-dark .feed2 li > .rowbtn:hover, .space-theme.sky-dark .tile:hover { background: rgba(255, 255, 255, 0.12); }
+  .space-theme.sky-dark .tile:hover { background: rgba(255, 255, 255, 0.12); }
 }
 
 /* Switcher, chips, buttons, inputs. */
-.space-theme.sky-dark .switcher button { color: rgba(230, 227, 255, 0.75); }
-.space-theme.sky-dark .switcher button[aria-current='true'], .space-theme.sky-dark .views button[aria-current='true'] { background: #fff; color: #1c1a3a; border-color: #fff; }
+.space-theme.sky-dark .views button[aria-current='true'] { background: #fff; color: #1c1a3a; border-color: #fff; }
 .space-theme.sky-dark .chip, .space-theme.sky-dark .bell, .space-theme.sky-dark .btn:not(.primary), .space-theme.sky-dark .icon-btn {
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.22);
@@ -102,16 +93,11 @@ body:has(.space-theme.sky-dark) { background: #05040f; }
 .space-theme.sky-dark .error { background: rgba(255, 154, 122, 0.18); border: 1px solid rgba(255, 154, 122, 0.4); color: #ffd9cc; }
 .space-theme.sky-dark .decision .preview, .space-theme.sky-dark .decision .audience span { background: rgba(255, 255, 255, 0.08); }
 .space-theme.sky-dark .list-item, .space-theme.sky-dark .day, .space-theme.sky-dark .check { border-color: rgba(255, 255, 255, 0.12); }
-.space-theme.sky-dark .status-pill.working i { box-shadow: 0 0 8px #5ee0b5; }
-.space-theme.sky-dark .crew-card2.sel { border-color: #a99bff; }
 
 /* Onboarding pieces. */
-.space-theme.sky-dark .type-btn { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.2); color: #fff; }
-.space-theme.sky-dark .type-btn[aria-pressed='true'] { background: rgba(122, 104, 255, 0.3); border-color: #a99bff; }
 .space-theme.sky-dark .progress { background: rgba(255, 255, 255, 0.12); }
 .space-theme.sky-dark .progress > div { background: linear-gradient(90deg, #5ee0b5, #a99bff); }
 .space-theme.sky-dark .switch { background: rgba(255, 255, 255, 0.2); }
-.space-theme.sky-dark .code-box { background: rgba(255, 255, 255, 0.08); }
 
 /* Inbox chat bubbles. */
 .space-theme.sky-dark .bubble.out { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.12); }
@@ -121,8 +107,7 @@ body:has(.space-theme.sky-dark) { background: #05040f; }
 
 /* Without backdrop blur (older browsers): solid enough to read. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .space-theme.sky-dark .card, .space-theme.sky-dark .decision, .space-theme.sky-dark .hero-card, .space-theme.sky-dark .earn, .space-theme.sky-dark .briefing,
-  .space-theme.sky-dark .crew-card2, .space-theme.sky-dark .clear, .space-theme.sky-dark .cmd form, .space-theme.sky-dark .switcher { background: rgba(28, 26, 64, 0.92); }
+  .space-theme.sky-dark .card, .space-theme.sky-dark .decision, .space-theme.sky-dark .earn, .space-theme.sky-dark .briefing, .space-theme.sky-dark .clear, .space-theme.sky-dark .cmd form { background: rgba(28, 26, 64, 0.92); }
 }
 
 /* Header logo glows on the dark sky. */

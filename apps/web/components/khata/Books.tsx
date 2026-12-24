@@ -184,7 +184,7 @@ export function Books() {
         </div>
       )}
       {(panel === 'scan' || panel === 'type') && <Sheet title={t('khata.scan.title')} onClose={() => close()}><ScanBill key={panel} manual={panel === 'type'} onDone={close} currency={cur} month={s?.month} /></Sheet>}
-      {panel === 'sale' && <Sheet title={t('khata.sale.title')} onClose={() => close()}><AddSale onDone={() => close()} currency={cur} /></Sheet>}
+      {panel === 'sale' && <Sheet title={t('khata.sale.title')} onClose={() => close()}>{s?.locked.includes('cashLogging') ? <div className="u-stack"><p className="u-small">{t('khata.locked.cash')}</p><Btn onClick={() => { setPanel('none'); go({ view: 'plan' }); }}>{t('khata.see_plans')}</Btn></div> : <AddSale onDone={() => close()} currency={cur} />}</Sheet>}
     </div>
   );
 }

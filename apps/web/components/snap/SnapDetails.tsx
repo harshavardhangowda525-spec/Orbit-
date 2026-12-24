@@ -57,7 +57,7 @@ export function SnapDetails({ onDone }: { onDone: () => void }) {
         <>
           <p role="alert"><b>{t(`snap.problem.${state.problem}`)}</b></p>
           <p className="small muted">{t('snap.tips')}</p>
-          <button className="btn" onClick={() => setState({ s: 'pick' })}>{t('snap.retake')}</button>
+          <button className="u-btn soft" onClick={() => setState({ s: 'pick' })}>{t('snap.retake')}</button>
         </>
       )}
       {state.s === 'review' && (
@@ -79,8 +79,8 @@ export function SnapDetails({ onDone }: { onDone: () => void }) {
             </label>
           )}
           <div className="snap-actions">
-            <button className="btn primary" onClick={save} disabled={!Object.values(keep).some(Boolean)}>{t('snap.save_details')}</button>
-            <button className="btn" onClick={onDone}>{t('common.cancel')}</button>
+            <button className="u-btn main" onClick={save} disabled={!Object.values(keep).some(Boolean)}>{t('snap.save_details')}</button>
+            <button className="u-btn soft" onClick={onDone}>{t('common.cancel')}</button>
           </div>
         </>
       )}

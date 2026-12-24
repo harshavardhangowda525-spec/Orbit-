@@ -72,9 +72,6 @@
 }
 
 /* ---------- Orbit enhancements: Pro trails, Business 4th branch ring, Morning greeting ---------- */
-.orbit.plan-pro .ringline { border-color: #a99bff; }
-.orbit.plan-plus .ringline { border-color: #5ee0b5; }
-.orbit.plan-business .ringline, .orbit.plan-enterprise .ringline { border-color: #ffc857; }
 
 /* Glowing trails behind orbiting agents (Pro+) */
 .orbit.trails .lane .agent::before {
@@ -103,7 +100,6 @@
 
 /* 4th outer constellation ring for Business branches */
 .orbit.constellation { width: min(326px, 100%); }
-.orbit .r4 { width: 98cqw; height: 98cqw; opacity: 0.24; border-style: dotted; }
 .orbit .branch-dot {
   position: absolute;
   left: 50%;
@@ -173,12 +169,9 @@
   background: #f5f4fb;
 }
 body:has(.space-theme:not(.sky-dark)) { background: #f5f4fb; }
-.space-theme:not(.sky-dark) > .SPACEKEEP { opacity: 0; pointer-events: none; }
 .space-theme:not(.sky-dark) .card,
 .space-theme:not(.sky-dark) .decision,
 .space-theme:not(.sky-dark) .briefing,
-.space-theme:not(.sky-dark) .crew-card2,
-.space-theme:not(.sky-dark) .switcher,
 .space-theme:not(.sky-dark) .notes {
   background: #ffffff;
   border-color: #e3e0f2;
@@ -186,13 +179,8 @@ body:has(.space-theme:not(.sky-dark)) { background: #f5f4fb; }
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.space-theme:not(.sky-dark) .hero-card {
-  background: linear-gradient(150deg, #322984 0%, #1c184a 100%);
-  color: #fff;
-}
 .space-theme:not(.sky-dark) .earn { background: #1c1a3a; color: #fff; }
-.space-theme:not(.sky-dark) .tile,
-.space-theme:not(.sky-dark) .feed2 li > .rowbtn {
+.space-theme:not(.sky-dark) .tile {
   background: #ffffff;
   border-color: #e3e0f2;
   color: #181633;
@@ -236,9 +224,6 @@ body:has(.space-theme:not(.sky-dark)) { background: #f5f4fb; }
 }
 body:has(.space-theme[data-theme='midnight']) { background: #020307; }
 .space-theme[data-theme='midnight'] > .space .nebula { opacity: 0.25; }
-.space-theme[data-theme='midnight'] .hero-card {
-  background: linear-gradient(150deg, rgba(22, 34, 48, 0.85) 0%, rgba(6, 8, 16, 0.94) 100%);
-}
 
 /* 3. Sunrise (Pro+) */
 .space-theme[data-theme='sunrise'] {
@@ -248,9 +233,6 @@ body:has(.space-theme[data-theme='midnight']) { background: #020307; }
 body:has(.space-theme[data-theme='sunrise']) { background: linear-gradient(160deg, #1d102b 0%, #3d1c3d 55%, #5b2e3c 100%); }
 .space-theme[data-theme='sunrise'] > .space .nebula.n1 { background: radial-gradient(circle, rgba(255, 154, 122, 0.5), transparent 70%); }
 .space-theme[data-theme='sunrise'] > .space .nebula.n2 { background: radial-gradient(circle, rgba(255, 200, 87, 0.35), transparent 70%); }
-.space-theme[data-theme='sunrise'] .hero-card {
-  background: linear-gradient(150deg, rgba(255, 138, 101, 0.38) 0%, rgba(76, 32, 72, 0.7) 60%, rgba(36, 18, 52, 0.82) 100%);
-}
 
 /* 4. Forest (Pro+) */
 .space-theme[data-theme='forest'] {
@@ -260,9 +242,6 @@ body:has(.space-theme[data-theme='sunrise']) { background: linear-gradient(160de
 body:has(.space-theme[data-theme='forest']) { background: linear-gradient(160deg, #061712 0%, #0d2a21 60%, #103428 100%); }
 .space-theme[data-theme='forest'] > .space .nebula.n1 { background: radial-gradient(circle, rgba(94, 224, 181, 0.35), transparent 70%); }
 .space-theme[data-theme='forest'] > .space .nebula.n2 { background: radial-gradient(circle, rgba(46, 160, 120, 0.3), transparent 70%); }
-.space-theme[data-theme='forest'] .hero-card {
-  background: linear-gradient(150deg, rgba(40, 140, 108, 0.42) 0%, rgba(12, 42, 33, 0.76) 65%, rgba(7, 24, 19, 0.86) 100%);
-}
 
 /* 5. Festive (Pro+) */
 .space-theme[data-theme='festive'] {
@@ -272,9 +251,6 @@ body:has(.space-theme[data-theme='forest']) { background: linear-gradient(160deg
 body:has(.space-theme[data-theme='festive']) { background: linear-gradient(160deg, #210b17 0%, #3d1527 55%, #4a2018 100%); }
 .space-theme[data-theme='festive'] > .space .nebula.n1 { background: radial-gradient(circle, rgba(255, 200, 87, 0.42), transparent 70%); }
 .space-theme[data-theme='festive'] > .space .nebula.n2 { background: radial-gradient(circle, rgba(255, 118, 87, 0.35), transparent 70%); }
-.space-theme[data-theme='festive'] .hero-card {
-  background: linear-gradient(150deg, rgba(255, 180, 60, 0.32) 0%, rgba(82, 22, 48, 0.72) 60%, rgba(38, 12, 26, 0.86) 100%);
-}
 .festival-pill {
   display: inline-flex;
   align-items: center;
@@ -294,9 +270,6 @@ body:has(.space-theme[data-theme='festive']) { background: linear-gradient(160de
   background: var(--brand-accent);
   color: var(--brand-ink, #fff);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
-}
-.space-theme[data-brand='true'] .hero-card {
-  border-color: var(--brand-accent);
 }
 
 /* ---------- Fixed overlays inside .space-theme (must override .space-theme > :not(.space)) ---------- */
@@ -332,73 +305,12 @@ body:has(.space-theme[data-theme='festive']) { background: linear-gradient(160de
   text-align: center;
   overflow: hidden;
 }
-.exp-sweep {
-  position: absolute;
-  inset: -40%;
-  background: radial-gradient(circle, var(--plan-accent, #5ee0b5) 0%, transparent 62%);
-  opacity: 0.28;
-  animation: exp-sweep 2.4s var(--ease) both;
-  pointer-events: none;
-}
 @keyframes exp-sweep {
   0% { transform: scale(0.2); opacity: 0.75; }
   100% { transform: scale(1.4); opacity: 0.18; }
 }
-.exp-rings {
-  position: relative;
-  width: 140px;
-  height: 140px;
-  margin: 4px auto 12px;
-  display: grid;
-  place-items: center;
-}
-.exp-rings .er {
-  position: absolute;
-  border-radius: 999px;
-  border: 2px solid var(--plan-accent, #5ee0b5);
-  opacity: 0.55;
-  animation: exp-ring-grow 1.1s var(--ease) both;
-}
-.exp-rings .er1 { width: 64px; height: 64px; animation-delay: 0.05s; }
-.exp-rings .er2 { width: 102px; height: 102px; animation-delay: 0.2s; opacity: 0.35; }
-.exp-rings .er3 { width: 138px; height: 138px; animation-delay: 0.35s; opacity: 0.2; }
 @keyframes exp-ring-grow { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); } }
-.exp-launch-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-  margin: 14px 0;
-}
-.exp-launch-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 11px 5px 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  font-size: 13px;
-  font-weight: 700;
-  animation: exp-launch 0.55s var(--ease) both;
-  animation-delay: var(--d, 0.3s);
-}
 @keyframes exp-launch { from { opacity: 0; transform: translateY(16px) scale(0.8); } to { opacity: 1; transform: none; } }
-.exp-hl-list {
-  list-style: none;
-  padding: 0;
-  margin: 14px 0 18px;
-  text-align: left;
-  display: grid;
-  gap: 8px;
-}
-.exp-hl-list li {
-  background: rgba(255, 255, 255, 0.08);
-  border-radius: 12px;
-  padding: 10px 12px;
-  font-size: 14px;
-  font-weight: 600;
-}
 
 /* ---------- What's new checklist, Wins, Story, Report, Success Manager ---------- */
 .exp-card {
@@ -446,14 +358,6 @@ body:has(.space-theme[data-theme='festive']) { background: linear-gradient(160de
   border-color: #5ee0b5;
   color: #14122e;
 }
-.exp-wins-num {
-  font-size: 30px;
-  font-weight: 800;
-  letter-spacing: -0.03em;
-  line-height: 1.1;
-  color: #5ee0b5;
-}
-.space-theme:not(.sky-dark) .exp-wins-num { color: #0f5c43; }
 
 /* Morning Story deck */
 .story-bars {
@@ -505,28 +409,6 @@ body:has(.space-theme[data-theme='festive']) { background: linear-gradient(160de
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.16);
 }
-.swatch-liquid { background: radial-gradient(circle at 25% 30%, #7fb2ff 0 30%, transparent 60%), radial-gradient(circle at 80% 70%, #7be3b4 0 25%, transparent 60%), radial-gradient(circle at 60% 20%, #ffb27a 0 18%, transparent 50%), #f2f3f7; box-shadow: inset 0 0 0 0.5px rgba(60, 60, 67, 0.2); }
-.swatch-space { background: linear-gradient(135deg, #0b0a24, #3a2e9e); }
-.swatch-light { background: linear-gradient(135deg, #f5f4fb, #d7d2f4); }
-.swatch-midnight { background: linear-gradient(135deg, #020307, #152236); }
-.swatch-sunrise { background: linear-gradient(135deg, #2b1436, #d97757); }
-.swatch-forest { background: linear-gradient(135deg, #071d16, #2b9470); }
-.swatch-festive { background: linear-gradient(135deg, #3a1226, #ffc857); }
-.swatch-brand { background: linear-gradient(135deg, #1b1846, #ffc857); }
-
-.fest-chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.fest-chip {
-  padding: 6px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.06);
-  color: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.fest-chip.on { background: rgba(255, 200, 87, 0.22); border-color: #ffc857; color: #ffe399; }
-.space-theme:not(.sky-dark) .fest-chip.on { background: #fff3d1; color: #7a4c00; }
 
 /* Magazine Business Report */
 .report-card { width: min(680px, 100%); }
@@ -566,9 +448,6 @@ body:has(.space-theme[data-theme='festive']) { background: linear-gradient(160de
 
 @media (prefers-reduced-motion: reduce) {
   .plan-badge.shine::after,
-  .exp-sweep,
-  .exp-rings .er,
-  .exp-launch-chip,
   .br.morning-greet .orbit,
   .br.morning-greet .orbit .lane .agent,
   .confetti-layer i {

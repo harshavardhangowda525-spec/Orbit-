@@ -12,9 +12,9 @@ const hold = async (page: Page, ms: number) => {
 };
 
 const ADMIN_DB = process.env.DATABASE_ADMIN_URL ?? 'postgres://orbit_admin:orbit_admin_dev@localhost:5432/orbit';
-/** Back to the Free plan with no upgrade celebration waiting, so other specs start clean. */
-const freePlan = () => execFileSync('psql', [ADMIN_DB, '-v', 'ON_ERROR_STOP=1', '-tAc',
-  `UPDATE businesses SET plan_id = (SELECT id FROM plans WHERE code = 'free') WHERE slug = 'glow-studio'; DELETE FROM plan_changes WHERE business_id = (SELECT id FROM businesses WHERE slug = 'glow-studio')`]);
+/** Glow Studio on this plan, with no upgrade celebration waiting. */
+const setPlan = (code: 'free' | 'plus') => execFileSync('psql', [ADMIN_DB, '-v', 'ON_ERROR_STOP=1', '-tAc',
+  `UPDATE businesses SET plan_id = (SELECT id FROM plans WHERE code = '${code}') WHERE slug = 'glow-studio'; DELETE FROM plan_changes WHERE business_id = (SELECT id FROM businesses WHERE slug = 'glow-studio')`]);
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -38,26 +38,33 @@ test('the tab bar bends under the thumb and springs flat again', async ({ page }
   await expect(page.getByTestId('inbox')).toBeVisible();
   const pill = page.getByTestId('inbox').getByTestId('seg-pill');
   const from = (await pill.boundingBox())!;
+  // Watch every frame: one reading at a fixed moment can miss the stretch on a busy machine.
+  const widest = pill.evaluate((e) => new Promise<number>((done) => {
+    const t0 = performance.now();
+    let max = 0;
+    const look = () => { max = Math.max(max, e.getBoundingClientRect().width); if (performance.now() - t0 < 1500) requestAnimationFrame(look); else done(max); };
+    look();
+  }));
   await page.locator('[data-seg="leads"]').click();
-  await page.waitForTimeout(130);
-  expect((await pill.boundingBox())!.width).toBeGreaterThan(from.width * 1.3);
+  expect(await widest).toBeGreaterThan(from.width * 1.3);
   await shot(page, 'stretch');
   await expect.poll(async () => Math.abs((await pill.boundingBox())!.width - from.width)).toBeLessThan(2);
 });
 
-test('the glass menu slides in from the left and swipes away', async ({ page }) => {
+test('the menu opens over the page; the close button and the phone’s own Back both shut it', async ({ page }) => {
   await signIn(page, SEED.salon);
   await page.getByTestId('me-button').first().click();
   const card = page.getByTestId('more-card');
-  await expect.poll(async () => Math.round((await card.boundingBox())!.x)).toBe(10);
-  await expect(card).toContainText(/Good (morning|afternoon|evening),/);
+  await expect.poll(async () => Math.round((await card.boundingBox())!.x)).toBe(0);
+  await expect(card).toContainText('Glow Studio');
   await shot(page, 'menu');
-  const b = (await card.boundingBox())!;
-  await page.mouse.move(b.x + 200, b.y + 90);
-  await page.mouse.down();
-  await page.mouse.move(b.x + 40, b.y + 92, { steps: 8 });
-  await page.mouse.up();
+  await card.getByRole('button', { name: 'Close' }).click();
   await expect(card).toHaveCount(0);
+  await page.getByTestId('me-button').first().click();
+  await expect(card).toBeVisible();
+  await page.goBack();
+  await expect(card).toHaveCount(0);
+  await expect(page.getByTestId('pulse')).toBeVisible();
 });
 
 test('deleting an account: letting go early does nothing, holding removes it and signs out', async ({ page }) => {
@@ -84,13 +91,14 @@ test('deleting an account: letting go early does nothing, holding removes it and
   await expect(page.getByText('That email and password do not match')).toBeVisible();
 });
 
-test.afterAll(() => { if (process.env.E2E_BILLING_TEST_MODE) freePlan(); });
+test.afterAll(() => { if (process.env.E2E_BILLING_TEST_MODE) setPlan('plus'); /* as seeded */ });
 
 test('a paid plan prints a receipt', async ({ page }) => {
   test.skip(!process.env.E2E_BILLING_TEST_MODE, 'API not started with ORBIT_BILLING_MODE=test');
-  freePlan();
+  setPlan('free');
   await signIn(page, SEED.salon);
   await page.goto('/bridge?view=plan');
+  await page.locator('[data-pick="pro"]').click();
   await page.locator('.plan-card[data-plan="pro"] button').click();
   await page.locator('input[name="billing-period"][value="monthly"]').check();
   await page.locator('.billing-period-dialog button[type="submit"]').click();

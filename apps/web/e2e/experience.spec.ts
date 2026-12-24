@@ -37,7 +37,7 @@ test.describe('Phase 6: premium experience by plan', () => {
   test('three looks in Appearance on Free: Orbit, Liquid, Dark, no locks, no retired looks', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await signIn(page, SEED.salon);
-    await page.goto('/bridge?view=details');
+    await page.goto('/bridge?view=look');
     await expect(page.getByTestId('appearance-panel')).toBeVisible();
     const looks = page.getByTestId('appearance-panel').getByRole('radio');
     await expect(looks).toHaveText(['Orbit', 'Liquid', 'Dark']);
@@ -149,7 +149,7 @@ test.describe('Phase 6: premium experience by plan', () => {
     await expect(page.getByTestId('upgrade-celebration')).toHaveCount(0);
 
     // Switch to Dark on Pro
-    await page.goto('/bridge?view=details');
+    await page.goto('/bridge?view=look');
     await page.getByTestId('theme-space').click();
     await expect(page.locator('main.space-theme')).toHaveAttribute('data-theme', 'space');
 
@@ -179,7 +179,7 @@ test.describe('Phase 6: premium experience by plan', () => {
     await signIn(page, SEED.salon);
     await page.goto('/bridge');
     await expect(page.getByTestId('pro-hero')).toContainText('Orbit Business');
-    await expect(page.getByTestId('constellation-ring')).toBeVisible();
+    await expect(page.getByTestId('constellation-ring').getByTestId('branch-dot').first()).toBeVisible();
     await expect(page.getByTestId('success-manager-card')).toContainText('Ananya Rao');
 
     // Open Monthly Business Report

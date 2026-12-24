@@ -60,7 +60,6 @@
 .mk-cf-nav button:disabled { opacity: 0.35; cursor: default; }
 
 /* 4. Drag lift */
-.mk-reorder { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .mk-lift { position: relative; touch-action: pan-y; }
 .mk-grip { display: grid; place-items: center; width: 36px; height: 40px; margin: -8px -8px -8px 0; color: var(--muted, #6c6c74); cursor: grab; touch-action: none; border: 0; background: transparent; border-radius: 10px; }
 .mk-grip:active { cursor: grabbing; }

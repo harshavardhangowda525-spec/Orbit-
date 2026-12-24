@@ -23,7 +23,7 @@ test('Muse: photos in, posts made, changed, approved, undone and stopped; bookin
   await expect(page.getByTestId('muse-week')).toBeVisible();
 
   // The owner's own photo.
-  await page.getByRole('link', { name: 'Add photos' }).click();
+  await page.getByTestId('open-photos').click();
   await page.getByTestId('add-photos').setInputFiles([{ name: 'a.jpg', mimeType: 'image/jpeg', buffer: await jpeg(page, '#c86a86') }]);
   await expect(page.getByTestId('photo-tile')).toHaveCount(1);
   await page.getByTestId('ask-photo').first().setInputFiles([{ name: 'b.jpg', mimeType: 'image/jpeg', buffer: await jpeg(page, '#1c1c22') }]);
@@ -32,7 +32,7 @@ test('Muse: photos in, posts made, changed, approved, undone and stopped; bookin
   await page.getByRole('link', { name: 'Back' }).click();
 
   await page.getByTestId('muse-make').click();
-  await expect(page.getByTestId('muse-banner')).toContainText('posts are ready');
+  await expect(page.getByTestId('muse-banner')).toContainText('posts to check');
   const total = await page.getByTestId('week-post').count();
   expect(total).toBeGreaterThanOrEqual(2);
 
@@ -40,13 +40,13 @@ test('Muse: photos in, posts made, changed, approved, undone and stopped; bookin
   await page.goto('/bridge');
   await expect(page.locator('[data-card-type="muse_posts"]').first()).toContainText('ready to approve');
   await page.goto('/muse');
-  await page.getByTestId('muse-banner').click();
-  await expect(page.getByText(`1 of ${total} this week`)).toBeVisible();
+  await page.getByTestId('muse-check').click();
+  await expect(page.getByText(`1 of ${total}`)).toBeVisible();
 
   // Change: other words, then back on the same post.
   await page.getByTestId('post-change').click();
   await page.getByRole('button', { name: 'Shorter' }).click();
-  await page.getByLabel('Words', { exact: true }).fill('My own words for this one.');
+  await page.getByRole('textbox', { name: 'Words', exact: true }).fill('My own words for this one.');
   await page.getByLabel('Words on the picture').fill('Come in\nthis week');
   await expect(page.getByRole('link', { name: /Instagram.*Connect/ })).toBeVisible();
   await page.getByTestId('post-save').click();
@@ -60,7 +60,7 @@ test('Muse: photos in, posts made, changed, approved, undone and stopped; bookin
   await expect(page.getByTestId('review-card')).toContainText('My own words for this one.');
   await page.getByTestId('post-approve').click();
   for (let n = 2; n <= total; n++) {
-    await expect(page.getByText(`${n} of ${total} this week`)).toBeVisible();
+    await expect(page.getByText(`${n} of ${total}`)).toBeVisible();
     await page.getByTestId('post-skip').click();
   }
   await expect(page.getByTestId('review-done')).toContainText('1 post is planned');
@@ -81,7 +81,7 @@ test('Muse: photos in, posts made, changed, approved, undone and stopped; bookin
   const booked = await request.post(`${API}/public/businesses/glow-studio/bookings`, { data: { serviceId: svc.id, start: slots[slots.length - 1].start, name: 'From Insta', phone: '9811122233', ref: 'ig' } });
   expect(booked.ok()).toBe(true);
   await page.goto('/muse/results');
-  await expect(page.getByTestId('muse-results')).toContainText('1 booking');
+  await expect(page.getByTestId('muse-results')).toContainText('1 booked');
   await expect(page.getByTestId('muse-results')).toContainText('/glow-studio?p=ig');
   expect(errors).toEqual([]);
 });

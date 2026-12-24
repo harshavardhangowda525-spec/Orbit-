@@ -20,7 +20,7 @@ test.describe('Plan purchase in billing test mode', () => {
     psql(`DELETE FROM plan_changes WHERE business_id = ${glow}`);
   });
   test.afterAll(() => {
-    psql(`UPDATE businesses SET plan_id = (SELECT id FROM plans WHERE code = 'free') WHERE slug = 'glow-studio'`);
+    psql(`UPDATE businesses SET plan_id = (SELECT id FROM plans WHERE code = 'plus') WHERE slug = 'glow-studio'`);
     psql(`DELETE FROM plan_changes WHERE business_id = ${glow}`);
   });
 
@@ -33,6 +33,8 @@ test.describe('Plan purchase in billing test mode', () => {
     await expect(plan.getByTestId('billing-test-mode')).toBeVisible();
 
     const buyPro = async () => {
+      // A phone shows one bigger plan at a time.
+      await plan.locator('[data-pick="pro"]').click();
       await plan.locator('.plan-card[data-plan="pro"] button').click();
       await page.locator('input[name="billing-period"][value="monthly"]').check();
       await page.locator('.billing-period-dialog button[type="submit"]').click();

@@ -162,7 +162,7 @@ function HoursEdit({ shop, setShop }: { shop: Shop; setShop: (s: Shop) => void }
         {shop.holidays.filter((h) => h.date >= today).map((h) => (
           <Row key={h.date} lead={<Tile n="cal" />} t={label(h.date)} sub={h.reason ?? t('common.closed')} end={<button type="button" className="u-link tap" onClick={() => save({ ...shop, holidays: shop.holidays.filter((x) => x !== h) }, () => api<Shop>(`/shop/holidays/${h.date}`, { method: 'DELETE' }))}>{t('common.remove')}</button>} />
         ))}
-        <Row lead={<Tile n="plus" />} t={t('biz.add_holiday')} sub={t('biz.add_holiday_sub')} onClick={() => setAdding(true)} data-testid="add-holiday" />
+        <Row lead={<Tile n="cal" />} t={t('biz.add_holiday')} sub={t('biz.add_holiday_sub')} onClick={() => setAdding(true)} data-testid="add-holiday" />
       </List>
       {error && <p className="u-err">{error}</p>}
       {adding && <HolidaySheet onClose={() => setAdding(false)} onDone={(s) => { setAdding(false); setShop(s); }} />}

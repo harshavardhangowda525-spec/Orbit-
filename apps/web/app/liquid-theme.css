@@ -66,11 +66,8 @@ body:has(.space-theme:not(.sky-dark)) { background: #f2f3f7; }
 .space-theme:not(.sky-dark) .card,
 .space-theme:not(.sky-dark) .decision,
 .space-theme:not(.sky-dark) .briefing,
-.space-theme:not(.sky-dark) .crew-card2,
 .space-theme:not(.sky-dark) .clear,
-.space-theme:not(.sky-dark) .switcher,
-.space-theme:not(.sky-dark) .earn,
-.space-theme:not(.sky-dark) .hero-card {
+.space-theme:not(.sky-dark) .earn {
   background: var(--glass);
   -webkit-backdrop-filter: var(--glass-blur);
   backdrop-filter: var(--glass-blur);
@@ -78,25 +75,18 @@ body:has(.space-theme:not(.sky-dark)) { background: #f2f3f7; }
   box-shadow: var(--glass-edge), var(--shadow);
   color: var(--ink);
 }
-.space-theme:not(.sky-dark) .hero-card { background: rgba(255, 255, 255, 0.46); box-shadow: var(--glass-edge), var(--shadow-raised); }
 .space-theme:not(.sky-dark) .earn { color: var(--ink); }
 .space-theme:not(.sky-dark) .earn .track { background: var(--soft); }
 .space-theme:not(.sky-dark) .clear { background: rgba(227, 246, 236, 0.7); }
 .space-theme:not(.sky-dark) .notes { background: rgba(255, 255, 255, 0.86); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 0.5px solid rgba(255, 255, 255, 0.9); box-shadow: var(--glass-edge), 0 30px 60px -20px rgba(20, 40, 90, 0.45); color: var(--ink); }
-.space-theme:not(.sky-dark) .notes-head { border-bottom-color: var(--border); }
-.space-theme:not(.sky-dark) .note-row:hover { background: var(--soft); }
 
 /* Rows and small tiles: plain white, no blur (cheap phones stay smooth). */
-.space-theme:not(.sky-dark) .tile,
-.space-theme:not(.sky-dark) .feed2 li > .rowbtn { background: rgba(255, 255, 255, 0.78); border: 0.5px solid rgba(255, 255, 255, 0.9); box-shadow: 0 6px 18px -12px rgba(20, 40, 90, 0.3); color: var(--ink); }
+.space-theme:not(.sky-dark) .tile { background: rgba(255, 255, 255, 0.78); border: 0.5px solid rgba(255, 255, 255, 0.9); box-shadow: 0 6px 18px -12px rgba(20, 40, 90, 0.3); color: var(--ink); }
 .space-theme:not(.sky-dark) .tile.attn { background: #fff1ea; border-color: #ffd6c4; }
 .space-theme:not(.sky-dark) .tile.attn b, .space-theme:not(.sky-dark) .tile.attn span { color: var(--attn-ink); }
-.space-theme:not(.sky-dark) .hero-tiles .tile { background: rgba(255, 255, 255, 0.6); }
-.space-theme:not(.sky-dark) .hero-tiles .tile b { color: var(--ink); }
 .space-theme:not(.sky-dark) .ticker { background: rgba(255, 255, 255, 0.6); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.9); }
 
 /* ---------- Header ---------- */
-.space-theme:not(.sky-dark) .br-head h1 { color: var(--ink); background: none; -webkit-text-fill-color: currentColor; font-size: 26px; letter-spacing: -0.03em; }
 .space-theme:not(.sky-dark) .bell { background: rgba(255, 255, 255, 0.6); border: 0.5px solid rgba(255, 255, 255, 0.9); box-shadow: var(--glass-edge), 0 8px 20px -12px rgba(20, 40, 90, 0.35); border-radius: 50%; }
 .space-theme:not(.sky-dark) .bell .dot { background: #ff3b30; border-color: #fff; }
 .space-theme:not(.sky-dark) .logo .core { background: #0b0b0f; }
@@ -104,8 +94,6 @@ body:has(.space-theme:not(.sky-dark)) { background: #f2f3f7; }
 .space-theme:not(.sky-dark) .logo .spin i { background: #1e9e5a; }
 
 /* ---------- Hero: the Crew orbiting the Pulse ---------- */
-.space-theme:not(.sky-dark) .orbit .ringline { border-color: rgba(11, 11, 15, 0.5); }
-.space-theme:not(.sky-dark) .orbit .pulse-core { background: #fff; color: var(--ink); box-shadow: 0 0 0 10px rgba(255, 255, 255, 0.45), 0 20px 40px -14px rgba(20, 40, 90, 0.45); }
 .space-theme:not(.sky-dark) .orbit .lane .agent.working button::after { border-color: rgba(10, 100, 255, 0.6); }
 .space-theme:not(.sky-dark) .orbit .lane .agent button { box-shadow: 0 6px 14px -6px rgba(20, 40, 90, 0.45); }
 .space-theme:not(.sky-dark) .label { letter-spacing: 0.06em; }
@@ -119,8 +107,7 @@ body:has(.space-theme:not(.sky-dark)) { background: #f2f3f7; }
 .space-theme:not(.sky-dark) .btn.primary { background: var(--primary); border-color: transparent; color: #fff; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3), 0 10px 22px -10px rgba(10, 100, 255, 0.7); }
 .space-theme:not(.sky-dark) .btn.primary:hover { background: var(--primary-hover); }
 .space-theme:not(.sky-dark) .chip, .space-theme:not(.sky-dark) .icon-btn { background: rgba(255, 255, 255, 0.62); border: 0.5px solid rgba(255, 255, 255, 0.9); color: var(--ink); box-shadow: var(--glass-edge); }
-.space-theme:not(.sky-dark) .switcher button { color: var(--muted); }
-.space-theme:not(.sky-dark) .switcher button[aria-current='true'], .space-theme:not(.sky-dark) .views button[aria-current='true'], .space-theme:not(.sky-dark) .money .seg button[aria-current='true'] { background: #fff; color: var(--ink); border-color: transparent; box-shadow: 0 4px 12px -4px rgba(20, 40, 90, 0.3); }
+.space-theme:not(.sky-dark) .views button[aria-current='true'], .space-theme:not(.sky-dark) .money .seg button[aria-current='true'] { background: #fff; color: var(--ink); border-color: transparent; box-shadow: 0 4px 12px -4px rgba(20, 40, 90, 0.3); }
 .space-theme:not(.sky-dark) .input, .space-theme:not(.sky-dark) textarea.input, .space-theme:not(.sky-dark) input[type='time'], .space-theme:not(.sky-dark) select.input { background: rgba(255, 255, 255, 0.8); border: 0.5px solid rgba(60, 60, 67, 0.18); border-radius: 14px; color: var(--ink); }
 .space-theme:not(.sky-dark) .input::placeholder { color: #8a8a93; }
 .space-theme:not(.sky-dark) .input:focus { border-color: var(--primary); box-shadow: 0 0 0 4px rgba(10, 100, 255, 0.15); }
@@ -130,13 +117,8 @@ body:has(.space-theme:not(.sky-dark)) { background: #f2f3f7; }
 .space-theme:not(.sky-dark) .switch[aria-checked='true'] { background: #34c759; }
 .space-theme:not(.sky-dark) .progress { background: rgba(118, 118, 128, 0.16); }
 .space-theme:not(.sky-dark) .progress > div { background: var(--primary); }
-.space-theme:not(.sky-dark) .type-btn { background: rgba(255, 255, 255, 0.72); border: 0.5px solid rgba(255, 255, 255, 0.9); box-shadow: 0 6px 18px -12px rgba(20, 40, 90, 0.3); color: var(--ink); transition: transform 0.3s var(--spring), background 0.2s; }
-.space-theme:not(.sky-dark) .type-btn:active { transform: scale(0.96); }
-.space-theme:not(.sky-dark) .type-btn[aria-pressed='true'] { background: var(--primary); color: #fff; border-color: transparent; box-shadow: 0 12px 24px -12px rgba(10, 100, 255, 0.7); }
 .space-theme:not(.sky-dark) .bubble.in { background: var(--primary); }
 .space-theme:not(.sky-dark) .bubble.out { background: rgba(255, 255, 255, 0.82); box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.95), 0 8px 20px -14px rgba(20, 40, 90, 0.35); }
-.space-theme:not(.sky-dark) .zone-head .count { background: #ff3b30; color: #fff; border: 0; padding: 2px 9px; border-radius: 999px; font-size: 12px; }
-.space-theme:not(.sky-dark) .status-chip.s-paid { background: var(--success-bg); color: var(--success-ink); }
 
 /* ---------- Ask Orbit bar (phone) ---------- */
 .space-theme:not(.sky-dark) .cmd form { background: rgba(255, 255, 255, 0.58); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border: 0.5px solid rgba(255, 255, 255, 0.9); box-shadow: var(--glass-edge), var(--shadow-bar); }
@@ -150,10 +132,8 @@ body:has(.space-theme:not(.sky-dark)) { background: #f2f3f7; }
 .space-theme:not(.sky-dark) .app-side { background: rgba(255, 255, 255, 0.5); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-right: 0.5px solid rgba(255, 255, 255, 0.9); box-shadow: 10px 0 40px -30px rgba(20, 40, 90, 0.4); color: var(--ink); }
 .space-theme:not(.sky-dark) .side-item { color: #3c3c43; }
 .space-theme:not(.sky-dark) .side-item:hover { background: rgba(255, 255, 255, 0.7); color: var(--ink); }
-.space-theme:not(.sky-dark) .side-item[aria-current='page'] { background: #fff; color: var(--primary); box-shadow: 0 6px 16px -8px rgba(20, 40, 90, 0.35); }
 .space-theme:not(.sky-dark) .side-item[aria-current='page']::before { background: var(--primary); box-shadow: none; }
 .space-theme:not(.sky-dark) .side-label { color: #8a8a93; }
-.space-theme:not(.sky-dark) .side-name span { color: var(--muted); }
 .space-theme:not(.sky-dark) .nav-badge { background: #ff3b30; color: #fff; }
 .space-theme:not(.sky-dark) .more-sheet { background: rgba(20, 24, 40, 0.25); }
 .space-theme:not(.sky-dark) .more-card { background: rgba(246, 247, 250, 0.9); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); border-top: 0.5px solid #fff; color: var(--ink); box-shadow: 0 -20px 50px -20px rgba(20, 40, 90, 0.35); }
@@ -168,12 +148,11 @@ body:has(.space-theme:not(.sky-dark)) { background: #f2f3f7; }
 
 /* Without backdrop blur (older phones): solid enough to read. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .space-theme:not(.sky-dark) .card, .space-theme:not(.sky-dark) .decision, .space-theme:not(.sky-dark) .briefing, .space-theme:not(.sky-dark) .crew-card2, .space-theme:not(.sky-dark) .switcher, .space-theme:not(.sky-dark) .earn, .space-theme:not(.sky-dark) .hero-card, .space-theme:not(.sky-dark) .cmd form, .space-theme:not(.sky-dark) .notes, .space-theme:not(.sky-dark) .app-side, .space-theme:not(.sky-dark) .more-card { background: rgba(255, 255, 255, 0.95); }
+  .space-theme:not(.sky-dark) .card, .space-theme:not(.sky-dark) .decision, .space-theme:not(.sky-dark) .briefing, .space-theme:not(.sky-dark) .earn, .space-theme:not(.sky-dark) .cmd form, .space-theme:not(.sky-dark) .notes, .space-theme:not(.sky-dark) .app-side, .space-theme:not(.sky-dark) .more-card { background: rgba(255, 255, 255, 0.95); }
 }
 @media (prefers-reduced-motion: reduce) { .liquid-sky i { animation: none !important; } }
 
 /* Scan bill button: glass with a blue icon, like the rest of the controls. */
-.space-theme:not(.sky-dark) .scan-fab { background: rgba(255, 255, 255, 0.62); color: #0a64ff; border: 0.5px solid rgba(255, 255, 255, 0.9); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-edge), 0 14px 30px -12px rgba(20, 40, 90, 0.4); }
 
 /*
  * Orbit (key 'light', .sky-flat): the same light layout as Liquid, made calm and flat:
@@ -203,11 +182,6 @@ body:has(.space-theme.sky-flat) { background: #f5f4fb; }
 .space-theme.sky-flat .card,
 .space-theme.sky-flat .decision,
 .space-theme.sky-flat .briefing,
-.space-theme.sky-flat .crew-card2,
-.space-theme.sky-flat .switcher,
 .space-theme.sky-flat .earn,
-.space-theme.sky-flat .hero-card,
 .space-theme.sky-flat .notes { background: #ffffff; border-color: #e3e0f2; }
-.space-theme.sky-flat .tile,
-.space-theme.sky-flat .feed2 li > .rowbtn,
-.space-theme.sky-flat .lq-stat { background: #ffffff; border-color: #e3e0f2; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.space-theme.sky-flat .tile { background: #ffffff; border-color: #e3e0f2; -webkit-backdrop-filter: none; backdrop-filter: none; }
