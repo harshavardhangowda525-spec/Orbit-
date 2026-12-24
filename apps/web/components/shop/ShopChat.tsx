@@ -4,13 +4,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { translate } from '@orbit/shared';
 import { apiUrl } from '@/lib/api';
 import { useLive } from '@/lib/live';
+import { Agent, Ic, Pill } from '@/components/ui/Ui';
+import { Bubble, ThreadHead } from '@/components/ui/Head';
+import { Over } from './Over';
+import './shop.css';
 
 interface Msg { id: string; from: 'you' | 'aria' | 'team'; body: string; at: string }
 
 /** Customer chat with Aria. The visitor keeps a private token for their own conversation (stored on this device). */
-export function ChatPanel({ slug, businessName, lang, openOnLoad, embed = false }: { slug: string; businessName: string; lang: string; openOnLoad: boolean; embed?: boolean }) {
+export function ShopChat({ slug, businessName, lang, onClose, embed = false }: { slug: string; businessName: string; lang: string; onClose?: () => void; embed?: boolean }) {
   const t = (k: string, p: Record<string, string | number> = {}) => translate(lang, k, p);
-  const [open, setOpen] = useState(openOnLoad || embed);
   const [conv, setConv] = useState<{ id: string; token: string } | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
   const [handledBy, setHandledBy] = useState<'aria' | 'human'>('aria');
@@ -54,8 +57,8 @@ export function ChatPanel({ slug, businessName, lang, openOnLoad, embed = false 
   }, [call, key, embed]);
 
   useEffect(() => {
-    if (open && !conv) start().catch((e) => setError(e.message));
-  }, [open, conv, start]);
+    if (!conv) start().catch((e) => setError(e.message));
+  }, [conv, start]);
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
   }, [messages.length, waiting]);
@@ -95,41 +98,31 @@ export function ChatPanel({ slug, businessName, lang, openOnLoad, embed = false 
     }
   }
 
-  if (!open) {
-    return <button className="btn big grow" onClick={() => setOpen(true)}>💬 {t('public.chat')}</button>;
-  }
-  const panelStyle: React.CSSProperties = embed
-    ? { position: 'fixed', inset: 0, borderRadius: 0, display: 'flex', flexDirection: 'column' }
-    : { position: 'fixed', inset: 'auto 8px 8px 8px', maxWidth: 520, margin: '0 auto', zIndex: 30, maxHeight: '80dvh', display: 'flex', flexDirection: 'column' };
   return (
-    <div className="card" role="dialog" aria-label={t('chat.title', { business: businessName })} style={panelStyle} data-testid="chat">
-      <div className="row between" style={{ marginBottom: 8 }}>
-        <div className="row"><span className="agent-dot sm a-aria">A</span><b>{t('chat.title', { business: businessName })}</b></div>
-        {!embed && <button className="icon-btn" aria-label={t('common.close')} onClick={() => setOpen(false)}>×</button>}
-      </div>
-      {handledBy === 'human' && <p className="note small" style={{ marginBottom: 8 }}>{t('chat.human_joined')}</p>}
-      <div className="chat grow" style={{ overflowY: 'auto', paddingBottom: 8 }}>
-        {messages.map((m) => (
-          <div key={m.id} className={`bubble ${m.from === 'you' ? 'in' : 'out'}`}>
-            {m.from === 'team' && <span className="who">{t('chat.team', { business: businessName })}</span>}
-            {m.body}
+    <Over label={t('chat.title', { business: businessName })} testId="chat" embed={embed} onClose={() => onClose?.()} top={
+      embed
+        ? <header className="u-thread"><Agent agent="aria" size={40} /><div className="u-thread-tx"><h1>{businessName}</h1><div>{t('chat.replies_fast')}</div></div></header>
+        : <ThreadHead onBack={onClose} lead={<Agent agent="aria" size={40} />} title={businessName} sub={handledBy === 'human' ? t('chat.team', { business: businessName }) : t('chat.replies_fast')} />
+    } foot={
+      <>
+        {messages.length <= 1 && (
+          <div className="sh-asks">
+            {['book', 'prices', 'timings', 'human'].map((k) => <Pill key={k} disabled={!conv} onClick={() => send(t(`chat.say.${k}`))}>{t(`chat.chip.${k}`)}</Pill>)}
           </div>
-        ))}
-        {waiting && <div className="bubble out"><span className="typing"><i /><i /><i /></span></div>}
+        )}
+        {error && <p className="u-err" role="alert" style={{ marginBottom: 10 }}>{error}</p>}
+        <form className="u-comp" onSubmit={(e) => { e.preventDefault(); send(text); }}>
+          <span className="u-comp-in"><input placeholder={t('chat.placeholder')} aria-label={t('chat.placeholder')} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} /></span>
+          <button className="u-go" disabled={!text.trim() || waiting || !conv} aria-label={t('cmd.send')}><Ic n="send" size={22} w={2.2} /></button>
+        </form>
+      </>
+    }>
+      <div className="u-msgs" aria-live="polite">
+        {handledBy === 'human' && <p className="u-okmsg">{t('chat.human_joined')}</p>}
+        {messages.map((m) => <Bubble key={m.id} mine={m.from === 'you'} meta={m.from === 'team' ? t('chat.team', { business: businessName }) : undefined}>{m.body}</Bubble>)}
+        {waiting && <Bubble><span className="sh-typing"><i /><i /><i /></span></Bubble>}
         <div ref={end} />
       </div>
-      {messages.length <= 1 && (
-        <div className="row" style={{ flexWrap: 'wrap', margin: '8px 0' }}>
-          {['book', 'prices', 'timings', 'human'].map((k) => (
-            <button key={k} className="chip" onClick={() => send(t(`chat.say.${k}`))}>{t(`chat.chip.${k}`)}</button>
-          ))}
-        </div>
-      )}
-      {error && <p className="error small">{error}</p>}
-      <form className="row" onSubmit={(e) => { e.preventDefault(); send(text); }}>
-        <input className="input grow" placeholder={t('chat.placeholder')} aria-label={t('chat.placeholder')} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} />
-        <button className="btn primary" disabled={!text.trim() || waiting || !conv} aria-label={t('cmd.send')}>➤</button>
-      </form>
-    </div>
+    </Over>
   );
 }

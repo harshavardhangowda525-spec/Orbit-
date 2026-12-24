@@ -1,12 +1,11 @@
 'use client';
 
-import '@/components/growth/growth.css';
 import { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { apiUrl } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
-import { SpaceBackdrop } from '@/components/SpaceBackdrop';
+import { Btn, Ic } from '@/components/ui/Ui';
+import { OpenPage, OpenTop, Title } from '@/components/ui/Open';
 
 /** A friend's invite link: who invited you, the month of Plus, and Start free (the code is remembered for sign-up). */
 export default function ReferralLanding() {
@@ -25,22 +24,10 @@ export default function ReferralLanding() {
       .catch((e) => setError(e.message));
   }, [code, t]);
   return (
-    <main className="page center space-theme" data-testid="referral-landing">
-      <SpaceBackdrop />
-      <section className="stack" style={{ maxWidth: 420, width: '100%', textAlign: 'center', alignItems: 'center' }}>
-        <div className="g-gift-orbit" aria-hidden style={{ width: 200, height: 200 }}>
-          <span className="ring" />
-          <span className="g-gift"><svg width="52" height="52" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z" /></svg><i /></span>
-        </div>
-        {error && <p className="error">{error}</p>}
-        {d && (
-          <>
-            <h1 style={{ margin: 0 }}>{t('ref.title', { business: d.business })}</h1>
-            <p className="muted" style={{ margin: 0 }}>{t('ref.sub', { days: d.days })}</p>
-            <Link className="btn primary g-big block" href={`/login?ref=${encodeURIComponent(code)}`} data-testid="ref-start">{t('ref.start')}</Link>
-          </>
-        )}
-      </section>
-    </main>
+    <OpenPage testId="referral-landing" busy={!d && !error} foot={d ? <Btn href={`/login?ref=${encodeURIComponent(code)}&mode=signup`} data-testid="ref-start">{t('ref.start')}</Btn> : undefined}>
+      <OpenTop brand />
+      {error && <p className="u-err" role="alert">{error}</p>}
+      {d && <div className="op-hero"><span className="op-done blue" aria-hidden><Ic n="gift" size={38} /></span><Title center sub={t('ref.sub', { days: d.days })}>{t('ref.title', { business: d.business })}</Title></div>}
+    </OpenPage>
   );
 }

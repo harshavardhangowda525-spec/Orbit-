@@ -1,0 +1,23 @@
+/* My day: what a team member sees. */
+.md-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.md-head > div { min-width: 0; }
+.md-head > div:last-child { flex: none; text-align: right; }
+.u-page .md-head p { font-size: 14px; line-height: 19px; color: var(--u-mut); }
+.u-page .md-head h1 { font-size: 29px; line-height: 34px; letter-spacing: -0.03em; font-weight: 750; overflow-wrap: anywhere; }
+.md-head b { font-size: 22px; line-height: 30px; font-weight: 700; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.md-bar { display: flex; gap: 4px; margin: -6px 0; }
+.md-bar i { flex: 1; height: 5px; border-radius: 3px; background: var(--u-seg); }
+.md-bar .done { background: var(--u-on); }
+.md-bar .now { background: var(--u-main); }
+.md-now { display: flex; align-items: center; gap: 14px; margin-bottom: 16px; }
+.md-now > div { flex: 1; min-width: 0; }
+.md-now b { display: block; font-size: 20px; line-height: 26px; font-weight: 700; letter-spacing: -0.015em; overflow-wrap: anywhere; }
+.u-page .md-now p { color: var(--u-mut); }
+.md-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.md-now ~ .u-two { margin-top: 8px; }
+.md-pay { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.md-pay b { font-size: 40px; line-height: 46px; font-weight: 750; letter-spacing: -0.03em; }
+.md-pay p { margin: 0; color: var(--u-mut); font-size: 15px; line-height: 21px; }
+.md-qr { width: 220px; height: 220px; box-sizing: border-box; padding: 12px; border-radius: 22px; background: #fff; margin-top: 4px; }
+.md-qr svg { display: block; width: 100%; height: 100%; }
+.staff-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; font-size: 15px; line-height: 21px; }

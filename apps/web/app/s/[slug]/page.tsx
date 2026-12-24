@@ -1,10 +1,13 @@
 'use client';
 
-import '@/components/growth/growth.css';
+import '@/components/shop/shop.css';
+import './scan.css';
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { apiUrl } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
+import { Btn, Card, Chip, Field, Ic } from '@/components/ui/Ui';
+import { Done, OpenPage, Title } from '@/components/ui/Open';
 import { openRazorpayCheckout } from '@/lib/razorpay';
 
 interface Scan {
@@ -97,72 +100,58 @@ export default function ScanPage() {
     }
   };
 
-  if (error && !s) return <div className="g-public"><main><p className="error">{error}</p></main></div>;
-  if (!s) return <div className="g-public"><main><p className="muted">{t('common.loading')}</p></main></div>;
-  return (
-    <div className="g-public" data-testid="scan-page">
-      <main>
-        <div className="g-scan-head">
-          <div className="logo" aria-hidden>{s.photo ? <img src={s.photo} alt="" /> : s.name[0]?.toUpperCase()}</div>
-          <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-            <b style={{ fontSize: 22 }}>{s.name}</b>
-            <span style={{ fontSize: 14, fontWeight: 700 }}>{s.open.now ? t('scan.open_until', { time: s.open.until ? hhmm(s.open.until) : '' }) : t('scan.closed_now')}</span>
-          </div>
+  if (error && !s) return <OpenPage customer><Card><div className="u-empty" role="alert">{error}</div></Card></OpenPage>;
+  if (!s) return <OpenPage customer busy><div className="u-sk" style={{ height: 70 }} /><div className="u-sk" style={{ height: 216 }} /></OpenPage>;
+  const reset = () => { setPaidAmount(null); setUpi(null); setPaying(false); setAmount(''); setError(null); };
+  const value = Number(amount.replace(/[^\d.]/g, ''));
+
+  if (paidAmount != null) {
+    return (
+      <OpenPage customer testId="scan-page" foot={<Btn onClick={reset}>{t('common.done')}</Btn>}>
+        <div className="op-hero" data-testid="scan-paid"><Done /><Title center sub={t('scan.paid_sub', { business: s.name })}>{t('scan.paid_amount', { amount: money(paidAmount, s.currency) })}</Title></div>
+      </OpenPage>
+    );
+  }
+  if (upi) {
+    return (
+      <OpenPage customer testId="scan-page">
+        <div className="sc-upi" data-testid="scan-upi">
+          <Title center sub={t('scan.upi_open')}>{money(value, s.currency)}</Title>
+          <Card><div className="sc-qr" dangerouslySetInnerHTML={{ __html: upi.qrSvg }} role="img" aria-label={t('day.upi_qr')} /></Card>
+          <a className="u-btn main" href={upi.link}>{t('scan.open_upi')}</a>
+          <Btn kind="text" onClick={reset}>{t('common.back')}</Btn>
         </div>
-        {!paying ? (
-          <>
-            <div className="g-scan-grid">
-              <a href={s.bookUrl} style={{ background: '#E9E6FF', animationDelay: '.05s' }} data-testid="scan-book">
-                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#5B4CE0" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="3" y="4" width="18" height="17" rx="3" /><path d="M8 2v4M16 2v4M3 10h18" /></svg>
-                <span><b>{t('scan.book')}</b><span>{s.nextFree ? t('scan.next_free', { time: time(s.nextFree) }) : t('scan.see_times')}</span></span>
-              </a>
-              <button onClick={() => setPaying(true)} style={{ background: '#D7F7EA', animationDelay: '.12s' }} disabled={!s.pay.ready} data-testid="scan-pay">
-                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#1E7A57" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><rect x="2" y="6" width="20" height="13" rx="3" /><path d="M2 10h20M6 15h4" /></svg>
-                <span><b>{t('scan.pay')}</b><span>{s.pay.ready ? t('scan.pay_sub') : t('scan.pay_counter')}</span></span>
-              </button>
-              <a href={s.reviewUrl ?? `https://www.google.com/search?q=${encodeURIComponent(`${s.name} ${s.address ?? ''} reviews`)}`} target="_blank" rel="noopener" style={{ background: '#FFF1D1', animationDelay: '.19s' }} data-testid="scan-review">
-                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#A36A00" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" /></svg>
-                <span><b>{t('scan.review')}</b><span>{t('scan.review_sub')}</span></span>
-              </a>
-              <a href={s.chatUrl} target="_blank" rel="noopener" style={{ background: '#FFE3EF', animationDelay: '.26s' }} data-testid="scan-chat">
-                <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#B0306B" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.4A9 9 0 1 1 21 12z" /></svg>
-                <span><b>{t('scan.chat')}</b><span>{t('scan.chat_sub')}</span></span>
-              </a>
-            </div>
-            {s.rating && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: 16, borderRadius: 20, background: '#fff', border: '1px solid #DCD8EE' }}>
-                <b style={{ fontSize: 26, color: '#A36A00' }}>{s.rating.average}★</b>
-                <span style={{ fontSize: 14, color: '#4C4870' }}>{t('scan.rating', { count: s.rating.count })}</span>
-              </div>
-            )}
-            {s.address && <p style={{ margin: 0, fontSize: 13, color: '#4C4870', textAlign: 'center' }}>{s.address}</p>}
-          </>
-        ) : paidAmount != null ? (
-          <div className="g-paid" data-testid="scan-paid">
-            <b style={{ fontSize: 30, color: '#1E7A57' }}>{money(paidAmount, s.currency)} ✓</b>
-            <b>{t('scan.paid_title')}</b>
-            <span style={{ color: '#4C4870', textAlign: 'center' }}>{t('scan.paid_sub', { business: s.name })}</span>
-            <button className="btn primary g-big" onClick={() => { setPaidAmount(null); setPaying(false); setAmount(''); }}>{t('common.back')}</button>
-          </div>
-        ) : upi ? (
-          <div className="g-paid" data-testid="scan-upi">
-            <b style={{ fontSize: 30 }}>{money(Number(amount.replace(/[^\d.]/g, '')), s.currency)}</b>
-            <span style={{ color: '#4C4870' }}>{t('scan.upi_open')}</span>
-            <div className="g-qr" dangerouslySetInnerHTML={{ __html: upi.qrSvg }} role="img" aria-label={t('day.upi_qr')} />
-            <a className="btn primary g-big block" href={upi.link}>{t('scan.open_upi')}</a>
-            <button className="link-btn" onClick={() => { setUpi(null); setPaying(false); setAmount(''); }}>{t('common.back')}</button>
-          </div>
-        ) : (
-          <form className="stack" onSubmit={(e) => { e.preventDefault(); submitPay(); }} style={{ padding: '10px 0' }}>
-            <label htmlFor="amt" style={{ fontWeight: 800, fontSize: 20 }}>{t('scan.how_much')}</label>
-            <input id="amt" className="input" inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="₹ 500" style={{ fontSize: 28, fontWeight: 800, minHeight: 64 }} data-testid="scan-amount" />
-            <button className="btn primary g-big" disabled={busy || !(Number(amount.replace(/[^\d.]/g, '')) > 0)}>{s.pay.razorpay ? t('scan.pay_online') : t('scan.pay_now')}</button>
-            <button type="button" className="link-btn" onClick={() => { setError(null); setPaying(false); }}>{t('common.back')}</button>
-            {error && <p className="error small">{error}</p>}
-          </form>
-        )}
-        {s.orbitBranding && <p style={{ margin: '8px 0 0', fontSize: 12, color: '#625E80', textAlign: 'center' }}>{t('scan.powered')}</p>}
-      </main>
-    </div>
+      </OpenPage>
+    );
+  }
+  if (paying) {
+    return (
+      <OpenPage customer testId="scan-page" foot={<><Btn type="submit" form="scan-pay" disabled={busy || !(value > 0)}>{s.pay.razorpay ? t('scan.pay_online') : t('scan.pay_now')}</Btn><Btn kind="text" onClick={reset}>{t('common.back')}</Btn></>}>
+        <form id="scan-pay" className="u-page" onSubmit={(e) => { e.preventDefault(); if (value > 0 && !busy) void submitPay(); }}>
+          <Title sub={s.name}>{t('scan.how_much')}</Title>
+          <Field label={t('inv.amount')}><input className="u-input sc-amount" inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="₹500" data-testid="scan-amount" /></Field>
+          {error && <p className="u-err" role="alert">{error}</p>}
+        </form>
+      </OpenPage>
+    );
+  }
+  return (
+    <OpenPage customer testId="scan-page">
+      <header className="sh-head">
+        <h1>{s.name}</h1>
+        {s.address && <p>{s.address}</p>}
+        <div className="sh-facts">
+          <Chip tone={s.open.now ? 'ok' : 'attn'}>{s.open.now ? (s.open.until ? t('public.open_until', { time: hhmm(s.open.until) }) : t('public.open')) : t('public.closed')}</Chip>
+          {s.rating && <span><Ic n="star" size={18} /><span><b>{s.rating.average.toFixed(1)}</b>, {t('public.reviews', { count: s.rating.count })}</span></span>}
+        </div>
+      </header>
+      <div className="op-tiles">
+        <a className="op-tile" href={s.bookUrl} data-testid="scan-book"><Ic n="cal" size={26} /><span>{t('scan.book')}<small>{s.nextFree ? t('scan.next_free', { time: time(s.nextFree) }) : t('scan.see_times')}</small></span></a>
+        <button type="button" className="op-tile" onClick={() => setPaying(true)} disabled={!s.pay.ready} data-testid="scan-pay"><Ic n="money" size={26} /><span>{t('scan.pay')}<small>{s.pay.ready ? t('scan.pay_sub') : t('scan.pay_counter')}</small></span></button>
+        <a className="op-tile" href={s.reviewUrl ?? `https://www.google.com/search?q=${encodeURIComponent(`${s.name} ${s.address ?? ''} reviews`)}`} target="_blank" rel="noopener" data-testid="scan-review"><Ic n="star" size={26} /><span>{t('scan.review')}<small>{t('scan.review_sub')}</small></span></a>
+        <a className="op-tile" href={s.chatUrl} target="_blank" rel="noopener" data-testid="scan-chat"><Ic n="chat" size={26} /><span>{t('scan.chat')}<small>{t('scan.chat_sub')}</small></span></a>
+      </div>
+      {s.orbitBranding && <p className="op-small">{t('scan.powered')}</p>}
+    </OpenPage>
   );
 }

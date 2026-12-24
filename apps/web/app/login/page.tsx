@@ -9,8 +9,9 @@ import { homeFor, useSession } from '@/lib/session';
 import { useWake, wakeServer } from '@/lib/wake';
 import { getSupabase } from '@/lib/supabase';
 import { publicEnv } from '@/lib/env';
-import { usePageVisible } from '@/lib/motion';
 import Link from 'next/link';
+import { Btn, Field, Seg } from '@/components/ui/Ui';
+import { Done, OpenPage, OpenTop, Title } from '@/components/ui/Open';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const PASSWORD_MIN = 8;
@@ -41,28 +42,19 @@ function rememberNextAndRef() {
 function Strength({ password }: { password: string }) {
   const { t } = useI18n();
   const score = !password ? 0 : Math.min(4, (password.length >= PASSWORD_MIN ? 1 : 0) + (/[A-Z]/.test(password) && /[a-z]/.test(password) ? 1 : 0) + (/\d/.test(password) ? 1 : 0) + (/[^A-Za-z0-9]/.test(password) || password.length >= 12 ? 1 : 0));
-  const color = ['#D5D6DC', '#D9480F', '#E0A100', '#1E9E5A', '#1E9E5A'][score];
+  const color = ['transparent', '#c2500a', '#c48a00', '#1e9e5a', '#1e9e5a'][score];
   return (
     <div className="lg-strength" aria-live="polite" data-score={score}>
-      <div className="lg-bars">{[1, 2, 3, 4].map((i) => <span key={i} style={{ background: score >= i ? color : 'rgba(11,11,15,.1)' }} />)}</div>
-      <div className="lg-strength-t" style={{ color: score ? color : '#6C6C74' }}>{t(`login.strength4.${score}`)}</div>
+      <div className="lg-bars">{[1, 2, 3, 4].map((i) => <span key={i} style={score >= i ? { background: color } : undefined} />)}</div>
+      <div className="lg-strength-t">{t(`login.strength4.${score}`)}</div>
     </div>
   );
 }
 
-const LOGO = (
-  <svg width="44" height="44" viewBox="0 0 26 26" aria-hidden>
-    <circle cx="13" cy="13" r="10" fill="none" stroke="#0B0B0F" strokeWidth="1.2" opacity=".2" />
-    <circle cx="13" cy="13" r="4.6" fill="#0A64FF" />
-    <circle cx="21.6" cy="8" r="2.4" fill="#F26B1D" />
-  </svg>
-);
-
 export default function Login() {
-  const { t, lang, setLang, languages } = useI18n();
+  const { t } = useI18n();
   const { signIn, me, loading } = useSession();
   const router = useRouter();
-  const visible = usePageVisible();
   const waking = useWake() === 'waking';
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
@@ -91,7 +83,7 @@ export default function Login() {
     const q = new URLSearchParams(window.location.search);
     const h = new URLSearchParams(window.location.hash.replace(/^#/, ''));
     if (q.get('reset') === '1') setMode('reset');
-    else if (q.get('mode') === 'signup') setMode('signup'); // from the Welcome slides' "Get started"
+    else if (q.get('mode') === 'signup') setMode('signup'); // from the first screen's "Get started"
     if (q.get('error') || h.get('error')) setError(t('login.link_expired'));
     else if (q.get('expired')) setError(t('login.session_expired'));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -214,14 +206,13 @@ export default function Login() {
   }
 
   const addr = email.trim().toLowerCase();
-  const heading = mode === 'signup' ? t('login.signup_heading') : mode === 'forgot' ? t('login.locked_title') : mode === 'reset' ? t('login.new_password_title') : t('login.welcome');
-  const tagline = mode === 'forgot' ? t('login.locked_sub') : t('login.crew_waiting');
+  const heading = mode === 'forgot' ? t('login.reset_title') : mode === 'reset' ? t('login.new_password_title') : t('login.welcome');
   const doneCopy = doneKind === 'signup'
     ? { title: t('login.check_email'), text: t('login.confirm_sent', { email: addr }), cta: t('login.back_to_login') }
     : doneKind === 'forgot'
       ? { title: t('login.link_sent'), text: t('login.reset_sent', { email: addr }), cta: t('login.back_to_login') }
       : { title: t('login.welcome_back'), text: t('login.welcome_back_sub'), cta: t('login.open_orbit') };
-  const spinner = busy && <span className="lg-spin" aria-hidden />;
+  const spinner = busy && <span className="op-spin" aria-hidden />;
   const eye = (
     <button type="button" className="lg-eye" onClick={() => setReveal(!reveal)} aria-pressed={reveal} aria-label={reveal ? t('login.hide') : t('login.show')} title={reveal ? t('login.hide_password') : t('login.show_password')}>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
@@ -229,113 +220,84 @@ export default function Login() {
       </svg>
     </button>
   );
-  const alert = (error || setupProblem) && <p className="lg-err" role="alert">{error ?? setupProblem}</p>;
+  const alert = (error || setupProblem) && <p className="u-err lg-err" role="alert">{error ?? setupProblem}</p>;
 
+  const emailField = (
+    <Field label={t('login.email_short')}>
+      <input id="email" className="u-input" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} aria-label={t('login.email')} placeholder="you@yourshop.in" value={email} onChange={(e) => { setEmail(e.target.value); setError(null); }} required />
+    </Field>
+  );
+  const passwordField = (label: string, fresh: boolean) => (
+    <Field label={label}>
+      <span className="lg-pass">
+        <input id="password" className="u-input" type={reveal ? 'text' : 'password'} aria-label={label} autoComplete={fresh ? 'new-password' : 'current-password'} value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} required />
+        {eye}
+      </span>
+    </Field>
+  );
+
+  if (doneKind) {
+    return (
+      <OpenPage foot={doneKind === 'login'
+        ? <Btn href={me ? afterSignIn(me) : '/bridge'}>{doneCopy.cta}</Btn>
+        : <><Btn onClick={() => switchTo('login')}>{doneCopy.cta}</Btn><Btn kind="text" onClick={() => { setEmail(''); switchTo(doneKind === 'signup' ? 'signup' : 'login'); }}>{t('login.start_over')}</Btn></>}>
+        <div className="op-hero lg-done" data-testid="login-done"><Done /><Title center sub={doneCopy.text}>{doneCopy.title}</Title></div>
+      </OpenPage>
+    );
+  }
+
+  const tabs = mode === 'login' || mode === 'signup';
   return (
-    <main className={`lg ${visible ? '' : 'paused'}`}>
-      <i className="lg-blob b1" aria-hidden /><i className="lg-blob b2" aria-hidden /><i className="lg-blob b3" aria-hidden />
-      <div className="lg-col">
-        <div className="lg-top">
-          <Link href="/" className="lg-round" aria-label={t('login.back')}>
-            <svg width="10" height="16" viewBox="0 0 10 16" aria-hidden><path d="M8 2 2 8l6 6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </Link>
-          <label className="lg-lang">
-            <span>{languages.find((l) => l.code === lang)?.nativeName}</span>
-            <select aria-label={t('common.language')} value={lang} onChange={(e) => setLang(e.target.value)}>
-              {languages.map((l) => <option key={l.code} value={l.code}>{l.nativeName}</option>)}
-            </select>
-          </label>
-        </div>
+    <OpenPage>
+      {mode === 'forgot' ? <OpenTop onBack={() => switchTo('login')} /> : <OpenTop back="/" />}
+      <Title sub={mode === 'forgot' ? t('login.reset_sub') : undefined}>{heading}</Title>
 
-        <div className="lg-head" key={mode}>
-          {LOGO}
-          <h1>{doneKind ? doneCopy.title : heading}</h1>
-          {!doneKind && <p>{tagline}</p>}
-        </div>
+      {mode === 'reset' && (
+        <form className="u-stack lg-form" onSubmit={saveNewPassword} noValidate>
+          {passwordField(t('login.new_password'), true)}
+          <Strength password={password} />
+          {alert}
+          <Btn type="submit" disabled={busy || !password}>{spinner}{t('login.save_password')}</Btn>
+        </form>
+      )}
 
-        <section className="lg-card">
-          {doneKind ? (
-            <div className="lg-in lg-done" data-testid="login-done">
-              <svg width="64" height="64" viewBox="0 0 64 64" aria-hidden><circle cx="32" cy="32" r="30" fill="#1E9E5A" /><path className="lg-chk" d="M20 33l8 8 16-17" fill="none" stroke="#fff" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              <h2>{doneCopy.title}</h2>
-              <p>{doneCopy.text}</p>
-              {doneKind === 'login'
-                ? <Link className="lg-btn" href={me ? afterSignIn(me) : '/bridge'}>{doneCopy.cta}</Link>
-                : <button className="lg-btn" onClick={() => switchTo('login')}>{doneCopy.cta}</button>}
-              {doneKind !== 'login' && <button className="lg-link" onClick={() => { setEmail(''); switchTo(doneKind === 'signup' ? 'signup' : 'login'); }}>{t('login.start_over')}</button>}
+      {mode === 'forgot' && (
+        <form className="u-stack lg-form" onSubmit={(e) => { e.preventDefault(); forgot(); }} noValidate>
+          {emailField}
+          {alert}
+          <Btn type="submit" disabled={busy}>{spinner}{t('login.send_link')}</Btn>
+        </form>
+      )}
+
+      {tabs && (
+        <>
+          <Seg label={`${t('login.create_account')} / ${t('login.tab_login')}`} value={mode} onChange={switchTo} items={[{ k: 'signup' as Mode, label: t('login.create_account') }, { k: 'login' as Mode, label: t('login.tab_login') }]} />
+          <form onSubmit={submit} noValidate className="u-stack lg-form">
+            <div key={shake} className={`u-stack lg-form ${shake ? 'lg-shake' : ''}`}>
+              {emailField}
+              {passwordField(t('login.password'), mode === 'signup')}
             </div>
-          ) : mode === 'reset' ? (
-            <form className="lg-in" onSubmit={saveNewPassword} noValidate>
-              <label className="lg-fld row">
-                <span className="lg-fld-main">
-                  <span className="lg-fld-l">{t('login.new_password')}</span>
-                  <input type={reveal ? 'text' : 'password'} autoComplete="new-password" aria-label={t('login.new_password')} placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} />
-                </span>
-                {eye}
-              </label>
-              <Strength password={password} />
-              {alert}
-              <button className="lg-btn" disabled={busy || !password}>{spinner}{t('login.save_password')}</button>
-            </form>
-          ) : mode === 'forgot' ? (
-            <form className="lg-in" onSubmit={(e) => { e.preventDefault(); forgot(); }} noValidate>
-              <h2 className="lg-h2">{t('login.reset_title')}</h2>
-              <p className="lg-p">{t('login.reset_sub')}</p>
-              <label className="lg-fld">
-                <span className="lg-fld-l">{t('login.email_short')}</span>
-                <input type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} aria-label={t('login.email')} placeholder="you@yourshop.in" value={email} onChange={(e) => { setEmail(e.target.value); setError(null); }} />
-              </label>
-              {alert}
-              <button className="lg-btn" disabled={busy}>{spinner}{t('login.send_link')}</button>
-              <button type="button" className="lg-link" onClick={() => switchTo('login')}>{t('login.back_to_login')}</button>
-            </form>
-          ) : (
+            {mode === 'signup' && <Strength password={password} />}
+            {mode === 'login' && sb && <button type="button" className="u-link tap lg-forgot" onClick={() => switchTo('forgot')}>{t('login.forgot')}</button>}
+            {info && <p className="u-okmsg" role="status">{info}</p>}
+            {alert}
+            <Btn type="submit" className="lg-btn" disabled={busy}>{spinner}{busy && waking ? t('wake.button') : mode === 'signup' ? t('login.create_account') : t('login.log_in')}</Btn>
+          </form>
+          {showGoogle && (
             <>
-              <div className="lg-tabs" role="tablist" aria-label={`${t('login.tab_login')} / ${t('login.create_account')}`}>
-                <span className="lg-tab-pill" aria-hidden style={{ transform: mode === 'signup' ? 'translateX(100%)' : 'none' }} />
-                <button role="tab" aria-selected={mode === 'login'} onClick={() => switchTo('login')}>{t('login.tab_login')}</button>
-                <button role="tab" aria-selected={mode === 'signup'} onClick={() => switchTo('signup')}>{t('login.create_account')}</button>
-              </div>
-              {showGoogle && (
-                <>
-                  <button
-                    className="lg-google"
-                    onClick={async () => {
-                      const { error: e2 } = await sb!.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/login` } });
-                      if (e2) fail(t('login.google_failed'));
-                    }}
-                  >
-                    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z" /><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z" /><path fill="#FBBC05" d="M10.4 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.8-6.1z" /><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z" /></svg>
-                    {t('login.google')}
-                  </button>
-                  <div className="lg-or"><span />{t('login.or_email')}<span /></div>
-                </>
-              )}
-              <form onSubmit={submit} noValidate className={showGoogle ? '' : 'lg-gap'}>
-                <div key={shake} className={shake ? 'lg-shake' : ''}>
-                  <label className="lg-fld">
-                    <span className="lg-fld-l">{t('login.email_short')}</span>
-                    <input id="email" type="email" inputMode="email" autoComplete="email" autoCapitalize="none" spellCheck={false} aria-label={t('login.email')} placeholder="you@yourshop.in" value={email} onChange={(e) => { setEmail(e.target.value); setError(null); }} required />
-                  </label>
-                  <label className="lg-fld row">
-                    <span className="lg-fld-main">
-                      <span className="lg-fld-l">{t('login.password')}</span>
-                      <input id="password" type={reveal ? 'text' : 'password'} aria-label={t('login.password')} autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} placeholder="••••••••" value={password} onChange={(e) => { setPassword(e.target.value); setError(null); }} required />
-                    </span>
-                    {eye}
-                  </label>
-                </div>
-                {mode === 'signup' && <Strength password={password} />}
-                {info && <p className="lg-info" role="status">{info}</p>}
-                {alert}
-                <button className="lg-btn" disabled={busy}>{spinner}{busy && waking ? t('wake.button') : mode === 'signup' ? t('login.create_account') : t('login.log_in')}</button>
-              </form>
-              {mode === 'login' && sb && <button className="lg-link" onClick={() => switchTo('forgot')}>{t('login.forgot')}</button>}
+              <div className="lg-or"><span />{t('login.or')}<span /></div>
+              <Btn kind="white" onClick={async () => {
+                const { error: e2 } = await sb!.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/login` } });
+                if (e2) fail(t('login.google_failed'));
+              }}>
+                <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.5l6.7-6.7C35.6 2.4 30.2 0 24 0 14.6 0 6.6 5.4 2.6 13.2l7.8 6.1C12.3 13.6 17.7 9.5 24 9.5z" /><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z" /><path fill="#FBBC05" d="M10.4 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.5 0 20.1 0 24s.9 7.5 2.6 10.8l7.8-6.1z" /><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.7-4.1-13.6-9.8l-7.8 6.1C6.6 42.6 14.6 48 24 48z" /></svg>
+                {t('login.google')}
+              </Btn>
             </>
           )}
-        </section>
-        <p className="lg-terms"><Link href="/terms">{t('login.terms')}</Link></p>
-      </div>
-    </main>
+          <p className="op-small"><Link href="/terms">{t('login.terms')}</Link></p>
+        </>
+      )}
+    </OpenPage>
   );
 }

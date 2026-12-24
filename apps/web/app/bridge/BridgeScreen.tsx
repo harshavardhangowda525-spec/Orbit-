@@ -36,6 +36,7 @@ import { VIEWS, type BridgeData, type View } from '@/lib/bridge-types';
 import { AlertsView } from '@/components/growth/Alerts';
 import { TeamView } from '@/components/growth/Team';
 import { MyDay } from '@/components/growth/MyDay';
+import { OpenPage } from '@/components/ui/Open';
 import { GrowView } from '@/components/growth/Grow';
 import { BRIDGE_TOUR, GUIDES, LearnView, Tour, WelcomeOverlay, useGuides, type TourStep } from '@/components/growth/Welcome';
 import { usePhone } from '@/lib/use-phone';
@@ -61,19 +62,14 @@ function StaffBridge() {
   const { t } = useI18n();
   const { me, loading, business, signOut } = useSession();
   const router = useRouter();
-  const sky = useSky();
   useEffect(() => {
     if (!loading && !me) router.replace('/login');
   }, [loading, me, router]);
   return (
-    <main className={`br space-theme staff-home ${sky}`} data-testid="staff-home" style={{ maxWidth: 560, margin: '0 auto' }}>
-      <SpaceBackdrop variant="app" />
-      <header className="row between" style={{ padding: '4px 0 8px' }}>
-        <span className="small muted">{business?.name}</span>
-        <button className="link-btn small" onClick={signOut}>{t('bridge.sign_out')}</button>
-      </header>
+    <OpenPage testId="staff-home">
+      <header className="staff-top"><b>{business?.name}</b><button type="button" className="u-link tap" onClick={signOut}>{t('bridge.sign_out')}</button></header>
       <MyDay />
-    </main>
+    </OpenPage>
   );
 }
 

@@ -5,7 +5,8 @@ import { api, ApiError } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useLoad } from '@/lib/useLoad';
 import { useLive, ownerLiveQuery } from '@/lib/live';
-import './growth.css';
+import { Btn, Card, Chip, List, Page, Person, Row, Sec, Sheet, Small, Two, Val } from '@/components/ui/Ui';
+import './myday.css';
 
 interface Booking { id: string; start: string; end: string; status: string; price: number | null; arrivedAt: string | null; lateMinutes: number; confirmed: boolean; service: string; staff: string | null; customer: string | null; phone: string | null; firstVisit: boolean; paidBy: string | null }
 interface Day { date: string; timezone: string; currency: string; business: string; me: { name: string | null; linked: boolean }; upiReady: boolean; collected: number; bookings: Booking[] }
@@ -54,110 +55,80 @@ export function MyDay() {
     await api(`/team/bookings/${pay.booking.id}/done`, { body: { paid } });
     setPay(null);
   });
-  useEffect(() => {
-    if (!pay) return;
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setPay(null);
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [pay]);
 
-  if (!data) return <section className="stack"><div className="card muted">{t('common.loading')}</div></section>;
-  const arc = 2 * Math.PI * 46;
+  if (!data) return <Page aria-busy><div className="u-sk" style={{ height: 52 }} /><div className="u-sk" style={{ height: 280 }} /></Page>;
+  const today = new Intl.DateTimeFormat(lang === 'en' ? 'en-IN' : `${lang}-IN`, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${data.date}T12:00:00Z`));
   return (
-    <section className="g-day" data-testid="my-day">
-      <div className="row between">
-        <div>
-          <div className="small muted">{new Intl.DateTimeFormat(lang === 'en' ? 'en-IN' : `${lang}-IN`, { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${data.date}T12:00:00Z`))}</div>
-          <h2 style={{ margin: 0 }}>{t('day.hi', { name: data.me.name ?? '' })}</h2>
-        </div>
-        <div style={{ textAlign: 'right' }}>
-          <div className="small muted">{t('day.collected')}</div>
-          <b key={data.collected} className="g-collected" style={{ fontSize: 24, display: 'inline-block' }} data-testid="day-collected">{money(data.collected, cur$)}</b>
-        </div>
+    <Page data-testid="my-day">
+      <div className="md-head">
+        <div><p>{today}</p><h1>{t('day.hi', { name: data.me.name ?? '' }).trim()}</h1></div>
+        <div><p>{t('day.collected')}</p><b data-testid="day-collected">{money(data.collected, cur$)}</b></div>
       </div>
       {!!data.bookings.length && (
-        <div className="g-day-dots" aria-label={t('day.progress', { done: doneCount, total: data.bookings.length })}>
+        <div className="md-bar" role="img" aria-label={t('day.progress', { done: doneCount, total: data.bookings.length })}>
           {data.bookings.map((b) => <i key={b.id} className={!['pending', 'confirmed'].includes(b.status) ? 'done' : b.id === cur?.id ? 'now' : ''} />)}
         </div>
       )}
+      {error && !pay && <p className="u-err" role="alert">{error}</p>}
 
       {cur ? (
-        <div key={cur.id} className="g-now" data-testid="day-now">
-          <span className="lbl">{cur.arrivedAt ? t('day.in_chair') : t('day.up_next', { time: time(cur.start) })}</span>
-          <div className="g-ring">
-            <svg width="112" height="112" viewBox="0 0 110 110" aria-hidden>
-              <circle cx="55" cy="55" r="46" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="8" />
-              <circle className="arc" cx="55" cy="55" r="46" fill="none" stroke="#FF8FC0" strokeWidth="8" strokeLinecap="round" strokeDasharray={arc} strokeDashoffset={cur.arrivedAt ? arc * 0.25 : arc} />
-            </svg>
-            <span className="ini">{(cur.customer ?? '?')[0]?.toUpperCase()}</span>
-          </div>
-          <span className="who">{cur.customer ?? t('day.walk_in')}</span>
-          <span className="small">{cur.service} · {time(cur.start)}{cur.price ? ` · ${money(cur.price, cur$)}` : ''}</span>
-          <div className="g-chip-row">
-            {cur.firstVisit && <span className="chip small">{t('day.first_visit')}</span>}
-            {cur.confirmed && <span className="chip small">{t('day.confirmed')}</span>}
-            {cur.lateMinutes > 0 && <span className="chip small">{t('day.late', { minutes: cur.lateMinutes })}</span>}
-          </div>
-        </div>
+        <Sec title={cur.arrivedAt ? t('day.in_chair') : t('day.up_next')} end={time(cur.start)}>
+          <Card key={cur.id} data-testid="day-now">
+            <div className="md-now">
+              <Person name={cur.customer ?? t('day.walk_in')} size={64} />
+              <div>
+                <b>{cur.customer ?? t('day.walk_in')}</b>
+                <p>{[cur.service, cur.price ? money(cur.price, cur$) : null].filter(Boolean).join(', ')}</p>
+                {(cur.firstVisit || cur.confirmed || cur.lateMinutes > 0) && (
+                  <div className="md-chips">
+                    {cur.lateMinutes > 0 && <Chip tone="attn">{t('day.late', { minutes: cur.lateMinutes })}</Chip>}
+                    {cur.firstVisit && <Chip tone="blue">{t('day.first_visit')}</Chip>}
+                    {cur.confirmed && <Chip tone="ok">{t('day.confirmed')}</Chip>}
+                  </div>
+                )}
+              </div>
+            </div>
+            {!cur.arrivedAt ? (
+              <>
+                <Btn disabled={busy} onClick={() => act(() => api(`/team/bookings/${cur.id}/arrived`, { method: 'POST' }))} data-testid="day-arrived">{t('day.arrived')}</Btn>
+                <Two>
+                  {cur.phone && <Btn kind="soft" small ic="phone" href={`tel:${cur.phone}`}>{t('public.call')}</Btn>}
+                  <Btn kind="soft" small disabled={busy} onClick={() => act(() => api(`/team/bookings/${cur.id}/no-show`, { method: 'POST' }))}>{t('day.no_show')}</Btn>
+                </Two>
+              </>
+            ) : <Btn disabled={busy} onClick={() => collect(cur)} data-testid="day-done">{cur.price ? t('day.done_collect', { amount: money(cur.price, cur$) }) : t('day.done')}</Btn>}
+          </Card>
+        </Sec>
       ) : (
-        <div className="card g-hero g-rise" data-testid="day-clear">
-          <h2>{data.bookings.length ? t('day.all_done') : t('day.nothing')}</h2>
-          <p>{data.bookings.length ? t('day.all_done_sub') : t('day.nothing_sub')}</p>
-        </div>
+        <Card data-testid="day-clear"><div className="u-empty"><b>{data.bookings.length ? t('day.all_done') : t('day.nothing')}</b><br />{data.bookings.length ? t('day.all_done_sub') : t('day.nothing_sub')}</div></Card>
       )}
-
-      {cur && (
-        <div className="stack" style={{ gap: 10 }}>
-          {!cur.arrivedAt ? (
-            <>
-              <button className="btn primary g-big g-pulse-btn" disabled={busy} onClick={() => act(() => api(`/team/bookings/${cur.id}/arrived`, { method: 'POST' }))} data-testid="day-arrived">{t('day.arrived')}</button>
-              <button className="link-btn" disabled={busy} onClick={() => act(() => api(`/team/bookings/${cur.id}/no-show`, { method: 'POST' }))}>{t('day.no_show')}</button>
-            </>
-          ) : (
-            <button className="btn g-big" style={{ background: '#5ee0b5', borderColor: '#5ee0b5', color: '#10332a' }} disabled={busy} onClick={() => collect(cur)} data-testid="day-done">
-              {cur.price ? t('day.done_collect', { amount: money(cur.price, cur$) }) : t('day.done')}
-            </button>
-          )}
-        </div>
-      )}
-      {error && <p className="error small">{error}</p>}
 
       {!!later.length && (
-        <div className="stack" style={{ gap: 8 }}>
-          <b>{t('day.later')}</b>
-          {later.map((b) => (
-            <div key={b.id} className="g-later">
-              <b>{time(b.start)}</b>
-              <div className="grow" style={{ minWidth: 0 }}><div style={{ fontWeight: 700 }}>{b.customer ?? t('day.walk_in')} · {b.service}</div><div className="small muted">{b.confirmed ? t('day.confirmed') : b.firstVisit ? t('day.first_visit') : ' '}</div></div>
-            </div>
-          ))}
-        </div>
+        <Sec title={t('day.later')}>
+          <List>{later.map((b) => <Row key={b.id} lead={<Person name={b.customer ?? t('day.walk_in')} />} t={b.customer ?? t('day.walk_in')} sub={[b.service, b.firstVisit && t('day.first_visit')].filter(Boolean).join(', ')} end={<Val>{time(b.start)}</Val>} />)}</List>
+        </Sec>
       )}
-      {!data.me.linked && <p className="small muted">{t('day.not_linked')}</p>}
+      {!data.me.linked && <Small>{t('day.not_linked')}</Small>}
 
       {pay && (
-        <div className="g-sheet-wrap" role="dialog" aria-modal="true" aria-label={t('day.collect_title')} onClick={(e) => e.target === e.currentTarget && setPay(null)}>
-          <div className="g-sheet" data-testid="day-pay">
-            <span className="grab" aria-hidden />
-            <b style={{ fontSize: 30 }}>{money(pay.booking.price ?? 0, cur$)}</b>
+        <Sheet title={t('day.collect_title')} onClose={() => setPay(null)} testId="day-pay">
+          <div className="md-pay">
+            <b>{money(pay.booking.price ?? 0, cur$)}</b>
             {pay.qr?.ready ? (
               <>
-                <span className="small" style={{ color: '#4c4870' }}>{t('day.scan_any_upi', { name: (pay.booking.customer ?? '').split(' ')[0] })}</span>
-                <div className="g-qr" role="img" aria-label={t('day.upi_qr')} dangerouslySetInnerHTML={{ __html: pay.qr.qrSvg ?? '' }} />
-                <button className="btn g-big block" style={{ background: '#1c1a3a', borderColor: '#1c1a3a', color: '#fff' }} disabled={busy} onClick={() => finish('upi')} data-testid="day-paid-upi">{t('day.got_it')}</button>
+                <p>{t('day.scan_any_upi', { name: (pay.booking.customer ?? t('day.walk_in')).split(' ')[0]! })}</p>
+                <div className="md-qr" role="img" aria-label={t('day.upi_qr')} dangerouslySetInnerHTML={{ __html: pay.qr.qrSvg ?? '' }} />
               </>
-            ) : pay.qr ? (
-              <p className="small" style={{ color: '#4c4870', textAlign: 'center' }}>{t('day.no_upi')}</p>
-            ) : (
-              <p className="small" style={{ color: '#4c4870' }}>{t('common.loading')}</p>
-            )}
-            <div className="row" style={{ gap: 8, width: '100%' }}>
-              <button className="btn block" style={{ color: '#1c1a3a' }} disabled={busy} onClick={() => finish('cash')} data-testid="day-paid-cash">{t('day.paid_cash')}</button>
-              <button className="btn block ghost" style={{ color: '#1c1a3a' }} disabled={busy} onClick={() => finish('later')}>{t('day.pay_later')}</button>
-            </div>
+            ) : pay.qr ? <p>{t('day.no_upi')}</p> : <div className="u-sk md-qr" />}
           </div>
-        </div>
+          {error && <p className="u-err" role="alert">{error}</p>}
+          {pay.qr?.ready && <Btn disabled={busy} onClick={() => finish('upi')} data-testid="day-paid-upi">{t('day.got_it')}</Btn>}
+          <Two>
+            <Btn kind="white" disabled={busy} onClick={() => finish('cash')} data-testid="day-paid-cash">{t('day.paid_cash')}</Btn>
+            <Btn kind="white" disabled={busy} onClick={() => finish('later')}>{t('day.pay_later')}</Btn>
+          </Two>
+        </Sheet>
       )}
-    </section>
+    </Page>
   );
 }

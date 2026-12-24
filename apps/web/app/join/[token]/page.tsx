@@ -1,12 +1,12 @@
 'use client';
 
-import '@/components/growth/growth.css';
 import { useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { api, apiUrl, ApiError, session } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import { useSession } from '@/lib/session';
-import { SpaceBackdrop } from '@/components/SpaceBackdrop';
+import { Btn, Person } from '@/components/ui/Ui';
+import { OpenPage, OpenTop, Title } from '@/components/ui/Open';
 
 /** Opening a team invite: who invited you and where; sign in, then you're on the team. */
 export default function JoinTeam() {
@@ -44,25 +44,18 @@ export default function JoinTeam() {
     }
   };
   return (
-    <main className="page center space-theme" data-testid="join-page">
-      <SpaceBackdrop />
-      <section className="stack" style={{ maxWidth: 420, width: '100%', textAlign: 'center', alignItems: 'center' }}>
-        {inv && (
-          <>
-            <span className="agent-dot lg a-nudge" aria-hidden>{inv.business[0]?.toUpperCase()}</span>
-            <h1 style={{ margin: 0 }}>{t('join.title', { business: inv.business })}</h1>
-            <p className="muted" style={{ margin: 0 }}>{inv.inviter ? t('join.by', { name: inv.inviter, role: `@team.role.${inv.role}` }) : t(`team.role.${inv.role}.desc`)}</p>
-            {!inv.valid ? (
-              <p className="error">{t('join.expired')}</p>
-            ) : loading ? null : me ? (
-              <button className="btn primary g-big block" disabled={busy} onClick={join} data-testid="join-accept">{t('join.accept')}</button>
-            ) : (
-              <a className="btn primary g-big block" href={`/login?next=${encodeURIComponent(`/join/${token}`)}`} data-testid="join-signin">{t('join.signin')}</a>
-            )}
-          </>
-        )}
-        {error && <p className="error">{error}</p>}
-      </section>
-    </main>
+    <OpenPage testId="join-page" busy={!inv && !error} foot={!inv?.valid || loading ? undefined : me
+      ? <Btn disabled={busy} onClick={join} data-testid="join-accept">{busy ? t('common.wait') : t('join.accept')}</Btn>
+      : <Btn href={`/login?next=${encodeURIComponent(`/join/${token}`)}`} data-testid="join-signin">{t('join.signin')}</Btn>}>
+      <OpenTop />
+      {inv && (
+        <div className="op-hero">
+          <Person name={inv.business} size={76} />
+          <Title center sub={inv.inviter ? t('join.by', { name: inv.inviter, role: `@team.role.${inv.role}` }) : t(`team.role.${inv.role}.desc`)}>{t('join.title', { business: inv.business })}</Title>
+        </div>
+      )}
+      {inv && !inv.valid && <p className="u-err" role="alert">{t('join.expired')}</p>}
+      {error && <p className="u-err" role="alert">{error}</p>}
+    </OpenPage>
   );
 }

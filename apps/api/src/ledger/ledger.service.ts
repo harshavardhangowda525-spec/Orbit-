@@ -445,7 +445,8 @@ export class LedgerService implements OnModuleInit {
       await this.syncInvoice(tx, i.id).catch(() => undefined);
       const fresh = await tx.one(`SELECT * FROM invoices WHERE id = $1`, [i.id]);
       const x = shape(fresh);
-      return { number: x.number, status: x.status, issuedAt: x.issuedAt, dueAt: x.dueAt, paidAt: x.paidAt, currency: x.currency, lines: x.lines, subtotal: x.subtotal, taxTotal: x.taxTotal, total: x.total, tax: x.tax,
+      const shop = await tx.one<{ slug: string }>(`SELECT slug FROM businesses WHERE id = app_current_business()`);
+      return { slug: shop?.slug ?? null, number: x.number, status: x.status, issuedAt: x.issuedAt, dueAt: x.dueAt, paidAt: x.paidAt, currency: x.currency, lines: x.lines, subtotal: x.subtotal, taxTotal: x.taxTotal, total: x.total, tax: x.tax,
         seller: fresh.seller_snapshot, customer: { name: fresh.customer_snapshot?.name ?? null, gstin: fresh.customer_snapshot?.gstin ?? null }, placeOfSupply: x.placeOfSupply,
         placeOfSupplyName: x.placeOfSupply ? GST_STATES[x.placeOfSupply] ?? null : null, payUrl: ['sent', 'overdue'].includes(x.status) ? fresh.pay_link_url : null };
     });

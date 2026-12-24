@@ -1,82 +1,13 @@
-/*
- * Sign-in, exactly as the Liquid "Login" design: three soft colour blobs on #F2F3F7,
- * a back button and language chip, the Orbit mark and a 30px heading, then one glass
- * card holding the Log in / Create account switch, Google, email fields with their
- * labels inside, a four-bar strength meter, and the done / reset screens.
- */
-.lg { position: relative; min-height: 100dvh; overflow: hidden; background: #f2f3f7; color: #0b0b0f; font-family: var(--font-inter), system-ui, sans-serif; font-size: 15px; line-height: 1.4; color-scheme: light; }
-.lg-blob { position: absolute; border-radius: 50%; pointer-events: none; }
-.lg-blob.b1 { top: -40px; left: -60px; width: 260px; height: 260px; background: #7fb2ff; filter: blur(50px); opacity: 0.6; }
-.lg-blob.b2 { top: 110px; right: -70px; width: 230px; height: 230px; background: #7be3b4; filter: blur(50px); opacity: 0.55; }
-.lg-blob.b3 { top: 330px; left: 60px; width: 200px; height: 200px; background: #ffb27a; filter: blur(52px); opacity: 0.4; }
-.lg-col { position: relative; z-index: 1; max-width: 440px; margin: 0 auto; min-height: 100dvh; display: flex; flex-direction: column; padding: calc(env(safe-area-inset-top, 0px) + 50px) 14px calc(env(safe-area-inset-bottom, 0px) + 34px); box-sizing: border-box; }
-
-.lg-top { display: flex; justify-content: space-between; align-items: center; padding: 0 6px; }
-.lg-round { width: 40px; height: 40px; border-radius: 50%; background: rgba(255, 255, 255, 0.5); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 0.5px solid rgba(255, 255, 255, 0.9); display: grid; place-items: center; color: #0b0b0f; transition: transform 0.3s cubic-bezier(0.2, 1.5, 0.3, 1); }
-.lg-round:active { transform: scale(0.9); }
-.lg-lang { position: relative; font-size: 13px; font-weight: 600; padding: 7px 12px; border-radius: 14px; background: rgba(255, 255, 255, 0.5); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border: 0.5px solid rgba(255, 255, 255, 0.9); cursor: pointer; }
-.lg-lang select { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 16px; }
-.lg-lang:focus-within { outline: 2px solid #0a64ff; outline-offset: 2px; }
-
-.lg-head { padding: 12px 10px 0; animation: lg-in 0.45s ease both; }
-.lg-head h1 { margin: 10px 0 0; font-size: 30px; line-height: 1.12; font-weight: 800; letter-spacing: -0.03em; }
-.lg-head p { margin: 6px 0 0; color: #4a4a52; }
-
-.lg-card { margin-top: 18px; border-radius: 32px; padding: 18px; background: rgba(255, 255, 255, 0.55); -webkit-backdrop-filter: blur(26px) saturate(200%); backdrop-filter: blur(26px) saturate(200%); border: 0.5px solid rgba(255, 255, 255, 0.95); box-shadow: inset 0 1px 1px #fff, 0 24px 50px -24px rgba(20, 40, 90, 0.35); animation: lg-card 0.7s cubic-bezier(0.2, 1.2, 0.3, 1) both; }
-@keyframes lg-card { from { opacity: 0; transform: translateY(18px) scale(0.98); } to { opacity: 1; transform: none; } }
-
-.lg-tabs { position: relative; display: flex; padding: 4px; border-radius: 16px; background: rgba(11, 11, 15, 0.06); }
-.lg-tab-pill { position: absolute; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px); border-radius: 12px; background: #fff; box-shadow: 0 2px 10px rgba(20, 40, 90, 0.14); transition: transform 0.5s cubic-bezier(0.2, 1.5, 0.3, 1); }
-.lg-tabs button { position: relative; flex: 1; height: 38px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: #0b0b0f; cursor: pointer; }
-
-.lg-google { margin-top: 14px; width: 100%; height: 52px; border-radius: 16px; border: 0; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px #e3e4ea; display: flex; align-items: center; justify-content: center; gap: 10px; font: inherit; font-size: 15px; font-weight: 600; color: #0b0b0f; cursor: pointer; transition: transform 0.3s cubic-bezier(0.2, 1.5, 0.3, 1); }
-.lg-google:active { transform: scale(0.97); }
-.lg-or { display: flex; align-items: center; gap: 10px; margin: 14px 0; font-size: 12px; color: #6c6c74; }
-.lg-or span { flex: 1; height: 1px; background: rgba(11, 11, 15, 0.1); }
-.lg-gap { margin-top: 14px; }
-
-.lg-fld { display: block; padding: 9px 14px; border-radius: 16px; background: rgba(255, 255, 255, 0.7); box-shadow: inset 0 0 0 1px rgba(11, 11, 15, 0.08); cursor: text; transition: box-shadow 0.2s, background 0.2s; }
-.lg-fld + .lg-fld { margin-top: 8px; }
-.lg-fld.row { display: flex; align-items: center; gap: 8px; padding: 9px 8px 9px 14px; }
-.lg-fld-main { flex: 1; min-width: 0; }
-.lg-fld:focus-within { background: #fff; box-shadow: inset 0 0 0 1.5px #0a64ff, 0 0 0 4px rgba(10, 100, 255, 0.12); }
-.lg-fld-l { display: block; font-size: 12px; font-weight: 600; color: #6c6c74; }
-.lg-fld input { display: block; width: 100%; border: 0; outline: 0; background: none; padding: 2px 0 0; font: inherit; font-size: 16px; color: #0b0b0f; }
-.lg-fld input::placeholder { color: #a0a0a8; }
-.lg-eye { width: 36px; height: 36px; flex: none; border: 0; border-radius: 12px; background: none; color: #6c6c74; display: grid; place-items: center; cursor: pointer; }
-.lg-eye:hover { background: rgba(11, 11, 15, 0.05); }
-
-.lg-strength { margin: 10px 4px 0; }
+.lg-form { gap: 14px; }
+.lg-pass { position: relative; display: block; }
+.lg-pass .u-input { padding-right: 52px; }
+.lg-eye { position: absolute; right: 3px; top: 3px; width: 44px; height: 44px; border: 0; padding: 0; border-radius: 50%; background: none; color: var(--u-mut); display: grid; place-items: center; cursor: pointer; }
+.lg-forgot { align-self: flex-end; margin: -8px 4px -4px; }
 .lg-bars { display: flex; gap: 4px; }
-.lg-bars span { flex: 1; height: 4px; border-radius: 2px; transition: background 0.3s; }
-.lg-strength-t { margin-top: 6px; font-size: 12px; }
-
-.lg-err { margin: 10px 4px 0; font-size: 13px; color: #c2340a; font-weight: 600; }
-.lg-info { margin: 10px 4px 0; font-size: 13px; color: #1e7a4a; font-weight: 600; }
-.lg-btn { margin-top: 14px; width: 100%; height: 54px; border-radius: 18px; border: 0; background: #0a64ff; color: #fff; font: inherit; font-size: 16px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 10px; text-decoration: none; cursor: pointer; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 12px 24px -10px rgba(10, 100, 255, 0.65); transition: transform 0.3s cubic-bezier(0.2, 1.5, 0.3, 1), opacity 0.2s; }
-.lg-btn:active { transform: scale(0.97); }
-.lg-btn:disabled { opacity: 0.7; cursor: default; }
-.lg-spin { width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(255, 255, 255, 0.35); border-top-color: #fff; box-sizing: border-box; animation: lg-spin 0.8s linear infinite; }
-@keyframes lg-spin { to { transform: rotate(360deg); } }
-.lg-link { display: block; margin: 12px auto 0; border: 0; background: none; color: #0a64ff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
-
-.lg-in { animation: lg-in 0.45s ease both; }
-@keyframes lg-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-.lg-h2 { margin: 2px 0 0; font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
-.lg-p { margin: 6px 0 14px; font-size: 14px; color: #4a4a52; }
-.lg-done { text-align: center; padding: 10px 4px 4px; }
-.lg-done h2 { margin: 12px 0 0; font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
-.lg-done p { margin: 6px 0 16px; font-size: 14px; color: #4a4a52; }
-.lg-done .lg-btn { margin-top: 0; }
-.lg-chk { stroke-dasharray: 40; animation: lg-draw 0.6s ease 0.15s both; }
-@keyframes lg-draw { from { stroke-dashoffset: 40; } to { stroke-dashoffset: 0; } }
-.lg-shake { animation: lg-shake 0.4s ease; }
-@keyframes lg-shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
-
-.lg-terms { margin: auto 16px 0; padding-top: 24px; text-align: center; font-size: 12px; color: #6c6c74; }
-.lg-terms a { color: inherit; text-decoration: none; }
-.lg button:focus-visible, .lg a:focus-visible { outline: 2px solid #0a64ff; outline-offset: 2px; }
-
-@media (min-width: 1024px) { .lg-col { justify-content: center; } .lg-terms { margin-top: 24px; } }
-.lg.paused *, .lg.paused *::before, .lg.paused *::after { animation-play-state: paused !important; }
-@media (prefers-reduced-motion: reduce) { .lg *, .lg *::before, .lg *::after { animation: none !important; transition: none !important; } }
+.lg-bars span { flex: 1; height: 5px; border-radius: 3px; background: var(--u-seg); transition: background 0.2s; }
+.lg-strength-t { margin-top: 6px; font-size: 14px; line-height: 19px; color: var(--u-mut); }
+.lg-or { display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 19px; color: var(--u-mut); }
+.lg-or span { flex: 1; border-top: 0.5px solid var(--u-line); }
+.lg-shake { animation: lg-shake 0.4s; }
+@keyframes lg-shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .lg-shake { animation: none; } }

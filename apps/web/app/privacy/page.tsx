@@ -1,4 +1,7 @@
+import '../agree/agree.css';
 import Link from 'next/link';
+import { List, Row, Sec } from '@/components/ui/Ui';
+import { OpenPage, OpenTop, Title } from '@/components/ui/Open';
 import { SupportContact } from '@/components/legal/SupportContact';
 
 export const metadata = { title: 'Privacy and sub-processors · Orbit' };
@@ -21,9 +24,10 @@ const SUBPROCESSORS: [string, string, string][] = [
 
 export default function Privacy() {
   return (
-    <main className="page stack" style={{ maxWidth: 760 }}>
-      <Link href="/" className="small">← Orbit</Link>
-      <h1>Privacy and sub-processors</h1>
+    <OpenPage wide>
+      <OpenTop back="/" />
+      <Title>Privacy and sub-processors</Title>
+      <div className="lt-text">
       <p>
         Orbit runs your business&apos;s customer conversations, bookings and follow-ups. Each business&apos;s data is kept separate from every
         other business&apos;s at the database level, and is used only to provide Orbit to that business.
@@ -35,20 +39,19 @@ export default function Privacy() {
         call audio are sent to these providers only to produce a reply, and Orbit records how much AI each
         business uses so it can apply plan allowances.
       </p>
-      <h2>Sub-processors</h2>
-      <p className="muted small">Companies that process data on Orbit&apos;s behalf. Integrations marked &quot;when connected&quot; are used only if the business connects them.</p>
-      <div className="table-wrap">
-        <table className="table">
-          <thead><tr><th>Company</th><th>Purpose</th><th>Location</th></tr></thead>
-          <tbody>{SUBPROCESSORS.map(([n, p, l]) => <tr key={n}><td>{n}</td><td>{p}</td><td>{l}</td></tr>)}</tbody>
-        </table>
       </div>
+      <Sec title="Sub-processors">
+      <p className="u-small">Companies that process data on Orbit&apos;s behalf. Integrations marked &quot;when connected&quot; are used only if the business connects them.</p>
+      <List>{SUBPROCESSORS.map(([n, p, l]) => <Row key={n} t={n} sub={p} end={<span className="u-note" style={{ flex: '0 1 auto', maxWidth: '34%', textAlign: 'right' }}>{l}</span>} />)}</List>
+      </Sec>
+      <div className="lt-text">
       <h2>Your choices</h2>
       <p>
         You can download your data or delete your account at any time: open the menu from your photo, then <Link href="/account">Account</Link>. Deleting
         removes your businesses, their customers and messages from Orbit straight away.
       </p>
       <SupportContact />
-    </main>
+      </div>
+    </OpenPage>
   );
 }

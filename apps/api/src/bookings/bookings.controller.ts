@@ -145,7 +145,7 @@ export class PublicBookingController {
     const businessId = await this.manageCtx(token);
     return this.db.withTenant(businessId, async (tx) => {
       const bk = await tx.one(
-        `SELECT bk.id, bk.start_at, bk.end_at, bk.status, bk.service_id, s.name AS service, st.name AS staff, c.name AS customer, c.language
+        `SELECT bk.id, bk.start_at, bk.end_at, bk.status, bk.service_id, s.name AS service, s.duration_min, s.price::float AS price, st.name AS staff, c.name AS customer, c.language
          FROM bookings bk JOIN services s ON s.id = bk.service_id LEFT JOIN staff st ON st.id = bk.staff_id LEFT JOIN customers c ON c.id = bk.customer_id
          WHERE bk.manage_token_hash = $1`,
         [hashToken(token)],
@@ -155,8 +155,8 @@ export class PublicBookingController {
       const hours = Number(ctx.policies?.cancellation_hours ?? 2);
       const canChange = ['pending', 'confirmed'].includes(bk.status) && new Date(bk.start_at).getTime() - Date.now() > hours * 3_600_000;
       return {
-        business: { name: ctx.name, slug: ctx.slug, timezone: ctx.timezone },
-        booking: { id: bk.id, start: bk.start_at, end: bk.end_at, status: bk.status, serviceId: bk.service_id, service: bk.service, staff: bk.staff, customer: bk.customer, localTime: formatTime(bk.language ?? 'en', bk.start_at, ctx.timezone) },
+        business: { name: ctx.name, slug: ctx.slug, timezone: ctx.timezone, address: ctx.address, currency: ctx.currency },
+        booking: { durationMin: bk.duration_min, price: bk.price, id: bk.id, start: bk.start_at, end: bk.end_at, status: bk.status, serviceId: bk.service_id, service: bk.service, staff: bk.staff, customer: bk.customer, localTime: formatTime(bk.language ?? 'en', bk.start_at, ctx.timezone) },
         canChange,
         policyHours: hours,
       };

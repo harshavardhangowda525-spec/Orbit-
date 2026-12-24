@@ -1,0 +1,5 @@
+/* The page behind the counter's QR code. */
+.sc-upi { display: flex; flex-direction: column; gap: 20px; }
+.sc-qr { width: 220px; margin: 4px auto; padding: 10px; border-radius: 16px; background: #fff; }
+.sc-qr svg { display: block; width: 100%; height: auto; }
+.u-page .u-input.sc-amount { min-height: 68px; font-size: 32px; line-height: 40px; font-weight: 700; letter-spacing: -0.02em; }

@@ -63,7 +63,7 @@ export class GrowthService implements OnModuleInit {
       const plan = await tx.one(`SELECT pl.features FROM businesses b JOIN plans pl ON pl.id = b.plan_id WHERE b.id = app_current_business()`);
       const rzpKeys = await this.shopRazorpay(tx);
       return {
-        name: p.name, slug: p.slug, type: p.type, timezone: p.timezone, currency: p.currency, address: [p.address, p.city].filter(Boolean).join(', ') || null,
+        name: p.name, slug: p.slug, type: p.type, timezone: p.timezone, currency: p.currency, address: (p.address && p.city && p.address.includes(p.city) ? p.address : [p.address, p.city].filter(Boolean).join(', ')) || null,
         photo: Array.isArray(p.photos) && p.photos[0] ? p.photos[0] : null,
         open: { now: !!range, until: range?.to ?? null, todayHours: closedToday || !today?.open ? null : today.ranges },
         nextFree,

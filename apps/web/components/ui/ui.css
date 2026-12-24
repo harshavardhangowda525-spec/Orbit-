@@ -107,7 +107,7 @@ button.u-row, a.u-row, label.u-row { cursor: pointer; }
 .u-btn.main, .space-theme.space-theme a.u-btn.main { background: var(--u-main); color: var(--u-on-main); }
 .u-btn.white, .space-theme.space-theme a.u-btn.white { background: var(--u-card); color: var(--u-link); box-shadow: var(--u-card-shadow); }
 .u-btn.text, .space-theme.space-theme a.u-btn.text { background: none; color: var(--u-link); }
-.u-btn.bad { background: none; color: var(--u-bad); }
+.u-btn.bad, .space-theme.space-theme a.u-btn.bad { background: none; color: var(--u-bad); }
 .space-theme.space-theme a.u-btn.soft { color: var(--u-ink); }
 .u-btn:disabled, .u-pill:disabled { opacity: 0.5; cursor: default; }
 .u-btn:active:not(:disabled), .u-round:active { transform: scale(0.98); }

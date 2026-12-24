@@ -89,6 +89,7 @@ export function Row({ t, pressed, sub, lead, end, when, whenTone = '', href, onC
       </span>
     </>
   );
+  if (href && /^(https?:|tel:|mailto:)/.test(href)) return <a href={href} className={cls} aria-label={label} {...(href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})} {...data}>{inner}</a>;
   if (href) return <Link href={href} className={cls} aria-label={label} aria-current={on ? 'true' : undefined} onClick={onClick} {...data}>{inner}</Link>;
   if (onClick) return <button type="button" className={cls} aria-label={label} aria-pressed={pressed} aria-expanded={expanded} onClick={onClick} disabled={disabled} {...data}>{inner}</button>;
   if (as === 'label') return <label className={cls} {...data}>{inner}</label>;
@@ -101,14 +102,14 @@ export const Meter = ({ value, max = 100, tone = '' }: { value: number; max?: nu
 
 /* ---------------------------------------------------------------- controls */
 type Kind = 'main' | 'soft' | 'white' | 'text' | 'bad';
-type BtnProps = { kind?: Kind; ic?: IconName; small?: boolean; href?: string; children: ReactNode; className?: string } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children'>;
-export function Btn({ kind = 'main', ic, small, href, children, className = '', ...r }: BtnProps) {
+type BtnProps = { kind?: Kind; ic?: IconName; small?: boolean; href?: string; /** Open a web address in this tab, not a new one. */ here?: boolean; children: ReactNode; className?: string } & Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children'>;
+export function Btn({ kind = 'main', ic, small, href, here, children, className = '', ...r }: BtnProps) {
   const cls = `u-btn ${kind} ${small ? 'h46' : ''} ${className}`;
   const inner = <>{ic && <Ic n={ic} size={20} />}{children}</>;
   if (href) {
     const { onClick, ...rest } = r as Record<string, unknown>;
     void onClick;
-    return /^(https?:|tel:|mailto:)/.test(href) ? <a href={href} className={cls} {...(href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})} {...rest}>{inner}</a> : <Link href={href} className={cls} {...rest}>{inner}</Link>;
+    return /^(https?:|tel:|mailto:)/.test(href) ? <a href={href} className={cls} {...(href.startsWith('http') && !here ? { target: '_blank', rel: 'noopener noreferrer' } : {})} {...rest}>{inner}</a> : <Link href={href} className={cls} {...rest}>{inner}</Link>;
   }
   return <button type="button" className={cls} {...r}>{inner}</button>;
 }

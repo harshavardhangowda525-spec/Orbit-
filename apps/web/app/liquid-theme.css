@@ -59,6 +59,7 @@ body:has(.space-theme:not(.sky-dark)) { background: #f2f3f7; }
 .liquid-sky .b1 { width: 70vmin; height: 70vmin; left: -18vmin; top: -16vmin; background: #7fb2ff; opacity: 0.5; animation: lq-drift 26s ease-in-out infinite alternate; }
 .liquid-sky .b2 { width: 56vmin; height: 56vmin; right: -16vmin; top: 22vh; background: #7be3b4; opacity: 0.4; animation: lq-drift 32s ease-in-out infinite alternate-reverse; }
 .liquid-sky .b3 { width: 60vmin; height: 60vmin; left: 18vw; bottom: -24vmin; background: #ffb27a; opacity: 0.32; animation: lq-drift 38s ease-in-out infinite alternate; }
+@media (min-width: 1024px) { .liquid-sky i { filter: blur(110px); } .liquid-sky .b1 { opacity: 0.36; } .liquid-sky .b2 { opacity: 0.26; } .liquid-sky .b3 { opacity: 0.2; } }
 @keyframes lq-drift { to { transform: translate3d(5vmin, 4vmin, 0) scale(1.08); } }
 
 /* ---------- Glass surfaces ---------- */
