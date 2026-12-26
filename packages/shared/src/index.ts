@@ -17,3 +17,4 @@ export * from './date-parse';
 export * from './teach';
 export * from './experience';
 export * from './legal';
+export * from './dex';
