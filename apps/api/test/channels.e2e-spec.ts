@@ -6,6 +6,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { createHmac } from 'node:crypto';
+import { MetaChannelsService } from '../src/channels/meta.service';
 import { bootApp, onboard, api, upgrade } from './helpers';
 import { JobsService } from '../src/jobs/jobs.service';
 import { DbService } from '../src/db/db.service';
@@ -17,6 +18,7 @@ import { TranscribeService } from '../src/voice/transcribe.service';
 const SECRET = 'test-meta-app-secret';
 const VERIFY = 'test-verify-token';
 
+let subscriptions: any[] = [];
 describe('Meta channels (WhatsApp, Messenger, Instagram)', () => {
   let app: NestExpressApplication;
   let jobs: JobsService;
@@ -53,6 +55,7 @@ describe('Meta channels (WhatsApp, Messenger, Instagram)', () => {
       if (u.startsWith('https://lookaside.fbsbx.com/')) return new Response(new Uint8Array([0x4f, 0x67, 0x67, 0x53, 1, 2, 3, 4]), { status: 200, headers: { 'content-type': 'audio/ogg' } });
       if (!u.startsWith('https://graph.facebook.com/')) return realFetch(url as any, init);
       if (/\/MEDIA\d+$/.test(u)) return new Response(JSON.stringify({ url: 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1', mime_type: 'audio/ogg; codecs=opus' }), { status: 200 });
+      if (/\/424242\/subscriptions$/.test(u) && !init?.body) return new Response(JSON.stringify({ data: subscriptions }), { status: 200 });
       const body = init?.body ? JSON.parse(init.body) : null;
       if (init?.method === 'POST') sent.push({ url: u, body });
       const ok = (d: object) => new Response(JSON.stringify(d), { status: 200 });
@@ -100,6 +103,33 @@ describe('Meta channels (WhatsApp, Messenger, Instagram)', () => {
     const ok = await http().get('/webhooks/meta').query({ 'hub.mode': 'subscribe', 'hub.verify_token': VERIFY, 'hub.challenge': '12345' }).expect(200);
     expect(ok.text).toBe('12345');
     await http().get('/webhooks/meta').query({ 'hub.mode': 'subscribe', 'hub.verify_token': 'wrong', 'hub.challenge': '1' }).expect(403);
+  });
+
+  it('points Meta at this server by itself, once, and keeps what else the app listens to', async () => {
+    const svc = app.get(MetaChannelsService);
+    const before = process.env.API_PUBLIC_URL;
+    process.env.API_PUBLIC_URL = 'https://api.orbit.example/';
+    subscriptions = [{ object: 'page', callback_url: 'https://old.example/webhooks/meta', active: true, fields: [{ name: 'feed' }, { name: 'messages' }] }];
+    try {
+      expect((await svc.webhooks()).map((r) => [r.object, r.ok, r.changed])).toEqual([['whatsapp_business_account', true, true], ['page', true, true], ['instagram', true, true]]);
+      const page = sent.find((x) => x.body?.object === 'page')!;
+      expect(page.body).toMatchObject({ callback_url: 'https://api.orbit.example/webhooks/meta', fields: 'feed,messages', verify_token: VERIFY });
+      sent = [];
+      subscriptions = ['whatsapp_business_account', 'page', 'instagram'].map((object) => ({ object, callback_url: 'https://api.orbit.example/webhooks/meta', active: true, fields: [{ name: 'messages' }] }));
+      await svc.webhooks();
+      expect(sent).toEqual([]);
+      // No token of our own set: Orbit makes one, and its own address accepts that one only.
+      delete process.env.META_VERIFY_TOKEN;
+      subscriptions = [];
+      await svc.webhooks();
+      const token = sent[0].body.verify_token;
+      expect(token).toMatch(/^[0-9a-f]{40}$/);
+      await http().get('/webhooks/meta').query({ 'hub.mode': 'subscribe', 'hub.verify_token': token, 'hub.challenge': '9' }).expect(200);
+      await http().get('/webhooks/meta').query({ 'hub.mode': 'subscribe', 'hub.verify_token': '', 'hub.challenge': '9' }).expect(403);
+    } finally {
+      process.env.META_VERIFY_TOKEN = VERIFY;
+      if (before === undefined) delete process.env.API_PUBLIC_URL; else process.env.API_PUBLIC_URL = before;
+    }
   });
 
   it('connects WhatsApp after checking the details with Meta', async () => {

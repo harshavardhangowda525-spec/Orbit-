@@ -90,6 +90,19 @@ export class MetaChannelsService implements OnModuleInit {
       send: (tx, m) => this.startWhatsApp(tx, m.customer.id, m.customer.phone!, m.agent, m.body),
     });
     this.jobs.register('channels.reply', (d) => this.aria.reply(d.businessId, d.conversationId));
+    this.jobs.register('channels.webhooks', () => this.webhooks());
+  }
+
+  /** Keeps Meta sending messages to this server, also after a move to a new address. */
+  async webhooks() {
+    const url = process.env.API_PUBLIC_URL ?? '';
+    if (!url.startsWith('https://') || !meta.metaConfig.appId || !meta.metaConfig.ready) return [];
+    const r = await meta.registerWebhooks(url);
+    for (const x of r) if (x.error || x.changed) {
+      if (x.error) logger.error(`Meta webhook ${x.object}: ${x.error}`, undefined, 'Channels');
+      else logger.log(`Meta webhook ${x.object}: now comes to this server`, 'Channels');
+    }
+    return r;
   }
 
   private connection(tx: Tx, type: MetaChannel) {

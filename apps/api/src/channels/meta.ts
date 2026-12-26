@@ -13,7 +13,8 @@ export const metaConfig = {
     return process.env.META_APP_SECRET ?? '';
   },
   get verifyToken() {
-    return process.env.META_VERIFY_TOKEN ?? '';
+    // Orbit registers its own webhooks (registerWebhooks), so a token only it can work out is enough.
+    return process.env.META_VERIFY_TOKEN || (this.appSecret && createHmac('sha256', this.appSecret).update('orbit webhook verify').digest('hex').slice(0, 40));
   },
   get version() {
     return process.env.META_GRAPH_VERSION || 'v27.0';
@@ -88,6 +89,28 @@ export async function checkAccount(channel: MetaChannel, accountId: string, toke
 export async function subscribeApp(channel: MetaChannel, pageId: string, token: string) {
   if (channel === 'whatsapp') return;
   await graph(`/${encodeURIComponent(pageId)}/subscribed_apps`, token, { body: { subscribed_fields: ['messages'] } });
+}
+
+/** What Meta should tell Orbit about, and where. */
+const HOOKS = ['whatsapp_business_account', 'page', 'instagram'] as const;
+/** Points Meta's webhooks at this server. Does nothing when they already do; keeps any other field the app listens to. */
+export async function registerWebhooks(apiUrl: string): Promise<{ object: string; ok: boolean; changed: boolean; error?: string }[]> {
+  const app = `${metaConfig.appId}|${metaConfig.appSecret}`;
+  const callback = `${apiUrl.replace(/\/$/, '')}/webhooks/meta`;
+  const now: any[] = (await graph(`/${metaConfig.appId}/subscriptions`, app))?.data ?? [];
+  const out = [];
+  for (const object of HOOKS) {
+    const have = now.find((x) => x.object === object);
+    const fields: string[] = (have?.fields ?? []).map((f: any) => (typeof f === 'string' ? f : f.name));
+    if (have?.callback_url === callback && have.active !== false && fields.includes('messages')) { out.push({ object, ok: true, changed: false }); continue; }
+    try {
+      await graph(`/${metaConfig.appId}/subscriptions`, app, { body: { object, callback_url: callback, verify_token: metaConfig.verifyToken, fields: [...new Set([...fields, 'messages'])].join(',') } });
+      out.push({ object, ok: true, changed: true });
+    } catch (e) {
+      out.push({ object, ok: false, changed: false, error: (e as Error).message });
+    }
+  }
+  return out;
 }
 
 // ---------- one-click connect (Embedded Signup / Facebook Login for Business) ----------
