@@ -18,8 +18,9 @@ async function main() {
   app.enableShutdownHooks();
   // Before listening: Vercel passes on live connections only if the server is already waiting for them.
   attachWebSockets(app, app.getHttpServer());
+  // Also before listening: on Vercel nothing after listen() runs.
+  await startJobs(app).catch((e) => logger.error(`background jobs did not start: ${e.message}`, e.stack, 'Main'));
   await app.listen(config.port);
-  await startJobs(app);
   logger.log(`Orbit API listening on :${config.port}`, 'Main');
 }
 
