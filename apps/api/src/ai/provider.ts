@@ -38,6 +38,7 @@ export class AiUnavailableError extends Error {}
 
 /** $ per 1M tokens: input, output, cache read, cache write (5-minute). */
 const PRICES: Record<string, [number, number, number, number]> = {
+  'claude-opus-5-6': [4, 20, 0.2, 5],
   'claude-opus-5-5': [4, 20, 0.2, 5],
   'claude-sonnet-5-5': [2, 10, 0.2, 2.5],
   'claude-haiku-5-5': [0.1, 0.5, 0.01, 0.125],

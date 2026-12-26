@@ -1,5 +1,6 @@
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { json } from 'express';
 import { AppModule } from './app.module';
 import { config, onVercel } from './config';
 import { logger } from './logger';
@@ -14,6 +15,8 @@ export function configureApp(app: NestExpressApplication) {
   if (onVercel) app.use(keepAwake(app));
   app.useGlobalFilters(new AllExceptionsFilter());
   app.enableCors({ origin: config.webOrigins, allowedHeaders: ['authorization', 'content-type', 'x-business-id', 'x-request-id', 'x-visitor-token', 'x-admin-session'], exposedHeaders: ['content-disposition'] });
+  // Dex's laptop sends pictures of the screen.
+  app.use('/dex/app/jobs', json({ limit: '6mb' }));
   // Keep the raw bytes too: Meta signs webhook bodies (X-Hub-Signature-256).
   app.useBodyParser('json', { limit: '256kb', verify: (req: any, _res: unknown, buf: Buffer) => { req.rawBody = buf; } });
   return app;

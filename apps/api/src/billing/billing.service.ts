@@ -24,12 +24,12 @@ import { validOrderSignature, validSubscriptionSignature } from '../ledger/razor
 import type { Tx } from '../db/db.service';
 
 /** Orbit's own Razorpay account (Orbit charging businesses for their plan). */
-const billingKeys = () => ({
+export const billingKeys = () => ({
   keyId: process.env.ORBIT_RAZORPAY_KEY_ID || process.env.RAZORPAY_KEY_ID || '',
   keySecret: process.env.ORBIT_RAZORPAY_KEY_SECRET || process.env.RAZORPAY_KEY_SECRET || '',
   webhookSecret: process.env.ORBIT_RAZORPAY_WEBHOOK_SECRET || process.env.RAZORPAY_WEBHOOK_SECRET || '',
 });
-const billingReady = () => !!(billingKeys().keyId && billingKeys().keySecret);
+export const billingReady = () => !!(billingKeys().keyId && billingKeys().keySecret);
 /**
  * Test mode (ORBIT_BILLING_MODE=test): plan purchases skip Razorpay entirely. Orbit makes a
  * test order, the owner confirms it on a "test payment" screen, and the same activation code
@@ -37,7 +37,7 @@ const billingReady = () => !!(billingKeys().keyId && billingKeys().keySecret);
  */
 export const billingTestMode = () => (process.env.ORBIT_BILLING_MODE ?? '').trim().toLowerCase() === 'test';
 
-async function rzp(path: string, body?: unknown) {
+export async function rzp(path: string, body?: unknown) {
   const k = billingKeys();
   const res = await fetch(`https://api.razorpay.com/v1${path}`, {
     method: body ? 'POST' : 'GET',
@@ -64,6 +64,9 @@ const ACTIVE = ['authenticated', 'active', 'pending'];
 @Injectable()
 export class BillingService {
   constructor(private readonly db: DbService, private readonly audit: AuditService, private readonly usageSvc: UsageService, private readonly ai: AiService, private readonly jobs: JobsService, private readonly ops: AdminOpsService, private readonly messaging: MessagingService) {}
+
+  /** Dex is sold on its own and never touches the business's plan (dex/dex.billing.ts). */
+  dex?: { webhook: (businessId: string, sub: any, event: string, pay: any) => Promise<unknown>; stopNow: (businessId: string) => Promise<void> };
 
   async overview(t: Tenant) {
     return this.db.withTenant(t.businessId, async (tx) => {
@@ -382,6 +385,7 @@ export class BillingService {
    * cannot confirm it, so the caller stops: an owner must never be charged for a deleted account.
    */
   async stopNow(businessId: string) {
+    await this.dex?.stopNow(businessId);
     const subs = await this.db.withTenant(businessId, (tx) => tx.q(`SELECT id, provider_subscription_id AS sid FROM subscriptions WHERE provider_subscription_id LIKE 'sub\\_%' AND status NOT IN ('cancelled', 'completed', 'expired')`));
     for (const s of subs) {
       const path = `/subscriptions/${encodeURIComponent(s.sid)}`;
@@ -460,6 +464,7 @@ export class BillingService {
     const ent = body?.payload?.subscription?.entity;
     const businessId = ent?.notes?.business_id;
     if (!ent?.id || !businessId || !/^[0-9a-f-]{36}$/.test(businessId)) return { ignored: true };
+    if (ent.notes.product === 'dex') return (await this.dex?.webhook(businessId, ent, String(body.event ?? ''), body?.payload?.payment?.entity)) ?? { ignored: true };
     return this.db.withTenant(businessId, async (tx) => {
       const sub = await tx.one(`SELECT * FROM subscriptions WHERE provider_subscription_id = $1 FOR UPDATE`, [ent.id]);
       if (!sub) return { ignored: 'unknown_subscription' };

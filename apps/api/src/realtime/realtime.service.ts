@@ -24,7 +24,8 @@ export interface LiveEvent {
     | 'call.ended'
     | 'held.changed'
     | 'changes.updated'
-    | 'muse.changed';
+    | 'muse.changed'
+    | 'dex.changed';
   data?: unknown;
 }
 
