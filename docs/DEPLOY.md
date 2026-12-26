@@ -167,6 +167,13 @@ While the app is in **Development** mode only people with a role on the app can 
 **5. Each business connects**
 In Orbit: **The Bridge → Powers → WhatsApp / Instagram / Messenger → Connect**. The form explains where to find each ID and token. WhatsApp can also take an approved **message template** (body `{{1}}`) so Orbit can send reminders to customers who last wrote more than 24 hours ago.
 
+**Instagram without Facebook**
+In the Meta app: **Instagram → API setup with Instagram login → Set up Instagram business login → Business login settings**.
+1. Add the OAuth redirect URI `https://<your orbit-web address>/connect/meta` (no slash at the end).
+2. Copy the **Instagram app ID** and **Instagram app secret** into orbit-api as `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`. The Instagram **Connect** button then opens Instagram's own sign-in.
+
+Without those two keys an owner can still connect by hand with a token from **Generate token** on the same Meta page. Meta sends messages to Orbit only once the app is **published**; until then Orbit fetches them itself (about every minute while Orbit is in use). Accounts that are not testers on the app need **App Review** for `instagram_business_basic`, `instagram_business_manage_messages` and `instagram_business_content_publish`.
+
 ## Outlook email and calendar (Microsoft)
 One Microsoft app for all businesses; each owner then clicks **Powers → Outlook** (or **Outlook Calendar**) **→ Connect** and signs in.
 1. Go to **portal.azure.com** → **Microsoft Entra ID** → **App registrations** → **New registration**.

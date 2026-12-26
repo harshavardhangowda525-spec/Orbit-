@@ -18,9 +18,9 @@ const META_FIELDS: Record<MetaType, { key: string; label: string; hint: string; 
     { key: 'accessToken', label: 'meta.f.token', hint: 'meta.h.token_page', secret: true },
   ],
   instagram: [
-    { key: 'instagramId', label: 'meta.f.instagram_id', hint: 'meta.h.instagram_id' },
-    { key: 'pageId', label: 'meta.f.page_id', hint: 'meta.h.page_id_ig' },
-    { key: 'accessToken', label: 'meta.f.token', hint: 'meta.h.token_page', secret: true },
+    { key: 'accessToken', label: 'meta.f.token', hint: 'meta.h.token_ig', secret: true },
+    { key: 'pageId', label: 'meta.f.page_id', hint: 'meta.h.page_id_ig', optional: true },
+    { key: 'instagramId', label: 'meta.f.instagram_id', hint: 'meta.h.instagram_id', optional: true },
   ],
 };
 

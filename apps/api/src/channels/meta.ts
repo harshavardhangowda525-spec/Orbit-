@@ -33,9 +33,16 @@ export const metaConfig = {
   get loginConfigId() {
     return process.env.META_LOGIN_CONFIG_ID ?? '';
   },
+  /** The Instagram app inside the Meta app (Instagram → API setup with Instagram login): sign in with Instagram, no Facebook. */
+  get instagramAppId() {
+    return process.env.INSTAGRAM_APP_ID ?? '';
+  },
+  get instagramAppSecret() {
+    return process.env.INSTAGRAM_APP_SECRET ?? '';
+  },
   /** One-click connect needs the app id and the configuration ids as well. */
   get oneClick() {
-    return { whatsapp: !!(this.ready && this.appId && this.whatsappConfigId), pages: !!(this.ready && this.appId && this.loginConfigId) };
+    return { whatsapp: !!(this.ready && this.appId && this.whatsappConfigId), pages: !!(this.ready && this.appId && this.loginConfigId), instagram: !!(this.ready && this.instagramAppId && this.instagramAppSecret) };
   },
   /** Webhooks can be received (and channels connected) only with the app secret and verify token set. */
   get ready() {
@@ -49,10 +56,16 @@ export class MetaError extends Error {
   }
 }
 
+/** Marks a stored token as coming from Instagram's own login: it works on graph.instagram.com, not on graph.facebook.com. */
+const IG = 'instagram:';
+export const viaInstagram = (token: string) => token.startsWith(IG);
+export const instagramToken = (raw: string) => (viaInstagram(raw) ? raw : IG + raw);
+
 export async function graph(path: string, token: string, init: { method?: string; body?: unknown } = {}) {
-  const res = await fetch(`${metaConfig.graph}${path}`, {
+  const ig = viaInstagram(token);
+  const res = await fetch(`${ig ? `https://graph.instagram.com/${metaConfig.version}` : metaConfig.graph}${path}`, {
     method: init.method ?? (init.body ? 'POST' : 'GET'),
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${ig ? token.slice(IG.length) : token}`, 'content-type': 'application/json' },
     body: init.body ? JSON.stringify(init.body) : undefined,
     signal: AbortSignal.timeout(20_000),
   });
@@ -61,12 +74,14 @@ export async function graph(path: string, token: string, init: { method?: string
   return data;
 }
 
-/** Webhook signature: X-Hub-Signature-256 = "sha256=" + HMAC-SHA256(app secret, raw body). */
+/** Webhook signature: X-Hub-Signature-256 = "sha256=" + HMAC-SHA256(app secret, raw body). Instagram's own login signs with the Instagram app's secret. */
 export function validSignature(raw: Buffer | undefined, header: string | undefined): boolean {
-  if (!raw || !header?.startsWith('sha256=') || !metaConfig.appSecret) return false;
-  const expected = createHmac('sha256', metaConfig.appSecret).update(raw).digest();
+  if (!raw || !header?.startsWith('sha256=')) return false;
   const got = Buffer.from(header.slice(7), 'hex');
-  return got.length === expected.length && timingSafeEqual(got, expected);
+  return [metaConfig.appSecret, metaConfig.instagramAppSecret].filter(Boolean).some((secret) => {
+    const expected = createHmac('sha256', secret).update(raw).digest();
+    return got.length === expected.length && timingSafeEqual(got, expected);
+  });
 }
 
 // ---------- connecting ----------
@@ -183,6 +198,102 @@ export async function listPages(userToken: string): Promise<PageChoice[]> {
   }));
 }
 
+// ---------- Instagram's own login (no Facebook account or Page) ----------
+
+export interface InstagramLogin { token: string; expiresAt: Date }
+const DAYS_60 = 60 * 24 * 60 * 60;
+/** Meta's examples wrap some answers in data[0]; the servers mostly do not. */
+const first = (d: any) => (Array.isArray(d?.data) ? d.data[0] ?? {} : d ?? {});
+async function instagramJson(url: string, init?: RequestInit): Promise<any> {
+  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(20_000) });
+  const d: any = await res.json().catch(() => ({}));
+  if (!res.ok) throw new MetaError(res.status, d?.error_message ?? d?.error?.message ?? 'Instagram did not accept the sign-in. Please try again.', d?.error?.code);
+  return first(d);
+}
+
+/** The code from Instagram's sign-in page becomes a token that lasts 60 days. */
+export async function instagramExchange(code: string, redirectUri: string): Promise<InstagramLogin> {
+  const c = metaConfig;
+  const short = await instagramJson('https://api.instagram.com/oauth/access_token', {
+    method: 'POST',
+    body: new URLSearchParams({ client_id: c.instagramAppId, client_secret: c.instagramAppSecret, grant_type: 'authorization_code', redirect_uri: redirectUri, code: code.replace(/#_$/, '') }),
+  });
+  if (!short.access_token) throw new MetaError(400, 'Instagram did not accept the sign-in. Please try again.');
+  const granted = Array.isArray(short.permissions) ? short.permissions.join(',') : String(short.permissions ?? '');
+  if (granted && !granted.includes('manage_messages')) throw new MetaError(400, 'Please allow Orbit to manage messages, so Aria can answer your customers.');
+  const long = await instagramJson(`https://graph.instagram.com/access_token?${new URLSearchParams({ grant_type: 'ig_exchange_token', client_secret: c.instagramAppSecret, access_token: short.access_token })}`);
+  return { token: instagramToken(long.access_token), expiresAt: new Date(Date.now() + (Number(long.expires_in) || DAYS_60) * 1000) };
+}
+
+/** Another 60 days. Instagram allows this once a token is a day old and still valid. */
+export async function instagramRefresh(token: string): Promise<InstagramLogin> {
+  const d = await instagramJson(`https://graph.instagram.com/refresh_access_token?${new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: token.slice(IG.length) })}`);
+  if (!d.access_token) throw new MetaError(400, 'Instagram did not renew the connection.');
+  return { token: instagramToken(d.access_token), expiresAt: new Date(Date.now() + (Number(d.expires_in) || DAYS_60) * 1000) };
+}
+
+/** The account a token belongs to. `user_id` is the id Instagram's webhooks use. */
+export async function instagramMe(token: string): Promise<{ id: string; username: string }> {
+  const d = first(await graph('/me?fields=user_id,username', token));
+  if (!d.user_id) throw new MetaError(400, 'Instagram did not say which account this is. It must be a Business or Creator account.');
+  return { id: String(d.user_id), username: String(d.username ?? '') };
+}
+
+/** Send this account's messages to Orbit. */
+export async function subscribeInstagram(id: string, token: string) {
+  await graph(`/${encodeURIComponent(id)}/subscribed_apps?subscribed_fields=messages`, token, { method: 'POST' });
+}
+
+export interface InstagramMessage { id: string; at: Date; fromId: string; fromUsername: string; text: string; thread: string }
+const time = (v: unknown) => new Date(/^\d+$/.test(String(v)) ? Number(v) * (Number(v) < 1e12 ? 1000 : 1) : String(v));
+/** Messages newer than `since`, both ways, oldest first. For apps Meta does not send webhooks to yet (not published). */
+export async function instagramRecent(token: string, since: Date): Promise<InstagramMessage[]> {
+  const list = await graph('/me/conversations?platform=instagram&fields=id,updated_time&limit=25', token);
+  const out: InstagramMessage[] = [];
+  for (const c of list.data ?? []) {
+    if (c.updated_time && time(c.updated_time) < since) continue;
+    const d = await graph(`/${encodeURIComponent(c.id)}?fields=messages`, token);
+    for (const m of (d.messages?.data ?? []).slice(0, 20)) {
+      if (!m.id || time(m.created_time) < since) continue;
+      const full = await graph(`/${encodeURIComponent(m.id)}?fields=id,created_time,from,message`, token);
+      if (full.from?.id) out.push({ id: String(m.id), at: time(m.created_time), fromId: String(full.from.id), fromUsername: String(full.from.username ?? ''), text: String(full.message ?? '').trim(), thread: String(c.id) });
+    }
+  }
+  return out.sort((a, b) => a.at.getTime() - b.at.getTime());
+}
+
+/** Instagram's own API takes at most 1,000 bytes a message; Hindi and Kannada letters are 3 bytes each. */
+export function splitForInstagram(text: string, max = 1000): string[] {
+  const out: string[] = [];
+  let cur = '';
+  for (const part of text.split(/(?<=\s)/)) {
+    if (Buffer.byteLength(cur + part) <= max) { cur += part; continue; }
+    if (cur.trim()) out.push(cur.trim());
+    cur = '';
+    for (const ch of part) {
+      if (Buffer.byteLength(cur + ch) > max) { out.push(cur); cur = ''; }
+      cur += ch;
+    }
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+export async function sendInstagram(id: string, token: string, recipientId: string, body: string, humanAgent: boolean): Promise<SendResult> {
+  let sent = '';
+  for (const text of splitForInstagram(body)) {
+    try {
+      const d = await graph(`/${encodeURIComponent(id)}/messages`, token, { body: { recipient: { id: recipientId }, message: { text }, ...(humanAgent ? { messaging_type: 'MESSAGE_TAG', tag: 'HUMAN_AGENT' } : {}) } });
+      sent ||= d.message_id ?? '';
+    } catch (e) {
+      // Once a first part is out, trying the whole message again would send it twice.
+      if (!sent) throw e;
+      break;
+    }
+  }
+  return { id: sent };
+}
+
 // ---------- sending ----------
 
 export interface SendResult {
@@ -264,6 +375,10 @@ export interface Inbound {
   audio?: { mediaId?: string; url?: string; mime?: string | null };
   /** A WhatsApp photo (an owner can send photos for posts). */
   image?: { mediaId: string; mime: string | null };
+  /** Orbit fetched it (Instagram, before Meta sends messages by itself). */
+  polled?: boolean;
+  /** The owner already replied outside Orbit. */
+  answered?: boolean;
 }
 
 export interface StatusUpdate {

@@ -97,6 +97,11 @@ services:
         sync: false
       - key: META_LOGIN_CONFIG_ID
         sync: false
+      # Instagram's own login (Meta app > Instagram > API setup with Instagram login).
+      - key: INSTAGRAM_APP_ID
+        sync: false
+      - key: INSTAGRAM_APP_SECRET
+        sync: false
       # Demo businesses (Glow Studio, IronCore Gym) are for local development only.
       - key: SEED_DEMO
         value: "false"

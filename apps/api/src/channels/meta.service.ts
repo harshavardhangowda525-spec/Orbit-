@@ -49,7 +49,8 @@ const Connect = {
     templateLanguage: z.string().trim().max(10).optional().or(z.literal('')),
   }),
   messenger: z.object({ pageId: z.string().trim().regex(/^\d{5,30}$/), accessToken: z.string().trim().min(20).max(1000) }),
-  instagram: z.object({ instagramId: z.string().trim().regex(/^\d{5,30}$/), pageId: z.string().trim().regex(/^\d{5,30}$/), accessToken: z.string().trim().min(20).max(1000) }),
+  // Only a token: it came from Instagram's own login. With a Page: Facebook's way.
+  instagram: z.object({ instagramId: z.string().trim().regex(/^\d{5,30}$/).optional().or(z.literal('')), pageId: z.string().trim().regex(/^\d{5,30}$/).optional().or(z.literal('')), accessToken: z.string().trim().min(20).max(1000) }),
 };
 
 /**
@@ -91,6 +92,7 @@ export class MetaChannelsService implements OnModuleInit {
     });
     this.jobs.register('channels.reply', (d) => this.aria.reply(d.businessId, d.conversationId));
     this.jobs.register('channels.webhooks', () => this.webhooks());
+    this.jobs.register('channels.instagram', () => this.instagramSweep());
   }
 
   /** Keeps Meta sending messages to this server, also after a move to a new address. */
@@ -116,6 +118,8 @@ export class MetaChannelsService implements OnModuleInit {
     const parsed = Connect[type].safeParse(raw);
     if (!parsed.success) throw badRequest('invalid_input', parsed.error.issues[0]?.message ?? 'Please check the details.');
     const b: any = parsed.data;
+    if (type === 'instagram' && !b.pageId) return this.connectInstagram(t, { token: meta.instagramToken(b.accessToken), expiresAt: new Date(Date.now() + 60 * DAY) });
+    if (type === 'instagram' && !b.instagramId) throw badRequest('invalid_input', 'Please also enter the Instagram account ID, or leave the Page ID empty.');
     const creds: Creds =
       type === 'whatsapp' ? { token: b.accessToken, accountId: b.phoneNumberId }
         : type === 'messenger' ? { token: b.accessToken, accountId: b.pageId, pageId: b.pageId }
@@ -144,16 +148,16 @@ export class MetaChannelsService implements OnModuleInit {
   }
 
   /** Stores the (encrypted) connection and the webhook route; replaces an earlier one of the same kind. */
-  private async save(t: Tenant, type: MetaChannel, creds: Creds, label: string, settings: Record<string, unknown>) {
+  private async save(t: Tenant, type: MetaChannel, creds: Creds, label: string, settings: Record<string, unknown>, expiresAt: Date | null = null) {
     const taken = await this.db.one<{ business_id: string }>(`SELECT business_id FROM channel_routes WHERE channel = $1 AND external_id = $2`, [type, creds.accountId]);
     if (taken && taken.business_id !== t.businessId) throw new AppError(409, 'already_connected', 'This account is already connected to another business on Orbit.');
     const id = await this.db.withTenant(t.businessId, async (tx) => {
       const old = await tx.q<{ id: string }>(`UPDATE power_connections SET status = 'disconnected', encrypted_tokens = NULL WHERE power_type = $1 AND status <> 'disconnected' RETURNING id`, [type]);
       if (old.length) await tx.q(`DELETE FROM channel_routes WHERE power_connection_id = ANY($1::uuid[])`, [old.map((o) => o.id)]);
       const c = await tx.one(
-        `INSERT INTO power_connections (power_type, account_label, external_account, encrypted_tokens, settings, status, connected_by, last_sync_at)
-         VALUES ($1, $2, $3, $4, $5, 'connected', $6, now()) RETURNING id`,
-        [type, label, creds.accountId, seal(creds), JSON.stringify(settings), t.userId],
+        `INSERT INTO power_connections (power_type, account_label, external_account, encrypted_tokens, settings, status, connected_by, last_sync_at, token_expires_at)
+         VALUES ($1, $2, $3, $4, $5, 'connected', $6, now(), $7) RETURNING id`,
+        [type, label, creds.accountId, seal(creds), JSON.stringify(settings), t.userId, expiresAt],
       );
       await tx.q(
         `INSERT INTO channel_routes (channel, external_id, business_id, power_connection_id) VALUES ($1, $2, app_current_business(), $3)
@@ -173,7 +177,87 @@ export class MetaChannelsService implements OnModuleInit {
   /** What the Powers screen needs to open Meta's popups (all public values). */
   setup() {
     const c = meta.metaConfig;
-    return { oneClick: c.oneClick, appId: c.appId || null, version: c.version, whatsappConfigId: c.whatsappConfigId || null, loginConfigId: c.loginConfigId || null };
+    return { oneClick: c.oneClick, appId: c.appId || null, version: c.version, whatsappConfigId: c.whatsappConfigId || null, loginConfigId: c.loginConfigId || null, instagramAppId: c.instagramAppId || null };
+  }
+
+  /** Instagram's own sign-in page finished: no Facebook account or Page involved. */
+  async connectInstagramLogin(t: Tenant, raw: unknown) {
+    await this.ready(t, 'instagram');
+    if (!meta.metaConfig.oneClick.instagram) throw badRequest('power_not_configured', 'Instagram sign-in is not set up on this server yet (INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET).');
+    const b = z.object({ code: z.string().min(10).max(2000), redirectUri: RedirectUri }).safeParse(raw);
+    if (!b.success) throw badRequest('invalid_input', 'Instagram sign-in did not finish. Please try again.');
+    let login: meta.InstagramLogin;
+    try {
+      login = await meta.instagramExchange(b.data.code, b.data.redirectUri);
+    } catch (e) {
+      throw badRequest('meta_check_failed', `Instagram did not finish connecting: ${(e as Error).message}`);
+    }
+    return this.connectInstagram(t, login);
+  }
+
+  private async connectInstagram(t: Tenant, login: meta.InstagramLogin) {
+    let me: { id: string; username: string };
+    try {
+      me = await meta.instagramMe(login.token);
+    } catch (e) {
+      throw badRequest('meta_check_failed', `Instagram did not finish connecting: ${(e as Error).message}`);
+    }
+    // Refused before the app is published: Orbit fetches messages itself meanwhile, and asks again.
+    const subscribed = await this.subscribeInstagram(me.id, login.token);
+    return this.save(t, 'instagram', { token: login.token, accountId: me.id }, me.username ? `@${me.username}` : me.id, { via: 'instagram', username: me.username, subscribed }, login.expiresAt);
+  }
+
+  private subscribeInstagram(id: string, token: string) {
+    return meta.subscribeInstagram(id, token).then(() => true, (e) => { logger.warn(`Instagram messages not subscribed: ${e.message}`, 'Channels'); return false; });
+  }
+
+  /** Accounts on Instagram's own login: renew tokens before they run out, and fetch messages until Meta starts sending them. */
+  async instagramSweep() {
+    const rows = await this.db.adminTx((tx) => tx.q<{ business_id: string }>(
+      `SELECT business_id FROM power_connections WHERE power_type = 'instagram' AND status = 'connected' AND settings->>'via' = 'instagram'
+         AND (NOT (settings ? 'pushed') OR token_expires_at < now() + interval '30 days')`));
+    for (const r of rows) await this.instagramCheck(r.business_id).catch((e) => logger.error(`Instagram check: ${e.message}`, undefined, 'Channels'));
+  }
+
+  private async instagramCheck(businessId: string) {
+    const conn = await this.db.withTenant(businessId, (tx) => this.connection(tx, 'instagram'));
+    const creds = conn && open<Creds>(conn.encrypted_tokens);
+    if (!conn || !creds || !meta.viaInstagram(creds.token)) return;
+    try {
+      const age = Date.now() - new Date(conn.created_at).getTime();
+      if (conn.token_expires_at && new Date(conn.token_expires_at).getTime() < Date.now() + 30 * DAY && age > DAY) {
+        const fresh = await meta.instagramRefresh(creds.token);
+        creds.token = fresh.token;
+        await this.db.withTenant(businessId, (tx) => tx.q(`UPDATE power_connections SET encrypted_tokens = $2, token_expires_at = $3 WHERE id = $1 AND status = 'connected'`, [conn.id, seal(creds), fresh.expiresAt]));
+      }
+      if (conn.settings?.pushed) return;
+      // Nothing from before the owner connected: those customers were not writing to Aria.
+      const from = new Date(conn.created_at).getTime();
+      const seen = conn.settings?.seen ? new Date(conn.settings.seen).getTime() - 2 * 60_000 : 0;
+      const recent = await meta.instagramRecent(creds.token, new Date(Math.max(from, seen)));
+      const mine = (m: meta.InstagramMessage) => m.fromId === creds.accountId || (!!conn.settings?.username && m.fromUsername === conn.settings.username);
+      const ours = recent.filter(mine);
+      const known = ours.length ? await this.db.withTenant(businessId, (tx) => tx.q<{ id: string }>(`SELECT channel_message_id AS id FROM messages WHERE channel_message_id = ANY($1)`, [ours.map((m) => `ig:${m.id}`)])) : [];
+      const byOrbit = new Set(known.map((k) => k.id));
+      const messages: Inbound[] = recent.filter((m) => !mine(m)).map((m) => ({
+        channel: 'instagram', accountId: creds.accountId, from: m.fromId, name: null, messageId: m.id, text: m.text || '[Attachment]', at: m.at, polled: true,
+        // The owner already answered from the Instagram app: keep the message, Aria stays quiet.
+        answered: ours.some((o) => o.thread === m.thread && o.at > m.at && !byOrbit.has(`ig:${o.id}`)),
+      }));
+      await this.take(messages);
+      const last = recent.at(-1)?.at;
+      const subscribed = conn.settings?.subscribed || (await this.subscribeInstagram(creds.accountId, creds.token));
+      await this.db.withTenant(businessId, (tx) => tx.q(`UPDATE power_connections SET error = NULL, last_sync_at = now(), settings = settings || $2 WHERE id = $1`, [conn.id, JSON.stringify({ ...(last ? { seen: last.toISOString() } : {}), subscribed })]));
+    } catch (e) {
+      const ended = e instanceof meta.MetaError && e.code === 190;
+      logger.warn(`Instagram check failed: ${(e as Error).message}`, 'Channels');
+      await this.db.withTenant(businessId, async (tx) => {
+        await tx.q(`UPDATE power_connections SET status = $2, error = $3 WHERE id = $1 AND status = 'connected'`, [conn.id, ended ? 'error' : 'connected', ended ? 'token_expired' : 'sync_failed']);
+        if (!ended) return;
+        await tx.q(`INSERT INTO notifications (user_id, type, title, link) VALUES (NULL, 'power_disconnected', $1, '/bridge?view=powers')`, [JSON.stringify({ key: 'notify.power_broken', params: { power: '@power.instagram' } })]);
+        liveToBusiness(tx, { type: 'notification.new' });
+      });
+    }
   }
 
   /**
@@ -271,6 +355,11 @@ export class MetaChannelsService implements OnModuleInit {
   async handleWebhook(body: unknown) {
     const { messages, statuses } = meta.parseWebhook(body);
     for (const s of statuses) await this.status(s);
+    await this.take(messages);
+    return { messages: messages.length, statuses: statuses.length };
+  }
+
+  private async take(messages: Inbound[]) {
     const toAnswer = new Map<string, string>();
     for (const m of messages) {
       const r = await this.inbound(m);
@@ -280,7 +369,6 @@ export class MetaChannelsService implements OnModuleInit {
     for (const [conversationId, businessId] of toAnswer) {
       await this.jobs.enqueue('channels.reply', { businessId, conversationId }, { jobId: `reply:${conversationId}:${Date.now()}` });
     }
-    return { messages: messages.length, statuses: statuses.length };
   }
 
   private route(channel: MetaChannel, accountId: string) {
@@ -359,8 +447,10 @@ export class MetaChannelsService implements OnModuleInit {
           body: optingOut ? 'You will not get more messages from us here. Reply START to hear from us again.' : 'Welcome back! You will get messages from us here again.',
         });
       }
-      await tx.q(`UPDATE power_connections SET last_sync_at = now(), error = NULL WHERE id = $1`, [conn.id]);
-      return { businessId: route.business_id, conversationId: conv.id as string, answer: !optingOut && !optingIn };
+      // Meta sends this account's messages by itself: no need to go and fetch them.
+      const pushed = m.channel === 'instagram' && !m.polled && conn.settings?.via === 'instagram';
+      await tx.q(`UPDATE power_connections SET last_sync_at = now(), error = NULL, settings = settings || $2 WHERE id = $1`, [conn.id, JSON.stringify(pushed ? { pushed: true } : {})]);
+      return { businessId: route.business_id, conversationId: conv.id as string, answer: !optingOut && !optingIn && !m.answered };
     });
   }
 
@@ -416,8 +506,9 @@ export class MetaChannelsService implements OnModuleInit {
       else throw new meta.MetaError(400, 'The customer last wrote more than 24 hours ago. WhatsApp then needs an approved message template: add one in Powers → WhatsApp.');
     } else {
       const byPerson = m.sender.startsWith('user:');
-      if (age < DAY) r = await meta.sendPageMessage(creds.pageId!, creds.token, to, m.body, false);
-      else if (byPerson && age < 7 * DAY) r = await meta.sendPageMessage(creds.pageId!, creds.token, to, m.body, true);
+      const go = (human: boolean) => (meta.viaInstagram(creds.token) ? meta.sendInstagram(creds.accountId, creds.token, to, m.body, human) : meta.sendPageMessage(creds.pageId!, creds.token, to, m.body, human));
+      if (age < DAY) r = await go(false);
+      else if (byPerson && age < 7 * DAY) r = await go(true);
       else throw new meta.MetaError(400, `The customer last wrote more than ${byPerson ? '7 days' : '24 hours'} ago, so ${channel === 'instagram' ? 'Instagram' : 'Messenger'} does not allow a new message.`);
     }
     return { channelMessageId: `${PREFIX[channel]}:${r.id}` };
@@ -467,6 +558,12 @@ export class ChannelsController {
   @Post('pages/connect')
   pagesConnect(@CurrentTenant() t: Tenant, @Body() body: unknown) {
     return this.svc.connectPage(t, body);
+  }
+
+  @Roles('owner', 'manager')
+  @Post('instagram/login')
+  instagramLogin(@CurrentTenant() t: Tenant, @Body() body: unknown) {
+    return this.svc.connectInstagramLogin(t, body);
   }
 
   @Roles('owner', 'manager')

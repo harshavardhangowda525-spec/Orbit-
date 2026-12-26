@@ -70,3 +70,50 @@ test.describe('One-click WhatsApp on a phone', () => {
     await page.waitForURL(/view=powers.*result=expired/);
   });
 });
+
+/** Instagram's own login. Needs the API started with INSTAGRAM_APP_ID and INSTAGRAM_APP_SECRET too (E2E_IG_LOGIN=1). */
+test.describe('Instagram without Facebook', () => {
+  test.skip(!process.env.E2E_IG_LOGIN, 'API not started with the Instagram login settings');
+  test.beforeAll(() => {
+    psql(`UPDATE businesses SET plan_id = (SELECT id FROM plans WHERE code = 'pro') WHERE slug = 'glow-studio'`);
+    psql(`UPDATE plan_changes SET seen_at = now() WHERE business_id = (SELECT id FROM businesses WHERE slug = 'glow-studio')`);
+  });
+  test.afterAll(() => psql(`UPDATE businesses SET plan_id = (SELECT id FROM plans WHERE code = 'plus') WHERE slug = 'glow-studio'`));
+
+  test('Connect opens Instagram, never Facebook, and comes back to Orbit', async ({ page }) => {
+    let asked: URL | null = null;
+    let facebook = 0;
+    let sent: any = null;
+    await page.route(/facebook\.com|facebook\.net/, (r) => { if (r.request().isNavigationRequest()) facebook++; return r.abort(); });
+    await page.route('https://www.instagram.com/**', async (route) => {
+      asked = new URL(route.request().url());
+      const back = `${asked.searchParams.get('redirect_uri')}?code=code-from-instagram&state=${asked.searchParams.get('state')}#_`;
+      await route.fulfill({ status: 302, headers: { location: back } });
+    });
+    await page.route('**/channels/instagram/login', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      sent = route.request().postDataJSON();
+      await route.fulfill({ status: 201, contentType: 'application/json', headers: { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' }, body: '{"ok":true}' });
+    });
+    await signIn(page, SEED.salon);
+    await page.goto('/bridge?view=powers');
+    await page.locator('[data-power="instagram"]').getByRole('button', { name: /Connect/ }).click();
+    await page.waitForURL(/view=powers.*result=connected.*power=instagram/);
+    const origin = new URL(page.url()).origin;
+    expect(asked!.pathname).toBe('/oauth/authorize');
+    expect(asked!.searchParams.get('scope')).toContain('instagram_business_manage_messages');
+    expect(asked!.searchParams.get('enable_fb_login')).toBe('false');
+    expect(sent).toEqual({ code: 'code-from-instagram', redirectUri: `${origin}/connect/meta` });
+    expect(facebook).toBe(0);
+  });
+
+  test('by hand: only the token is needed', async ({ page }) => {
+    await signIn(page, SEED.salon);
+    await page.goto('/bridge?view=powers');
+    await page.locator('[data-by-hand="instagram"]').click();
+    const form = page.getByTestId('connect-instagram');
+    await expect(form.locator('input[required]')).toHaveCount(1);
+    await expect(form.locator('input').first()).toHaveAttribute('type', 'password');
+    await form.screenshot({ path: 'test-results/ig-form.png' });
+  });
+});

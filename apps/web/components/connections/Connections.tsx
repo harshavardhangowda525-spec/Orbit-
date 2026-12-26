@@ -6,7 +6,7 @@ import { DEFAULT_PLANS, planAllowsPower } from '@orbit/shared';
 import { api, ApiError } from '@/lib/api';
 import { useBridgeNav } from '@/lib/bridge-nav';
 import { useI18n } from '@/lib/i18n';
-import { MetaNotReady, PAGE_PICK, pagesLogin, preferRedirect, preloadMeta, startMetaRedirect, whatsappSignup, type MetaFlow, type MetaSetup } from '@/lib/meta';
+import { MetaNotReady, PAGE_PICK, pagesLogin, preferRedirect, preloadMeta, startInstagramLogin, startMetaRedirect, whatsappSignup, type MetaFlow, type MetaSetup } from '@/lib/meta';
 import { useLoad } from '@/lib/useLoad';
 import { HoldDialog } from '@/components/premium/HoldButton';
 import { BarHead } from '@/components/ui/Head';
@@ -48,10 +48,11 @@ export function PowersView({ result, resultPower }: { result: string | null; res
     try { setPagePick(JSON.parse(raw)); } catch { /* ignore */ }
   }, []);
   const find = (type: string) => data?.find((x) => x.type === type);
-  const oneClick = (type: string) => !!metaSetup && (type === 'whatsapp' ? metaSetup.oneClick.whatsapp : metaSetup.oneClick.pages);
+  const oneClick = (type: string) => !!metaSetup && (type === 'whatsapp' ? metaSetup.oneClick.whatsapp : metaSetup.oneClick.pages || (type === 'instagram' && metaSetup.oneClick.instagram));
   const done = () => { setOpen(null); void reload(); };
 
   const connectMeta = async (type: string) => {
+    if (type === 'instagram' && metaSetup!.oneClick.instagram) return startInstagramLogin(metaSetup!);
     if (preferRedirect()) return startMetaRedirect(metaSetup!, type as MetaFlow);
     try {
       if (type === 'whatsapp') {
