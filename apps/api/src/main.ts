@@ -1,9 +1,8 @@
 import 'reflect-metadata';
 // Vercel recognises the server's entry file by this import.
 import type { NestApplication } from '@nestjs/core';
-import { createServer, Server } from 'node:http';
 import { createApp } from './app.factory';
-import { config, onVercel } from './config';
+import { config } from './config';
 import { logger } from './logger';
 import { attachWebSockets } from './realtime/ws.gateway';
 import { JobsService } from './jobs/jobs.service';
@@ -17,34 +16,14 @@ async function startJobs(app: NestApplication) {
 async function main() {
   const app = (await createApp()) as unknown as NestApplication;
   app.enableShutdownHooks();
-  await app.listen(config.port);
+  // Before listening: Vercel passes on live connections only if the server is already waiting for them.
   attachWebSockets(app, app.getHttpServer());
+  await app.listen(config.port);
   await startJobs(app);
   logger.log(`Orbit API listening on :${config.port}`, 'Main');
 }
 
-const failed = (e: unknown) => {
+main().catch((e) => {
   logger.error(e instanceof Error ? e.message : String(e), e instanceof Error ? e.stack : undefined, 'Main');
   process.exit(1);
-};
-
-/**
- * Vercel is handed the server itself, straight away; that is how it passes on live
- * connections as well as requests. Whatever arrives while Orbit starts waits for it.
- */
-function forVercel(): Server {
-  const sockets = new Server();
-  const ready = (async () => {
-    const app = (await createApp()) as unknown as NestApplication;
-    await app.init();
-    attachWebSockets(app, sockets);
-    await startJobs(app);
-    return app.getHttpAdapter().getInstance() as (req: unknown, res: unknown) => void;
-  })();
-  ready.catch(failed);
-  const server = createServer((req, res) => void ready.then((handle) => handle(req, res)));
-  server.on('upgrade', (req, socket, head) => void ready.then(() => sockets.emit('upgrade', req, socket, head)));
-  return server.listen(config.port);
-}
-
-export default onVercel ? forVercel() : void main().catch(failed);
+});
