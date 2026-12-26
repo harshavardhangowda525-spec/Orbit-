@@ -34,12 +34,10 @@ export class JobsService implements OnModuleDestroy {
   /** Start processing (called once at boot in the API process). */
   async start(repeatables: { name: string; everyMs: number }[] = []) {
     if (runtime.jobsMode === 'db') {
-      for (const r of repeatables) {
-        await this.db.q(
-          `INSERT INTO background_jobs (name, key, every_ms) VALUES ($1, 'every:' || $1, $2)
-           ON CONFLICT (key) DO UPDATE SET every_ms = EXCLUDED.every_ms WHERE background_jobs.every_ms <> EXCLUDED.every_ms`,
-          [r.name, r.everyMs]);
-      }
+      await this.db.q(
+        `INSERT INTO background_jobs (name, key, every_ms) SELECT n, 'every:' || n, e FROM unnest($1::text[], $2::int[]) AS x(n, e)
+         ON CONFLICT (key) DO UPDATE SET every_ms = EXCLUDED.every_ms WHERE background_jobs.every_ms <> EXCLUDED.every_ms`,
+        [repeatables.map((r) => r.name), repeatables.map((r) => r.everyMs)]);
       this.timer ??= setInterval(() => void this.tick(), 20_000);
       this.timer.unref();
       return;
