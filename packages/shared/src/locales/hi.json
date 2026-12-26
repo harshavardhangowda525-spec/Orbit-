@@ -864,6 +864,8 @@
  "meta.f.instagram_id": "Instagram अकाउंट ID",
  "meta.f.page_id": "Facebook पेज ID",
  "meta.f.phone_number_id": "फ़ोन नंबर ID",
+ "meta.f.waba_id": "WhatsApp Business Account ID",
+ "meta.h.waba_id": "Meta के उसी पेज पर, Phone number ID के ठीक नीचे।",
  "meta.f.template": "बाद के संदेशों के लिए टेम्पलेट",
  "meta.f.template_lang": "टेम्पलेट भाषा कोड",
  "meta.f.token": "एक्सेस टोकन",

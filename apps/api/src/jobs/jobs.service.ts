@@ -63,6 +63,7 @@ export class JobsService implements OnModuleDestroy {
       await this.db.q(
         `INSERT INTO background_jobs (name, key, data, run_at) VALUES ($1, $2, $3, now() + $4 * interval '1 millisecond') ON CONFLICT (key) DO NOTHING`,
         [name, jobId ?? null, JSON.stringify(data), delay]);
+      if (!delay) this.soon = true;
       return;
     }
     if (runtime.jobsMode === 'inline' || !this.queue) {
@@ -83,13 +84,26 @@ export class JobsService implements OnModuleDestroy {
   private timer?: NodeJS.Timeout;
   private ticking: Promise<number> | null = null;
   private lastTick = 0;
+  /** This server queued work that should not wait, such as a reply to a customer. */
+  private soon = false;
+
+  /** db mode: run what is due, and for `ms` more, whatever this server queues to run at once. */
+  async drain(ms: number) {
+    const until = Date.now() + ms;
+    await this.tick();
+    while (this.soon || Date.now() < until) {
+      if (this.soon) await this.tick();
+      else await new Promise((r) => setTimeout(r, 250));
+    }
+  }
 
   /** db mode: run what is due now. Cheap to call often: at most once every 15 seconds, one at a time. */
   tick(force = false): Promise<number> {
     if (runtime.jobsMode !== 'db') return Promise.resolve(0);
     if (this.ticking) return this.ticking;
-    if (!force && Date.now() - this.lastTick < 15_000) return Promise.resolve(0);
+    if (!force && !this.soon && Date.now() - this.lastTick < 15_000) return Promise.resolve(0);
     this.lastTick = Date.now();
+    this.soon = false;
     this.ticking = this.runClaimed()
       .catch((e) => { logger.error(`background jobs: ${e.message}`, e.stack, 'Jobs'); return 0; })
       .finally(() => { this.ticking = null; });

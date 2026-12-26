@@ -864,6 +864,8 @@
  "meta.f.instagram_id": "Instagram account ID",
  "meta.f.page_id": "Facebook Page ID",
  "meta.f.phone_number_id": "Phone number ID",
+ "meta.f.waba_id": "WhatsApp Business Account ID",
+ "meta.h.waba_id": "On the same Meta page, just below the Phone number ID.",
  "meta.f.template": "Template for later messages",
  "meta.f.template_lang": "Template language code",
  "meta.f.token": "Access token",

@@ -864,6 +864,8 @@
  "meta.f.instagram_id": "Instagram ಖಾತೆ ID",
  "meta.f.page_id": "Facebook ಪೇಜ್ ID",
  "meta.f.phone_number_id": "ಫೋನ್ ಸಂಖ್ಯೆ ID",
+ "meta.f.waba_id": "WhatsApp Business Account ID",
+ "meta.h.waba_id": "Meta ದ ಅದೇ ಪುಟದಲ್ಲಿ, Phone number ID ಯ ಕೆಳಗೆ.",
  "meta.f.template": "ನಂತರದ ಸಂದೇಶಗಳಿಗೆ ಟೆಂಪ್ಲೇಟ್",
  "meta.f.template_lang": "ಟೆಂಪ್ಲೇಟ್ ಭಾಷಾ ಕೋಡ್",
  "meta.f.token": "ಆಕ್ಸೆಸ್ ಟೋಕನ್",

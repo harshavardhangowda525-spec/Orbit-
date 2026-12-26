@@ -8,6 +8,7 @@ export type MetaType = 'whatsapp' | 'messenger' | 'instagram';
 const META_FIELDS: Record<MetaType, { key: string; label: string; hint: string; secret?: boolean; optional?: boolean }[]> = {
   whatsapp: [
     { key: 'phoneNumberId', label: 'meta.f.phone_number_id', hint: 'meta.h.phone_number_id' },
+    { key: 'wabaId', label: 'meta.f.waba_id', hint: 'meta.h.waba_id' },
     { key: 'accessToken', label: 'meta.f.token', hint: 'meta.h.token_wa', secret: true },
     { key: 'templateName', label: 'meta.f.template', hint: 'meta.h.template', optional: true },
     { key: 'templateLanguage', label: 'meta.f.template_lang', hint: 'meta.h.template_lang', optional: true },

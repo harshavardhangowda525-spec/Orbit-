@@ -17,8 +17,7 @@ export function keepAwake(app: INestApplication) {
   return (req: Request, res: Response, next: NextFunction) => {
     waitUntil(new Promise<void>((done) => {
       res.once('close', () => {
-        const grace = req.method === 'GET' || req.method === 'OPTIONS' ? Promise.resolve() : new Promise((r) => setTimeout(r, 12_000));
-        void Promise.all([jobs.tick(), grace]).then(() => done());
+        void jobs.drain(req.method === 'GET' || req.method === 'OPTIONS' ? 0 : 12_000).finally(done);
       });
     }));
     next();

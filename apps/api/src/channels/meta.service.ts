@@ -43,6 +43,7 @@ interface Creds {
 const Connect = {
   whatsapp: z.object({
     phoneNumberId: z.string().trim().regex(/^\d{5,30}$/, 'The phone number ID is a long number from WhatsApp → API Setup.'),
+    wabaId: z.string().trim().regex(/^\d{5,30}$/, 'The WhatsApp Business Account ID is a long number from WhatsApp → API Setup.').optional().or(z.literal('')),
     accessToken: z.string().trim().min(20).max(1000),
     templateName: z.string().trim().max(512).optional().or(z.literal('')),
     templateLanguage: z.string().trim().max(10).optional().or(z.literal('')),
@@ -109,10 +110,16 @@ export class MetaChannelsService implements OnModuleInit {
     let label: string;
     try {
       label = await meta.checkAccount(type, creds.accountId, creds.token);
+      if (type === 'whatsapp') {
+        // Without this Meta never sends the customers' messages to Orbit.
+        creds.wabaId = b.wabaId || (await meta.findWaba(creds.accountId, creds.token)) || undefined;
+        if (creds.wabaId) await meta.subscribeWaba(creds.wabaId, creds.token);
+      }
       if (creds.pageId) await meta.subscribeApp(type, creds.pageId, creds.token);
     } catch (e) {
       throw badRequest('meta_check_failed', `Meta did not accept these details: ${(e as Error).message}`);
     }
+    if (type === 'whatsapp' && !creds.wabaId) throw badRequest('waba_needed', 'Please also paste the WhatsApp Business Account ID. It is just below the Phone number ID on the same Meta page.');
     const settings = type === 'whatsapp' && b.templateName ? { templateName: b.templateName, templateLanguage: b.templateLanguage || 'en' } : {};
     return this.save(t, type, creds, label, settings);
   }

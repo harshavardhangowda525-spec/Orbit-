@@ -57,8 +57,9 @@ describe('Meta channels (WhatsApp, Messenger, Instagram)', () => {
       if (init?.method === 'POST') sent.push({ url: u, body });
       const ok = (d: object) => new Response(JSON.stringify(d), { status: 200 });
       if (u.includes('/oauth/access_token')) oauthUrls.push(u);
-      if (u.includes('/debug_token?')) return ok({ data: { granular_scopes: [{ scope: 'whatsapp_business_management', target_ids: ['8890009'] }, { scope: 'business_management' }] } });
+      if (u.includes('/debug_token?')) return ok({ data: { granular_scopes: [{ scope: 'whatsapp_business_management', target_ids: u.includes('input_token=EAAG') ? ['8890001'] : u.includes('input_token=NOIDS') ? [] : ['8890009'] }, { scope: 'business_management' }] } });
       if (u.includes('/8890009/phone_numbers')) return ok({ data: [{ id: '7790009', display_phone_number: '+91 98450 11111' }] });
+      if (u.includes('/8890001/phone_numbers')) return ok({ data: [{ id: '1110001' }] });
       if (/\/subscribed_apps$/.test(u)) return ok({ success: true });
       if (/\/messages$/.test(u)) return ok(body?.messaging_product ? { messages: [{ id: `wamid.out${++seq}` }] } : { recipient_id: body.recipient.id, message_id: `mid.out${++seq}` });
       if (/fields=display_phone_number/.test(u)) {
@@ -107,6 +108,12 @@ describe('Meta channels (WhatsApp, Messenger, Instagram)', () => {
     expect(bad.body.error.code).toBe('meta_check_failed');
     const r = await a.api.post('/channels/whatsapp/connect', { phoneNumberId: '1110001', accessToken: 'EAAG'.padEnd(40, 'x') }).expect(201);
     expect(r.body.account).toBe('Glow · +91 98450 00000');
+    // Meta is told to send this account's messages to Orbit; found from the token, or asked for.
+    expect(sent.some((x) => x.url.endsWith('/8890001/subscribed_apps'))).toBe(true);
+    const noIds = { phoneNumberId: '1110001', accessToken: 'NOIDS'.padEnd(40, 'x') };
+    expect((await a.api.post('/channels/whatsapp/connect', noIds)).body.error.code).toBe('waba_needed');
+    await a.api.post('/channels/whatsapp/connect', { ...noIds, wabaId: '8890055' }).expect(201);
+    expect(sent.some((x) => x.url.endsWith('/8890055/subscribed_apps'))).toBe(true);
     const powers = (await a.api.get('/powers').expect(200)).body;
     expect(powers.find((p: any) => p.type === 'whatsapp')).toMatchObject({ available: true, form: 'meta', connection: { status: 'connected', account: 'Glow · +91 98450 00000' } });
     // The token is stored encrypted, never as text.

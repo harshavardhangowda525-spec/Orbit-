@@ -102,21 +102,34 @@ export async function exchangeCode(code: string, redirectUri?: string): Promise<
   return d.access_token;
 }
 
+/** The WhatsApp accounts a token was given access to. */
+async function grantedWabas(token: string): Promise<string[]> {
+  const dbg = await graph(`/debug_token?input_token=${encodeURIComponent(token)}`, `${metaConfig.appId}|${metaConfig.appSecret}`);
+  const scopes: { scope: string; target_ids?: string[] }[] = dbg?.data?.granular_scopes ?? [];
+  return [...new Set(scopes.filter((g) => g.scope === 'whatsapp_business_management' || g.scope === 'whatsapp_business_messaging').flatMap((g) => g.target_ids ?? []))];
+}
+const numbersOf = async (wabaId: string, token: string): Promise<string[]> =>
+  ((await graph(`/${encodeURIComponent(wabaId)}/phone_numbers?fields=id,display_phone_number`, token))?.data ?? []).map((n: any) => String(n.id));
+
 /**
  * After a sign-in that came back by redirect (phones, the installed app), Meta does not tell
  * the page which number was chosen. The token's granted WhatsApp accounts say it instead.
  */
 export async function findWhatsAppNumber(token: string): Promise<{ wabaId: string; phoneNumberId: string }> {
-  const app = `${metaConfig.appId}|${metaConfig.appSecret}`;
-  const dbg = await graph(`/debug_token?input_token=${encodeURIComponent(token)}`, app);
-  const scopes: { scope: string; target_ids?: string[] }[] = dbg?.data?.granular_scopes ?? [];
-  const wabas = [...new Set(scopes.filter((g) => g.scope === 'whatsapp_business_management' || g.scope === 'whatsapp_business_messaging').flatMap((g) => g.target_ids ?? []))];
-  for (const wabaId of wabas) {
-    const nums = await graph(`/${encodeURIComponent(wabaId)}/phone_numbers?fields=id,display_phone_number`, token);
-    const first = (nums?.data ?? [])[0];
-    if (first?.id) return { wabaId, phoneNumberId: String(first.id) };
+  for (const wabaId of await grantedWabas(token)) {
+    const [phoneNumberId] = await numbersOf(wabaId, token);
+    if (phoneNumberId) return { wabaId, phoneNumberId };
   }
   throw new MetaError(400, 'No WhatsApp number was shared. Please try again and finish adding your number in Meta\'s window.');
+}
+
+/** Which WhatsApp account a number belongs to, for an owner who typed only the number's id. Null when the token does not say. */
+export async function findWaba(phoneNumberId: string, token: string): Promise<string | null> {
+  if (!metaConfig.appId) return null;
+  for (const wabaId of await grantedWabas(token).catch(() => [] as string[])) {
+    if ((await numbersOf(wabaId, token).catch(() => [] as string[])).includes(phoneNumberId)) return wabaId;
+  }
+  return null;
 }
 
 /** Receive this WhatsApp account's messages through Orbit's app. */

@@ -39,6 +39,22 @@ describe('background jobs in the database', () => {
     expect(seen).toEqual([1, 2]);
   });
 
+  it('a reply never waits for the next round, even right after one, or when queued a moment after the answer', async () => {
+    await jobs.tick(true);
+    await jobs.enqueue('t.job', { n: 1 });
+    await jobs.tick();
+    expect(seen).toEqual([1]);
+    const held = jobs.drain(1500);
+    await new Promise((r) => setTimeout(r, 300));
+    await jobs.enqueue('t.job', { n: 2 });
+    await held;
+    expect(seen).toEqual([1, 2]);
+    // Nothing urgent: still at most one look every 15 seconds.
+    await jobs.enqueue('t.job', { n: 3 }, { delayMs: 1 });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await jobs.tick()).toBe(0);
+  });
+
   it('two servers never run the same job', async () => {
     const other = new JobsService(db);
     other.register('t.job', async (d) => { seen.push(d.n); });
