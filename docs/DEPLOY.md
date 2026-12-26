@@ -278,7 +278,7 @@ Two Vercel projects from this repository, both in Singapore next to the database
 | orbit-api | `apps/api` | `apps/api/vercel.json` |
 | orbit-web | `apps/web` | `apps/web/vercel.json` |
 
-- **No Redis.** On Vercel the API keeps background jobs in Postgres (`background_jobs`, `JOBS_MODE=db`) and sends live updates through Postgres (`REALTIME_MODE=db`). Both are chosen automatically when `VERCEL` is set.
+- **No Redis.** On Vercel the API keeps background jobs in Postgres (`background_jobs`, `JOBS_MODE=db`) and sends live updates through Postgres (`REALTIME_MODE=db`). Both are chosen automatically; set `ORBIT_HOST=vercel` so the running server knows where it is.
 - **Jobs** run every 20 seconds while anyone is using Orbit, and every 15 minutes otherwise (the most often Vercel's free plan allows). Set `CRON_SECRET` (16+ random characters) or the timer is refused.
 - **Database changes** are applied by the live build only (`dist/scripts/vercel-migrate.js`), never by preview builds.
 - Vercel ends live connections when the function reaches its time limit; the app reconnects by itself.

@@ -2,7 +2,7 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nestjs",
   "regions": ["sin1"],
-  "installCommand": "cd ../.. && npm ci --workspace @orbit/shared --workspace @orbit/api --include-workspace-root --ignore-scripts",
+  "installCommand": "cd ../.. && npm ci --include=dev --workspace @orbit/shared --workspace @orbit/api --include-workspace-root --ignore-scripts",
   "buildCommand": "npm run vercel-build",
   "schedules": {
     "jobs": { "schedule": "*/15 * * * *", "path": "/internal/jobs", "requestMethod": "GET" }

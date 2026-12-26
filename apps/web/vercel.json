@@ -2,6 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
   "regions": ["sin1"],
-  "installCommand": "cd ../.. && npm ci --workspace @orbit/shared --workspace @orbit/web --include-workspace-root --ignore-scripts",
+  "installCommand": "cd ../.. && npm ci --include=dev --workspace @orbit/shared --workspace @orbit/web --include-workspace-root --ignore-scripts",
   "buildCommand": "npm run build -w @orbit/shared --prefix ../.. && npm run build"
 }
