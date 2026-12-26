@@ -268,3 +268,18 @@ Bookings then appear in the calendar (with WhatsApp confirmations), messages as 
 | "Sign-in is not answering" | The two WorkOS values are from different environments, or the key was replaced. |
 | WorkOS says the redirect is not valid | The address in A4 step 2 must be exactly `WEB_BASE_URL` followed by `/login`. |
 | The browser console shows a CORS error | `WEB_ORIGIN` on orbit-api must exactly match the web URL (no trailing `/`). |
+
+## Vercel (current host)
+
+Two Vercel projects from this repository, both in Singapore next to the database:
+
+| Project | Root directory | Settings file |
+|---|---|---|
+| orbit-api | `apps/api` | `apps/api/vercel.json` |
+| orbit-web | `apps/web` | `apps/web/vercel.json` |
+
+- **No Redis.** On Vercel the API keeps background jobs in Postgres (`background_jobs`, `JOBS_MODE=db`) and sends live updates through Postgres (`REALTIME_MODE=db`). Both are chosen automatically when `VERCEL` is set.
+- **Jobs** run every 20 seconds while anyone is using Orbit, and every 15 minutes otherwise (the most often Vercel's free plan allows). Set `CRON_SECRET` (16+ random characters) or the timer is refused.
+- **Database changes** are applied by the live build only (`dist/scripts/vercel-migrate.js`), never by preview builds.
+- Vercel ends live connections when the function reaches its time limit; the app reconnects by itself.
+- Vercel's free plan is for non-commercial use: move to a paid plan before charging customers.

@@ -5,6 +5,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "vercel-build": "npm run build -w @orbit/shared --prefix ../.. && npm run build && node dist/scripts/vercel-migrate.js",
     "dev": "ts-node-dev --respawn --transpile-only src/main.ts",
     "start": "node dist/main.js",
     "migrate": "ts-node --transpile-only src/scripts/migrate.ts",

@@ -1,4 +1,6 @@
 import 'reflect-metadata';
+// Vercel recognises the server's entry file by this import.
+import type { NestApplication } from '@nestjs/core';
 import { createApp } from './app.factory';
 import { config } from './config';
 import { logger } from './logger';
@@ -6,7 +8,7 @@ import { attachWebSockets } from './realtime/ws.gateway';
 import { JobsService } from './jobs/jobs.service';
 
 async function main() {
-  const app = await createApp();
+  const app = (await createApp()) as unknown as NestApplication;
   app.enableShutdownHooks();
   await app.listen(config.port);
   attachWebSockets(app, app.getHttpServer());

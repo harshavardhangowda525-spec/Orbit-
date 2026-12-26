@@ -38,7 +38,7 @@ interface Delivery { state: 'sending' | 'posted' | 'retry' | 'failed' | 'unsure'
 interface Tint { bg: string; ink: string; full: boolean }
 
 /** This server's own public address: Instagram, Facebook and Google fetch the approved picture from it. */
-const apiBase = () => (process.env.API_PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || new URL(runtime.googleRedirectUri).origin).replace(/\/$/, '');
+const apiBase = () => (process.env.API_PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`) || new URL(runtime.googleRedirectUri).origin).replace(/\/$/, '');
 const sign = (b: string, post: string, picture: string) => createHmac('sha256', config.jwtSecret).update(`muse-picture:${b}:${post}:${picture}`).digest('base64url').slice(0, 32);
 const code = () => Array.from({ length: 6 }, () => 'abcdefghjkmnpqrstuvwxyz23456789'[randomInt(31)]).join('');
 

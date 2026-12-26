@@ -87,7 +87,7 @@ export default function Login() {
   useEffect(() => {
     if (/^(localhost|127\.0\.0\.1)$/.test(window.location.hostname)) return;
     const missing = [!publicEnv('API_URL') && 'ORBIT_API_URL'].filter(Boolean);
-    if (missing.length) setSetupProblem(`Sign-in is not set up on this site yet. Add ${missing.join(', ')} in Render (orbit-web → Environment), then redeploy.`);
+    if (missing.length) setSetupProblem(`Sign-in is not set up on this site yet. Add ${missing.join(', ')} in the hosting settings of orbit-web, then redeploy.`);
   }, []);
 
   // Coming back: "?token=" is the link from a reset email, "?code=" is Google, Microsoft or Apple. Both leave the address bar at once.

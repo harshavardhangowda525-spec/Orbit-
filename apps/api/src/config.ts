@@ -46,10 +46,10 @@ if (config.env === 'production' && config.jwtSecret.startsWith('dev-only')) {
 
 export const runtime = {
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
-  /** "bullmq" runs background jobs on Redis; "inline" keeps them in memory (tests). */
-  jobsMode: (process.env.JOBS_MODE ?? (process.env.NODE_ENV === 'test' ? 'inline' : 'bullmq')) as 'bullmq' | 'inline',
-  /** "redis" fans live updates out across API instances; "local" is single-process (tests). */
-  realtimeMode: (process.env.REALTIME_MODE ?? (process.env.NODE_ENV === 'test' ? 'local' : 'redis')) as 'redis' | 'local',
+  /** "bullmq" runs background jobs on Redis; "db" keeps them in Postgres (Vercel, which has no always-on server); "inline" in memory (tests). */
+  jobsMode: (process.env.JOBS_MODE ?? (process.env.NODE_ENV === 'test' ? 'inline' : process.env.VERCEL ? 'db' : 'bullmq')) as 'bullmq' | 'db' | 'inline',
+  /** "redis" fans live updates out across API instances; "db" does it through Postgres (Vercel); "local" is single-process (tests). */
+  realtimeMode: (process.env.REALTIME_MODE ?? (process.env.NODE_ENV === 'test' ? 'local' : process.env.VERCEL ? 'db' : 'redis')) as 'redis' | 'db' | 'local',
   /** AI_PROVIDER if set; otherwise whichever key is present (Groq, then Claude), else the offline demo brain. */
   aiProvider: (process.env.AI_PROVIDER?.trim() ||
     (process.env.GROQ_API_KEY ? 'groq' : process.env.ANTHROPIC_API_KEY ? 'claude' : process.env.NODE_ENV === 'test' ? 'fake' : 'claude')).toLowerCase() as 'claude' | 'groq' | 'fake',

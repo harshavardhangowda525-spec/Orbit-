@@ -35,7 +35,7 @@ function checkUrls() {
     if (!/^https?:\/\/[^/\s]+/.test(o)) problems.push(`WEB_ORIGIN should be the web address, like https://orbit-web-xxxx.onrender.com.`);
   }
   if (hosted && process.env.AUTH_PROVIDER !== 'orbit') for (const n of ['WORKOS_API_KEY', 'WORKOS_CLIENT_ID']) if (!process.env[n]) logger.warn(`${n} is not set: nobody can sign in until it is.`, 'Start');
-  if (problems.length) throw new Error(`Settings need fixing in Render (orbit-api → Environment):\n - ${problems.join('\n - ')}`);
+  if (problems.length) throw new Error(`Settings need fixing in the hosting settings of orbit-api:\n - ${problems.join('\n - ')}`);
 }
 
 async function start() {

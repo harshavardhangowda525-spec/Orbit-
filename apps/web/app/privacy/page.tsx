@@ -13,7 +13,7 @@ const SUBPROCESSORS: [string, string, string][] = [
   ['Sarvam AI', 'Speech recognition and voice (phone calls, voice notes)', 'India'],
   ['WorkOS', 'Sign-in: your email, name and password check, and sign-in emails', 'USA'],
   ['Neon', 'Database', 'Singapore'],
-  ['Render', 'Application hosting', 'Region chosen at setup'],
+  ['Vercel', 'Application hosting', 'Singapore'],
   ['Meta Platforms', 'WhatsApp, Instagram and Messenger messages (when connected)', 'Global'],
   ['Google', 'Calendar, Gmail, Sheets, reviews and sign-in (when connected)', 'Global'],
   ['Microsoft', 'Outlook email and calendar (when connected)', 'Global'],
