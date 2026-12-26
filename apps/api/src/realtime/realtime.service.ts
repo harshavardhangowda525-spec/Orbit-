@@ -42,6 +42,7 @@ export class RealtimeService implements OnModuleDestroy {
 
   private listening = 0;
   private listener: Client | null = null;
+  private sending: Promise<unknown> = Promise.resolve();
   private relisten?: NodeJS.Timeout;
 
   constructor(private readonly db: DbService) {
@@ -68,7 +69,8 @@ export class RealtimeService implements OnModuleDestroy {
       const text = JSON.stringify({ channel, event });
       // Postgres carries up to 8000 bytes; a bigger event goes without its details and the screen reads them itself.
       const body = Buffer.byteLength(text) < 7900 ? text : JSON.stringify({ channel, event: { type: event.type } });
-      this.db.q(`SELECT pg_notify('orbit_live', $1)`, [body]).catch(() => this.local.emit(channel, event));
+      // One after another, so two updates in the same instant arrive in order.
+      this.sending = this.sending.then(() => this.db.q(`SELECT pg_notify('orbit_live', $1)`, [body])).catch(() => this.local.emit(channel, event));
       return;
     }
     if (this.pub && this.pub.status === 'ready') {
