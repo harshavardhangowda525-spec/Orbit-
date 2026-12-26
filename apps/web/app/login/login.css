@@ -11,3 +11,5 @@
 .lg-shake { animation: lg-shake 0.4s; }
 @keyframes lg-shake { 0%, 100% { transform: none; } 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { .lg-shake { animation: none; } }
+.lg-social { gap: 10px; }
+.lg-code { text-align: center; font-size: 26px; letter-spacing: 0.32em; text-indent: 0.32em; font-variant-numeric: tabular-nums; }

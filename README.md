@@ -19,7 +19,7 @@ infra/db          PostgreSQL roles and database setup
 
 ## Deploy (Supabase + Render)
 
-Step-by-step clicks: **[docs/DEPLOY.md](docs/DEPLOY.md)**. In short: run `infra/db/supabase-setup.sql` once in Supabase, then Render → New → Blueprint with this repo (`render.yaml` creates the web app, the API and Redis). Sign-in uses Supabase Auth (`AUTH_PROVIDER=supabase`); local development keeps Orbit's own sign-in.
+Step-by-step clicks: **[docs/DEPLOY.md](docs/DEPLOY.md)**. In short: run `infra/db/supabase-setup.sql` once in Supabase, then Render → New → Blueprint with this repo (`render.yaml` creates the web app, the API and Redis). Sign-in uses WorkOS (`AUTH_PROVIDER=workos`) behind Orbit's own login page; local development keeps Orbit's own sign-in.
 
 ## Setup
 
@@ -90,10 +90,10 @@ npm run test:e2e
 | `WEB_ORIGIN` | Allowed CORS origins (comma-separated). |
 | `PUBLIC_BASE_URL` | Base of public business links and the QR code, e.g. `https://orbit.app`. |
 | `GOOGLE_CLIENT_ID` | Enables Google sign-in. |
-| `SEED_PASSWORD` | Local password for the sample owners and admins created by the seed (development only). Hosted deployments use Supabase Auth: email + password with a confirmation email, or Google. |
+| `SEED_PASSWORD` | Local password for the sample owners and admins created by the seed (development only). Hosted deployments use WorkOS: email + password with an emailed code, or Google, Microsoft and Apple. |
 | `PLATFORM_ADMIN_EMAILS` | Email addresses that become platform admins. |
 | `THROTTLE_DISABLED` | Test/e2e only. |
-| `AUTH_PROVIDER`, `SUPABASE_URL`, `SUPABASE_JWT_SECRET`, `PLATFORM_ADMIN_EMAILS` | `supabase` = sign-in by Supabase Auth (tokens checked against the project's signing keys; the secret only for legacy projects). Default `orbit` (local). |
+| `AUTH_PROVIDER`, `WORKOS_API_KEY`, `WORKOS_CLIENT_ID`, `PLATFORM_ADMIN_EMAILS` | `workos` = sign-in by WorkOS, which only the API talks to. Default `orbit` (local). |
 | `DATABASE_SSL`, `DATABASE_CA_CERT` | `require` for hosted Postgres such as Supabase; `verify` also checks the certificate. |
 | `SEED_DEMO` | `true` adds the two demo businesses on first start (hosting). |
 | `AI_PROVIDER`, `ANTHROPIC_API_KEY`, `AI_MODEL`, `AI_EFFORT`, `GROQ_API_KEY`, `GROQ_MODEL` | Aria's model. `claude` (default, Opus 5.5 at low effort), `groq` (open models via Groq; cheaper, less reliable with tools and Indian languages) or `fake` (offline demo). |
@@ -102,7 +102,7 @@ npm run test:e2e
 | `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `WEB_BASE_URL` | Google Calendar and Gmail Powers (OAuth). |
 | `DEV_DELIVER` | Development only: log messages to customers with no connected channel. |
 
-**Web** — local: `apps/web/.env.local` (`NEXT_PUBLIC_*`); hosted: runtime variables `ORBIT_API_URL`, `API_INTERNAL_URL`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `AUTH_GOOGLE` (served to the browser by `/runtime-config`, so one Docker image works anywhere).
+**Web** — local: `apps/web/.env.local` (`NEXT_PUBLIC_*`); hosted: runtime variables `ORBIT_API_URL`, `API_INTERNAL_URL`, `AUTH_SOCIAL` (sign-in buttons to show, default `google,microsoft,apple`; served to the browser by `/runtime-config`, so one Docker image works anywhere).
 
 | Variable | Purpose |
 |---|---|

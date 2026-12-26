@@ -1,14 +1,15 @@
-# Deploy Orbit: Supabase + Render (temporary onrender.com address)
+# Deploy Orbit: Supabase, WorkOS + Render (temporary onrender.com address)
 
 Time needed: about 30–40 minutes. You need:
 - this GitHub repository
 - a Supabase account (free)
+- a WorkOS account (free)
 - a Render account (free)
 
 What you get:
 - the owner app at `https://orbit-web….onrender.com`
 - the API at `https://orbit-api….onrender.com`
-- the database and sign-in on Supabase
+- the database on Supabase, and sign-in through WorkOS
 
 The free plan is fine for a preview. Its limits:
 - **Sleep:** each service sleeps after 15 minutes without visitors, and the first visit after that takes about a minute.
@@ -18,7 +19,7 @@ Upgrade both before real businesses use Orbit.
 
 ---
 
-## Part A — Supabase (database and sign-in)
+## Part A — Supabase (database) and WorkOS (sign-in)
 
 ### A1. Create the project
 1. Go to **supabase.com** and click **Start your project** (sign in with GitHub).
@@ -58,56 +59,23 @@ Upgrade both before real businesses use Orbit.
 - Port **6543** is the transaction pooler, used by the running app. Port **5432** on the same pooler host is the session pooler, used for setting up tables.
 - Don't use the "Direct connection" string. It only works over IPv6, which Render may not support.
 
-### A4. Copy the project URL and public key
-1. Click **Project Settings** (gear icon), then **API Keys**. Some projects show this under **Data API**.
-2. Copy the **Project URL**, for example `https://abcdefghijklm.supabase.co`.
-3. Copy the **publishable** key. Older projects call it the **anon public** key. This key is meant to be public.
+### A4. Sign-in with WorkOS
+People log in on Orbit's own page with an email and password, or with Google, Microsoft or Apple. WorkOS checks them and sends the emails.
 
-### A5. Email + password sign-in (with Resend)
-Owners log in with their email and a password, or with Google (A6). New owners sign up on the same screen and confirm their email with a link.
+1. Sign in at **dashboard.workos.com** and pick the environment (top left): **Staging** for testing, **Production** for real customers.
+2. **Redirects:** add your orbit-web address followed by `/login`, for example `https://orbit-web-xxxx.onrender.com/login`. Set the **password reset** address to the same.
+3. **Authentication:** switch on email + password, Google, Microsoft and Apple. Keep email verification on. Minimum password length: `8`.
+4. **API Keys:** copy the **API key** (starts with `sk_`) and the **Client ID** (starts with `client_`) for Part B. The API key is a secret: it goes only into orbit-api.
 
-**1. Turn on email + password**
-1. Go to **Authentication** → **Sign In / Providers** → **Email**.
-2. **Enable Email provider:** on.
-3. **Confirm email:** on. Keep this on: Orbit only links a sign-in to an existing account (and its businesses) once the email is confirmed.
-4. **Minimum password length:** `8`. Click **Save**.
+Staging has ready-made Google, Microsoft and Apple logins, which show WorkOS's name. Production needs your own for each:
 
-**2. Tell Supabase where your site lives** (otherwise email links open `localhost`)
-1. Go to **Authentication** → **URL Configuration**.
-2. **Site URL:** your orbit-web address, for example `https://orbit-web-xxxx.onrender.com`.
-3. **Redirect URLs** → **Add URL:** the same address followed by `/login`, for example `https://orbit-web-xxxx.onrender.com/login`. Click **Save URLs**.
+| Button | What WorkOS asks for | Where to get it |
+|---|---|---|
+| Google | Client ID and secret | console.cloud.google.com → Credentials → OAuth client (Web application) |
+| Microsoft | Client ID and secret | entra.microsoft.com → App registrations (accounts in any organisation, and personal ones) |
+| Apple | Team ID, Service ID, key ID and private key | developer.apple.com (paid Apple Developer account) |
 
-**3. Send emails through Resend**
-Supabase's built-in sender only delivers a few emails an hour, and only to your own team. Resend delivers to everyone.
-1. In **resend.com**: go to **Domains** → **Add Domain**, add your domain and create the DNS records it shows, then wait for **Verified**. (Without a domain you can only send to your own Resend login email, from `onboarding@resend.dev`.)
-2. In Resend: **API Keys** → **Create API Key** → permission **Sending access** → copy it (starts with `re_`).
-3. In Supabase: **Project Settings** → **Authentication** → **SMTP Settings** → **Enable Custom SMTP**:
-
-   | Field | Value |
-   |---|---|
-   | Sender email | `no-reply@yourdomain.com` (an address on your verified domain) |
-   | Sender name | `Orbit` |
-   | Host | `smtp.resend.com` |
-   | Port | `465` |
-   | Username | `resend` |
-   | Password | your Resend API key |
-
-4. Click **Save**. Then, under **Authentication** → **Rate Limits**, raise **emails per hour** (for example to `100`).
-
-**4. Email templates**
-Keep the default **Confirm signup** and **Reset password** templates: they contain a link (`{{ .ConfirmationURL }}`) that brings the owner back to Orbit. If you changed them earlier to show a code, put the link back.
-
-### A6. (Optional) Google sign-in
-1. Go to **console.cloud.google.com**, open **APIs & Services**, then **OAuth consent screen**.
-   - Choose **External**, fill in the app name and your email, then click **Save**.
-2. Go to **Credentials** → **+ Create credentials** → **OAuth client ID**.
-   - **Application type:** **Web application**
-   - **Authorized redirect URIs:** `https://<ref>.supabase.co/auth/v1/callback`
-3. Click **Create**, then copy the **Client ID** and **Client secret**.
-4. In Supabase, go to **Authentication** → **Sign In / Providers** → **Google**.
-   - Switch it on, paste the Client ID and secret, and click **Save**.
-
-If you skip this, set `AUTH_GOOGLE=false` on the web service in Part B. That hides the Google button.
+WorkOS shows the redirect address to paste into each one. To hide a button until it is ready, set `AUTH_SOCIAL` on orbit-web, for example `google,microsoft`.
 
 ---
 
@@ -132,7 +100,8 @@ If you skip this, set `AUTH_GOOGLE=false` on the web service in Part B. That hid
 | `DATABASE_URL` | from A3 |
 | `DATABASE_ADMIN_URL` | from A3 |
 | `DATABASE_MIGRATION_URL` | from A3 |
-| `SUPABASE_URL` | `https://<ref>.supabase.co` |
+| `WORKOS_API_KEY` | from A4 |
+| `WORKOS_CLIENT_ID` | from A4 |
 | `WEB_ORIGIN` | `https://orbit-web.onrender.com` |
 | `PUBLIC_BASE_URL` | `https://orbit-web.onrender.com` |
 | `WEB_BASE_URL` | `https://orbit-web.onrender.com` |
@@ -144,8 +113,6 @@ If you skip this, set `AUTH_GOOGLE=false` on the web service in Part B. That hid
 |---|---|
 | `ORBIT_API_URL` | `https://orbit-api.onrender.com` |
 | `API_INTERNAL_URL` | `https://orbit-api.onrender.com` |
-| `SUPABASE_URL` | `https://<ref>.supabase.co` |
-| `SUPABASE_ANON_KEY` | the publishable key from A4 |
 
 5. Click **Deploy Blueprint**. The first build takes about 5–10 minutes.
    - **orbit-api** creates the tables, adds the two demo businesses and starts.
@@ -159,15 +126,14 @@ Render may add letters to a name if it's already taken, for example `orbit-web-x
    - On **orbit-api**: go to **Environment** and update `WEB_ORIGIN`, `PUBLIC_BASE_URL` and `WEB_BASE_URL` to the real web URL. Click **Save, rebuild, and deploy**.
    - On **orbit-web**: go to **Environment** and update `ORBIT_API_URL` and `API_INTERNAL_URL` to the real API URL. Click **Save, rebuild, and deploy**.
 
-### B4. Tell Supabase where the website lives
-Now that you know the real orbit-web address, do step **2** of A5 (Site URL and Redirect URLs) if you haven't yet.
+### B4. Tell WorkOS where the website lives
+Now that you know the real orbit-web address, do step **2** of A4 if you haven't yet.
 
 ### B5. Try it
 1. Open your **orbit-web** URL. The first visit after a sleep takes about a minute.
-2. Click **Start free**, open the **Sign up** tab, enter your email and choose a password (or use **Continue with Google**).
-3. Open the confirmation email and click the link, then log in. Orbit starts the business setup: pick your business type, add your details, and go live.
+2. Click **Start free**, open the **Sign up** tab, enter your email and choose a password (or continue with Google, Microsoft or Apple).
+3. Type the 6-digit code from the email. Orbit starts the business setup: pick your business type, add your details, and go live.
 4. Customer page: open `https://<orbit-web>/<your-business-link>`. You can book there or chat with Aria.
-   - Other people's emails need Resend set up (A5, step 3).
 
 ---
 
@@ -298,5 +264,7 @@ Bookings then appear in the calendar (with WhatsApp confirmations), messages as 
 | `password authentication failed` | The password in that connection string doesn't match the one you set in A2. |
 | `Tenant or user not found` | The user name must be `role.<ref>`, for example `orbit_app.abcdefghijklm`. |
 | `permission denied for schema public` | Step A2 wasn't run, or not as `postgres`. Run it again. |
-| The website loads, but sign-in says "Please sign in again" | `SUPABASE_URL` differs between orbit-api and orbit-web, or the A4 key is wrong. |
+| The website loads, but sign-in says it is not set up | `WORKOS_API_KEY` or `WORKOS_CLIENT_ID` is missing on orbit-api. |
+| "Sign-in is not answering" | The two WorkOS values are from different environments, or the key was replaced. |
+| WorkOS says the redirect is not valid | The address in A4 step 2 must be exactly `WEB_BASE_URL` followed by `/login`. |
 | The browser console shows a CORS error | `WEB_ORIGIN` on orbit-api must exactly match the web URL (no trailing `/`). |

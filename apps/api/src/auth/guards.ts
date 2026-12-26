@@ -4,21 +4,9 @@ import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
 import type { Role } from '@orbit/shared';
 import { DbService } from '../db/db.service';
-import { SupabaseVerifier } from './supabase';
 import { AuthService } from './auth.service';
-import { auth } from '../config';
 import { AppError, forbidden } from '../common/errors';
-import { logger } from '../logger';
 
-/** The token's issuer, without verifying it (only used to explain a rejection). */
-function tokenIssuer(token: string): string | null {
-  try {
-    const iss = JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8'))?.iss;
-    return typeof iss === 'string' ? iss : null;
-  } catch {
-    return null;
-  }
-}
 import { currentContext } from '../context';
 import type { AdminRole, JwtPayload, Tenant } from './types';
 
@@ -34,17 +22,13 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /**
  * Global guard: every route requires a valid sign-in token unless marked @Public().
- * Accepts Orbit's own tokens (local sign-in, admin impersonation) and, when
- * AUTH_PROVIDER=supabase, Supabase Auth access tokens for this project.
+ * Every session is Orbit's own token, whichever way the person signed in.
  */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
-  private cache = new Map<string, { userId: string; at: number }>();
-  private warned = new Set<string>();
   constructor(
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
-    private readonly supabase: SupabaseVerifier,
     private readonly authService: AuthService,
   ) {}
 
@@ -55,7 +39,7 @@ export class JwtAuthGuard implements CanActivate {
     const header = req.headers.authorization ?? '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
     if (!token) throw new AppError(401, 'unauthorized', 'Please sign in.');
-    const user = await this.resolve(token, true);
+    const user = await this.resolve(token);
     if (!user) throw new AppError(401, 'unauthorized', 'Please sign in again.');
     req.user = user;
     const c = currentContext();
@@ -64,43 +48,13 @@ export class JwtAuthGuard implements CanActivate {
   }
 
   /** Token -> user, shared with the WebSocket gateway. */
-  async resolve(token: string, explain = false): Promise<{ id: string; impersonation?: { adminId: string; businessId: string; readOnly?: boolean } } | null> {
-    // A Supabase token the server is not set up to accept: say which setting is wrong (once per issuer in the log).
-    const iss = tokenIssuer(token);
-    if (iss?.endsWith('.supabase.co/auth/v1') && !(auth.provider === 'supabase' && this.supabase.looksLikeSupabase(token))) {
-      const why =
-        auth.provider !== 'supabase'
-          ? 'AUTH_PROVIDER on orbit-api must be "supabase"'
-          : `SUPABASE_URL on orbit-api is "${auth.supabaseUrl || '(not set)'}" but this sign-in came from ${iss.replace(/\/auth\/v1$/, '')}`;
-      if (!this.warned.has(why)) {
-        this.warned.add(why);
-        logger.warn(`Rejected a Supabase sign-in: ${why}`, 'Auth');
-      }
-      if (explain) throw new AppError(401, 'auth_not_configured', `Orbit's server is not set up for this sign-in yet: ${why}.`);
-      return null;
-    }
-    if (auth.provider === 'supabase' && this.supabase.looksLikeSupabase(token)) {
-      try {
-        const claims = await this.supabase.verify(token);
-        const hit = this.cache.get(claims.sub);
-        if (hit && Date.now() - hit.at < 10 * 60_000 && !this.authService.isDeleted(hit.userId)) return { id: hit.userId };
-        const userId = await this.authService.userForSupabase(claims);
-        if (this.cache.size > 5000) this.cache.clear();
-        this.cache.set(claims.sub, { userId, at: Date.now() });
-        return { id: userId };
-      } catch (e) {
-        // A known reason (e.g. email not confirmed yet) is shown to the person; anything else is just "sign in again".
-        if (explain && e instanceof AppError && e.getStatus() !== 401) throw e;
-        // An expired token is normal (the app renews it and retries); only unexpected failures are worth a warning.
-        if (!(e instanceof AppError) && (e as { code?: string }).code !== 'ERR_JWT_EXPIRED') logger.warn(`Supabase sign-in rejected: ${(e as Error).message}`, 'Auth');
-        return null;
-      }
-    }
+  async resolve(token: string): Promise<{ id: string; impersonation?: { adminId: string; businessId: string; readOnly?: boolean } } | null> {
     try {
-      const p = this.jwt.verify<JwtPayload>(token);
+      const p = this.jwt.verify<JwtPayload & { iat: number }>(token);
       if (p.adm || p.pre || p.dev) return null; // admin session, half-done admin sign-in or remembered computer: never a sign-in on its own
       // A computer linked from the phone stops working the moment it is logged out there.
       if (this.authService.isDeleted(p.sub)) return null;
+      if (!p.imp && !(await this.authService.sessionCounts(p.sub, p.iat))) return null;
       if (p.lnk && !(await this.authService.linkActive(p.lnk, p.sub))) return null;
       return { id: p.sub, impersonation: p.imp };
     } catch {

@@ -71,21 +71,24 @@ export function pgSsl(): false | { rejectUnauthorized: boolean; ca?: string } {
   return false;
 }
 
-/** Sign-in: "orbit" (Orbit's own phone codes + Google) or "supabase" (Supabase Auth tokens). Read live so tests can switch. */
+/**
+ * Sign-in: "orbit" (Orbit's own email + password, for local development) or "workos".
+ * Sites still set to "supabase" count as "workos": without its keys sign-in stays shut, never falls back to "orbit".
+ * Read live so tests can switch.
+ */
 export const auth = {
-  get provider() {
-    return (process.env.AUTH_PROVIDER ?? 'orbit') as 'orbit' | 'supabase';
+  get provider(): 'orbit' | 'workos' {
+    return (process.env.AUTH_PROVIDER || 'orbit') === 'orbit' ? 'orbit' : 'workos';
   },
-  get supabaseUrl() {
-    return (process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
+  get workosKey() {
+    return process.env.WORKOS_API_KEY ?? '';
   },
-  /** Where the signing keys are published (defaults to the project's JWKS URL). */
-  get supabaseJwksUrl() {
-    return process.env.SUPABASE_JWKS_URL || `${(process.env.SUPABASE_URL ?? '').replace(/\/$/, '')}/auth/v1/.well-known/jwks.json`;
+  get workosClientId() {
+    return process.env.WORKOS_CLIENT_ID ?? '';
   },
-  /** Only for projects still on the legacy shared JWT secret (HS256). */
-  get supabaseJwtSecret() {
-    return process.env.SUPABASE_JWT_SECRET ?? '';
+  /** Only for tests: another address for WorkOS's API. */
+  get workosApi() {
+    return process.env.NODE_ENV === 'production' ? '' : (process.env.WORKOS_API_URL ?? '');
   },
   get adminEmails() {
     return (process.env.PLATFORM_ADMIN_EMAILS ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);

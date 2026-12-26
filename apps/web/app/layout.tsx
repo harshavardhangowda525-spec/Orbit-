@@ -32,7 +32,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${jakarta.variable} ${inter.variable}`}>
       <head>
-        {/* Public runtime settings (API address, Supabase project); tiny and cached. */}
+        {/* Public runtime settings (API address, sign-in buttons); tiny and cached. */}
         <script src="/runtime-config" />
       </head>
       <body>

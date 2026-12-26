@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { TERMS_VERSION, toE164 } from '@orbit/shared';
+import { TERMS_VERSION } from '@orbit/shared';
 import { auth } from '../config';
 import { DbService } from '../db/db.service';
 import { AppError, badRequest } from '../common/errors';
@@ -8,7 +8,9 @@ import { AuditService } from '../audit/audit.service';
 import { checkPassword, hashPassword, PASSWORD_MAX, PASSWORD_MIN } from './password';
 import { GOOGLE_VERIFIER, type GoogleVerifier } from './google';
 import type { JwtPayload } from './types';
-import type { SupabaseClaims } from './supabase';
+import { accountExists, isWeakPassword, wrongPassword, WorkosService, type SignInResult, type Social, type WorkosPerson } from './workos';
+
+interface Caller { ip?: string; userAgent?: string }
 
 export const isEmail = (s: string) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s) && s.length <= 254;
 
@@ -18,6 +20,7 @@ export class AuthService {
     private readonly db: DbService,
     private readonly jwt: JwtService,
     private readonly audit: AuditService,
+    private readonly workos: WorkosService,
     @Inject(GOOGLE_VERIFIER) private readonly google: GoogleVerifier,
   ) {}
 
@@ -32,12 +35,12 @@ export class AuthService {
     if (password.length > PASSWORD_MAX) throw badRequest('password_long', `Your password can have at most ${PASSWORD_MAX} characters.`);
   }
 
-  /** Orbit's own sign-up (local development; hosted sites use Supabase Auth). */
+  /** Orbit's own sign-up (local development; hosted sites use WorkOS). */
   async signUp(rawEmail: string, password: string, ip?: string) {
     const email = this.normEmail(rawEmail);
     this.checkLength(password);
     const exists = await this.db.one(`SELECT 1 FROM users WHERE email = $1`, [email]);
-    if (exists) throw new AppError(409, 'account_exists', 'An account with this email already exists. Please log in.');
+    if (exists) throw accountExists();
     const user = await this.db.one(
       `INSERT INTO users (email, password_hash, auth_providers, is_platform_admin, last_login_at) VALUES ($1, $2, '[{"provider":"password"}]', $3, now()) RETURNING *`,
       [email, await hashPassword(password), auth.adminEmails.includes(email)],
@@ -50,7 +53,7 @@ export class AuthService {
     const email = this.normEmail(rawEmail);
     const row = await this.db.one<{ id: string; password_hash: string | null }>(`SELECT id, password_hash FROM users WHERE email = $1`, [email]);
     if (!(await checkPassword(password, row?.password_hash))) {
-      throw new AppError(401, 'wrong_password', 'That email and password do not match. Please try again.');
+      throw wrongPassword();
     }
     const user = await this.db.one(`UPDATE users SET last_login_at = now(), is_platform_admin = is_platform_admin OR $2 WHERE id = $1 RETURNING *`, [row!.id, auth.adminEmails.includes(email)]);
     await this.audit.write({ actorId: user.id, action: 'auth.sign_in', entity: 'user', entityId: user.id, after: { method: 'password' }, ip });
@@ -80,45 +83,124 @@ export class AuthService {
     return { token: this.issue({ sub: user.id }), user: publicUser(user), isNew };
   }
 
+  // ---------- WorkOS (hosted sites) ----------
+
+  /** An Orbit session for someone WorkOS signed in, or the token to finish with once they type the emailed code. */
+  private async finish(r: SignInResult, method: string, c: Caller) {
+    if ('pending' in r) return { verify: { pending: r.pending, email: r.email } };
+    return this.sessionFor(r.person, method, c.ip);
+  }
+
+  private async sessionFor(p: WorkosPerson, method: string, ip?: string) {
+    const { user, isNew } = await this.userForWorkos(p);
+    await this.audit.write({ actorId: user.id, action: isNew ? 'auth.sign_up' : 'auth.sign_in', entity: 'user', entityId: user.id, after: { method }, ip });
+    return { token: this.issue({ sub: user.id }), user: publicUser(user), isNew };
+  }
+
   /**
-   * The Orbit user for a Supabase Auth user. Links by Supabase id, then by phone or
-   * email (so people who already exist, e.g. seeded owners, keep their businesses),
-   * otherwise creates the user.
+   * The Orbit user for a WorkOS person: by WorkOS id, then by email (so people who
+   * already have an account keep their businesses), otherwise a new one. Nobody gets
+   * in, or takes over an account, with an email they have not proven is theirs.
    */
-  async userForSupabase(c: SupabaseClaims): Promise<string> {
-    const linked = await this.db.one<{ id: string }>(`SELECT id FROM users WHERE supabase_uid = $1`, [c.sub]);
-    if (linked) return linked.id;
-    // A sign-in from before the person deleted their account must not bring it back.
-    const gone = await this.db.one(`SELECT 1 FROM deleted_logins WHERE supabase_uid = $1 AND to_timestamp($2) <= deleted_at`, [c.sub, c.issuedAt]);
-    if (gone) throw new AppError(401, 'account_deleted', 'This account was deleted.');
-    const phone = c.phone ? toE164(c.phone.startsWith('+') ? c.phone : `+${c.phone}`) : null;
-    // Taking over an existing Orbit account (its businesses, admin rights) needs proof of owning that inbox or number.
-    const taken = await this.db.one(
-      `SELECT 1 FROM users WHERE supabase_uid IS NULL AND (($1::text IS NOT NULL AND phone = $1) OR ($2::text IS NOT NULL AND email = $2))`,
-      [phone, c.email],
+  async userForWorkos(p: WorkosPerson): Promise<{ user: any; isNew: boolean }> {
+    if (!p.emailVerified) throw new AppError(403, 'email_not_verified', 'Please confirm your email first. Check your inbox for the code.');
+    const isAdmin = auth.adminEmails.includes(p.email);
+    const linked = await this.db.one(
+      `UPDATE users SET last_login_at = now(), name = COALESCE(name, $2) WHERE workos_id = $1 RETURNING *`, [p.id, p.name]);
+    if (linked) return { user: linked, isNew: false };
+    // The same email with another WorkOS id: that sign-in was removed at WorkOS and made again. The email is proven, so it follows.
+    const existing = await this.db.one(
+      `UPDATE users SET workos_id = $2, name = COALESCE(name, $3), is_platform_admin = is_platform_admin OR $4, last_login_at = now(),
+         auth_providers = CASE WHEN auth_providers @> '[{"provider":"workos"}]' THEN auth_providers ELSE auth_providers || '[{"provider":"workos"}]' END
+       WHERE email = $1 RETURNING *`,
+      [p.email, p.id, p.name, isAdmin],
     );
-    if (taken && !c.verified) throw new AppError(403, 'email_not_verified', 'Please confirm your email first. Check your inbox for the link.');
-    const isAdmin = !!c.email && c.verified && auth.adminEmails.includes(c.email);
-    const existing = await this.db.one<{ id: string }>(
-      `SELECT id FROM users WHERE supabase_uid IS NULL AND (($1::text IS NOT NULL AND phone = $1) OR ($2::text IS NOT NULL AND email = $2)) ORDER BY (phone = $1) DESC NULLS LAST LIMIT 1`,
-      [phone, c.email],
+    if (existing) return { user: existing, isNew: false };
+    const user = await this.db.one(
+      `INSERT INTO users (workos_id, email, name, is_platform_admin, auth_providers, last_login_at)
+       VALUES ($1, $2, $3, $4, '[{"provider":"workos"}]', now())
+       ON CONFLICT (workos_id) DO UPDATE SET last_login_at = now() RETURNING *`,
+      [p.id, p.email, p.name, isAdmin],
     );
-    const user = existing
-      ? await this.db.one(
-          `UPDATE users SET supabase_uid = $2, phone = COALESCE(phone, $3), email = COALESCE(email, $4), name = COALESCE(name, $5),
-             is_platform_admin = is_platform_admin OR $6, last_login_at = now(),
-             auth_providers = CASE WHEN auth_providers @> '[{"provider":"supabase"}]' THEN auth_providers ELSE auth_providers || '[{"provider":"supabase"}]' END
-           WHERE id = $1 RETURNING id`,
-          [existing.id, c.sub, phone, c.email, c.name, isAdmin],
-        )
-      : await this.db.one(
-          `INSERT INTO users (supabase_uid, phone, email, name, is_platform_admin, auth_providers, last_login_at)
-           VALUES ($1, $2, $3, $4, $5, '[{"provider":"supabase"}]', now())
-           ON CONFLICT (supabase_uid) DO UPDATE SET last_login_at = now() RETURNING id`,
-          [c.sub, phone, c.email, c.name, isAdmin],
-        );
-    await this.audit.write({ actorId: user!.id, action: 'auth.sign_in', entity: 'user', entityId: user!.id, after: { method: 'supabase', linked: !!existing } });
-    return user!.id;
+    return { user, isNew: true };
+  }
+
+  socialUrl(provider: Social, state: string, challenge: string) {
+    return { url: this.workos.authorizeUrl(provider, state, challenge) };
+  }
+
+  async socialFinish(code: string, verifier: string, c: Caller) {
+    return this.finish(await this.workos.withCode(code, verifier, c), 'social', c);
+  }
+
+  async hostedSignUp(rawEmail: string, password: string, c: Caller) {
+    const email = this.normEmail(rawEmail);
+    this.checkLength(password);
+    // Someone from before WorkOS logs in instead, which moves their password over.
+    if (await this.db.one(`SELECT 1 FROM users WHERE email = $1`, [email])) throw accountExists();
+    await this.workos.create(email, password);
+    const r = await this.workos.withPassword(email, password, c);
+    if (!r) throw wrongPassword();
+    return this.finish(r, 'password', c);
+  }
+
+  async hostedLogIn(rawEmail: string, password: string, c: Caller) {
+    const email = this.normEmail(rawEmail);
+    const r = await this.workos.withPassword(email, password, c);
+    if (r) return this.finish(r, 'password', c);
+    // Not known to WorkOS yet: an account from before the move, checked against Orbit's own record and then moved over.
+    const old = await this.db.one<{ workos_id: string | null; password_hash: string | null }>(`SELECT workos_id, password_hash FROM users WHERE email = $1`, [email]);
+    const right = await checkPassword(password, old?.workos_id ? null : old?.password_hash);
+    if (!right) throw wrongPassword();
+    try {
+      await this.workos.create(email, password);
+    } catch (e) {
+      if (!isWeakPassword(e)) throw wrongPassword();
+      await this.workos.create(email);
+      await this.workos.sendReset(email);
+      throw new AppError(409, 'password_upgrade', 'Your old password is too easy to guess. We emailed you a link to set a new one.');
+    }
+    const moved = await this.workos.withPassword(email, password, c);
+    if (!moved) throw wrongPassword();
+    return this.finish(moved, 'password', c);
+  }
+
+  async verifyEmail(pending: string, code: string, c: Caller) {
+    return this.sessionFor(await this.workos.withEmailCode(pending, code, c), 'email_code', c.ip);
+  }
+
+  async forgot(rawEmail: string) {
+    const email = this.normEmail(rawEmail);
+    // An account from before the move has no WorkOS sign-in to reset yet.
+    if (await this.db.one(`SELECT 1 FROM users WHERE email = $1 AND workos_id IS NULL`, [email])) {
+      await this.workos.create(email).catch((e) => { if (!(e instanceof AppError && e.getStatus() === 409)) throw e; });
+    }
+    await this.workos.sendReset(email);
+    return { ok: true };
+  }
+
+  /** A new password also ends every session opened before it. */
+  async resetPassword(token: string, password: string, c: Caller) {
+    this.checkLength(password);
+    const p = await this.workos.reset(token, password);
+    await this.db.q(`UPDATE users SET sessions_after = date_trunc('second', now()) WHERE workos_id = $1 OR email = $2`, [p.id, p.email]);
+    this.sessions.clear();
+    const r = await this.workos.withPassword(p.email, password, c);
+    if (!r) throw wrongPassword();
+    return this.finish(r, 'reset', c);
+  }
+
+  private sessions = new Map<string, { after: number; at: number }>();
+  /** Was this session opened after the last password reset? Looked up at most once a minute per person. */
+  async sessionCounts(userId: string, issuedAt: number): Promise<boolean> {
+    let hit = this.sessions.get(userId);
+    if (!hit || Date.now() - hit.at > 60_000) {
+      const u = await this.db.one<{ after: Date | null }>(`SELECT sessions_after AS after FROM users WHERE id = $1`, [userId]);
+      hit = { after: u?.after ? u.after.getTime() / 1000 : 0, at: Date.now() };
+      if (this.sessions.size > 5000) this.sessions.clear();
+      this.sessions.set(userId, hit);
+    }
+    return issuedAt >= hit.after;
   }
 
   /** People who deleted their account: their open sign-ins stop at once. */

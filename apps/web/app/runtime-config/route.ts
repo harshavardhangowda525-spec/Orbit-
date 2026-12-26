@@ -8,10 +8,9 @@ export const dynamic = 'force-dynamic';
 export function GET() {
   const env = {
     API_URL: process.env.ORBIT_API_URL ?? process.env.NEXT_PUBLIC_API_URL ?? '',
-    SUPABASE_URL: process.env.SUPABASE_URL ?? process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
-    // Supabase's publishable ("anon") key and Razorpay's Key ID (never secret) are public.
-    SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY ?? process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '',
-    AUTH_GOOGLE: process.env.AUTH_GOOGLE ?? 'true',
+    // The sign-in buttons to show; take one out until its keys are ready in WorkOS.
+    AUTH_SOCIAL: process.env.AUTH_SOCIAL ?? 'google,microsoft,apple',
+    // Razorpay's Key ID (never the secret) is public.
     RAZORPAY_KEY_ID: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID ?? process.env.ORBIT_RAZORPAY_KEY_ID ?? process.env.RAZORPAY_KEY_ID ?? '',
     // Where people write for help or about their data (shown on Account and Privacy).
     SUPPORT_EMAIL: process.env.ORBIT_SUPPORT_EMAIL ?? '',

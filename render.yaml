@@ -34,8 +34,13 @@ services:
         sync: false
       - key: DATABASE_SSL
         value: require
+      # Sign-in through WorkOS (docs/DEPLOY.md, A4).
       - key: AUTH_PROVIDER
-        value: orbit
+        value: workos
+      - key: WORKOS_API_KEY
+        sync: false
+      - key: WORKOS_CLIENT_ID
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: POWERS_ENCRYPTION_KEY

@@ -5,7 +5,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { GOOGLE_VERIFIER, GoogleIdTokenVerifier } from './google';
 import { AdminGuard, JwtAuthGuard, TenantGuard } from './guards';
-import { SupabaseVerifier } from './supabase';
+import { WorkosService } from './workos';
 
 @Global()
 @Module({
@@ -16,9 +16,9 @@ import { SupabaseVerifier } from './supabase';
     TenantGuard,
     AdminGuard,
     JwtAuthGuard,
-    SupabaseVerifier,
+    WorkosService,
     { provide: GOOGLE_VERIFIER, useClass: GoogleIdTokenVerifier },
   ],
-  exports: [AuthService, TenantGuard, AdminGuard, JwtAuthGuard, SupabaseVerifier],
+  exports: [AuthService, TenantGuard, AdminGuard, JwtAuthGuard, WorkosService],
 })
 export class AuthModule {}

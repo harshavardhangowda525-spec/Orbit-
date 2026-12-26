@@ -7,7 +7,6 @@ CREATE TABLE dex_pairings (
   os           text NOT NULL,
   machine_hash text NOT NULL,
   status       text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'denied')),
-  business_id  uuid,
   laptop_id    uuid,
   created_at   timestamptz NOT NULL DEFAULT now(),
   expires_at   timestamptz NOT NULL

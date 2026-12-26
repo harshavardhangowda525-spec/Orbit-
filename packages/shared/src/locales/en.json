@@ -2598,5 +2598,13 @@
  "book.more_times": "Show all times",
  "khata.locked.cash": "Adding cash and UPI sales by hand comes with Plus. Bookings paid in Orbit are already counted.",
  "khata.see_plans": "See plans",
- "khata.sale.how": "How they paid"
+ "khata.sale.how": "How they paid",
+ "login.microsoft": "Continue with Microsoft",
+ "login.apple": "Continue with Apple",
+ "login.social_retry": "That sign-in didn't finish. Please try again.",
+ "login.social_cancelled": "You cancelled that sign-in. Pick any way to continue.",
+ "login.password_weak": "That password is too easy to guess. Try three or four random words.",
+ "login.password_upgrade": "Your old password is too easy to guess. We emailed you a link to set a new one.",
+ "login.new_code": "Send a new code",
+ "login.code_again": "We sent a new code."
 }

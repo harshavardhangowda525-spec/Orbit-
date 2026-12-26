@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { AuditService } from '../audit/audit.service';
 import { AuthService } from '../auth/auth.service';
 import { CurrentUser } from '../auth/guards';
+import { WorkosService } from '../auth/workos';
 import type { AuthUser } from '../auth/types';
 import { BillingModule, BillingService } from '../billing/billing.service';
 import { AppError, forbidden } from '../common/errors';
@@ -28,6 +29,7 @@ export class AccountService implements OnModuleInit {
   constructor(
     private readonly db: DbService,
     private readonly auth: AuthService,
+    private readonly workos: WorkosService,
     private readonly billing: BillingService,
     private readonly powers: PowersService,
     private readonly files: FilesService,
@@ -99,7 +101,7 @@ export class AccountService implements OnModuleInit {
 
     // 3. The data and the person, together or not at all.
     const { paths, uid } = await this.db.adminTx(async (tx) => {
-      const u = await tx.one<{ supabase_uid: string | null }>(`SELECT supabase_uid FROM users WHERE id = $1 FOR UPDATE`, [userId]);
+      const u = await tx.one<{ workos_id: string | null }>(`SELECT workos_id FROM users WHERE id = $1 FOR UPDATE`, [userId]);
       const paths = (await tx.q<{ path: string }>(`SELECT path FROM files WHERE business_id = ANY($1) AND storage = 'supabase' AND path IS NOT NULL`, [ids])).map((f) => f.path);
       await tx.q(
         `UPDATE audit_log SET business_id = CASE WHEN business_id = ANY($1) THEN NULL ELSE business_id END,
@@ -109,8 +111,8 @@ export class AccountService implements OnModuleInit {
       );
       await tx.q(`DELETE FROM businesses WHERE id = ANY($1)`, [ids]);
       await tx.q(`DELETE FROM users WHERE id = $1`, [userId]);
-      if (u?.supabase_uid) await tx.q(`INSERT INTO deleted_logins (supabase_uid) VALUES ($1) ON CONFLICT (supabase_uid) DO UPDATE SET deleted_at = now(), removed_at = NULL`, [u.supabase_uid]);
-      return { paths, uid: u?.supabase_uid ?? null };
+      if (u?.workos_id) await tx.q(`INSERT INTO deleted_logins (login_id) VALUES ($1) ON CONFLICT (login_id) DO UPDATE SET deleted_at = now(), removed_at = NULL`, [u.workos_id]);
+      return { paths, uid: u?.workos_id ?? null };
     });
     this.auth.forgetUser(userId);
     await this.audit.write({ action: 'account.delete', entity: 'user', after: { businesses: ids.length } });
@@ -121,22 +123,13 @@ export class AccountService implements OnModuleInit {
     return { ok: true };
   }
 
-  /** Removes deleted people's sign-ins from Supabase Auth. Runs right away and again hourly until each one is gone. */
+  /** Removes deleted people's sign-ins from WorkOS. Runs right away and again hourly until each one is gone. */
   async removeLogins() {
-    const url = (process.env.SUPABASE_URL ?? '').replace(/\/$/, '');
-    const key = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
     await this.db.q(`DELETE FROM deleted_logins WHERE removed_at < now() - interval '2 days'`);
     // Someone who came back and started again keeps their sign-in.
-    const due = await this.db.q<{ supabase_uid: string }>(`SELECT supabase_uid FROM deleted_logins d WHERE removed_at IS NULL AND NOT EXISTS (SELECT 1 FROM users u WHERE u.supabase_uid::text = d.supabase_uid) LIMIT 100`);
-    if (!due.length) return;
-    if (!url || !key) {
-      logger.warn(`${due.length} deleted account(s) still have a sign-in: set SUPABASE_SERVICE_ROLE_KEY on orbit-api to remove them`, 'Account');
-      return;
-    }
+    const due = await this.db.q<{ login_id: string }>(`SELECT login_id FROM deleted_logins d WHERE removed_at IS NULL AND login_id LIKE 'user_%' AND NOT EXISTS (SELECT 1 FROM users u WHERE u.workos_id = d.login_id) LIMIT 100`);
     for (const d of due) {
-      const r = await fetch(`${url}/auth/v1/admin/users/${encodeURIComponent(d.supabase_uid)}`, { method: 'DELETE', headers: { authorization: `Bearer ${key}`, apikey: key }, signal: AbortSignal.timeout(15_000) }).catch(() => null);
-      if (r?.ok || r?.status === 404) await this.db.q(`UPDATE deleted_logins SET removed_at = now() WHERE supabase_uid = $1`, [d.supabase_uid]);
-      else logger.warn(`removing a deleted sign-in failed (${r?.status ?? 'no answer'}); will retry`, 'Account');
+      if (await this.workos.remove(d.login_id)) await this.db.q(`UPDATE deleted_logins SET removed_at = now() WHERE login_id = $1`, [d.login_id]);
     }
   }
 }

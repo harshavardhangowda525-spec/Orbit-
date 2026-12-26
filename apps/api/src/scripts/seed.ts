@@ -103,7 +103,7 @@ const GYM: SampleBusiness = {
   ],
 };
 
-/** Local password for sample accounts. Never set in production (hosted sign-in is Supabase Auth). */
+/** Local password for sample accounts. Never set in production (hosted sign-in is WorkOS). */
 async function seedPasswordHash(): Promise<string | null> {
   if (process.env.NODE_ENV === 'production') return null;
   return hashPassword(process.env.SEED_PASSWORD || 'orbit-demo-1234');

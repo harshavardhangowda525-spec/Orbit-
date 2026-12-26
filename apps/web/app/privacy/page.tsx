@@ -11,6 +11,7 @@ const SUBPROCESSORS: [string, string, string][] = [
   ['Groq, Inc.', 'AI language models (customer replies, owner questions)', 'USA'],
   ['Anthropic, PBC', 'AI language models (premium plans, when enabled)', 'USA'],
   ['Sarvam AI', 'Speech recognition and voice (phone calls, voice notes)', 'India'],
+  ['WorkOS', 'Sign-in: your email, name and password check, and sign-in emails', 'USA'],
   ['Neon', 'Database', 'Singapore'],
   ['Render', 'Application hosting', 'Region chosen at setup'],
   ['Meta Platforms', 'WhatsApp, Instagram and Messenger messages (when connected)', 'Global'],
@@ -19,7 +20,8 @@ const SUBPROCESSORS: [string, string, string][] = [
   ['Razorpay', 'Payments and plan subscriptions', 'India'],
   ['MSG91', 'SMS (when connected)', 'India'],
   ['Exotel', 'Phone calls (when connected)', 'India'],
-  ['Resend', 'Sign-in and account emails', 'USA'],
+  ['Apple', 'Sign in with Apple (when you use it)', 'Global'],
+  ['Resend', 'Account emails (when enabled)', 'USA'],
 ];
 
 export default function Privacy() {

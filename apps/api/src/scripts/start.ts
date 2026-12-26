@@ -1,5 +1,6 @@
 import { Client } from 'pg';
 import { config, pgSsl } from '../config';
+import { logger } from '../logger';
 import { migrate } from './migrate';
 
 /**
@@ -28,11 +29,12 @@ function checkUrls() {
   const hosted = process.env.NODE_ENV === 'production';
   for (const n of ['DATABASE_URL', 'DATABASE_ADMIN_URL', 'DATABASE_MIGRATION_URL']) check(n, ['postgres:', 'postgresql:'], hosted);
   check('REDIS_URL', ['redis:', 'rediss:'], false);
-  for (const n of ['SUPABASE_URL', 'SUPABASE_JWKS_URL', 'WEB_BASE_URL', 'PUBLIC_BASE_URL']) check(n, ['https:', 'http:'], false);
+  for (const n of ['SUPABASE_URL', 'WEB_BASE_URL', 'PUBLIC_BASE_URL']) check(n, ['https:', 'http:'], false);
   for (const o of (process.env.WEB_ORIGIN ?? '').split(',').map((x) => x.trim()).filter(Boolean)) {
     // A trailing slash or path is trimmed automatically (see config.webOrigins); only a non-address fails.
     if (!/^https?:\/\/[^/\s]+/.test(o)) problems.push(`WEB_ORIGIN should be the web address, like https://orbit-web-xxxx.onrender.com.`);
   }
+  if (hosted && process.env.AUTH_PROVIDER !== 'orbit') for (const n of ['WORKOS_API_KEY', 'WORKOS_CLIENT_ID']) if (!process.env[n]) logger.warn(`${n} is not set: nobody can sign in until it is.`, 'Start');
   if (problems.length) throw new Error(`Settings need fixing in Render (orbit-api → Environment):\n - ${problems.join('\n - ')}`);
 }
 

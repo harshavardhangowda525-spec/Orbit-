@@ -2,8 +2,8 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { DbService } from '../src/db/db.service';
 import { AccountService } from '../src/account/account.service';
-import { AuthService } from '../src/auth/auth.service';
 import { api, bootApp, onboard, signIn, SEED, upgrade } from './helpers';
+import { FakeWorkos } from './workos-fake';
 
 const realFetch = global.fetch;
 
@@ -12,7 +12,6 @@ describe('Delete my account', () => {
   let db: DbService;
   let calls: string[] = [];
   let rzpDown = false;
-  let authDown = false;
   beforeAll(async () => {
     app = await bootApp();
     db = app.get(DbService);
@@ -22,18 +21,12 @@ describe('Delete my account', () => {
         calls.push(`${init.method} ${url.split('/v1')[1]}`);
         return rzpDown ? new Response('{}', { status: 503 }) : new Response(JSON.stringify({ status: 'cancelled' }));
       }
-      if (url.includes('testref.supabase.co')) {
-        calls.push(`${init.method} ${new URL(url).pathname}`);
-        return new Response('{}', { status: authDown ? 500 : 200 });
-      }
       return realFetch(input, init);
     }) as typeof fetch;
   });
-  afterEach(() => { calls = []; rzpDown = false; authDown = false; });
+  afterEach(() => { calls = []; rzpDown = false; });
   afterAll(async () => {
     global.fetch = realFetch;
-    delete process.env.SUPABASE_URL;
-    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     await app.close();
   });
   const admin = <T = any>(sql: string, p: unknown[] = []) => db.adminTx((tx) => tx.one<any>(sql, p)) as Promise<T>;
@@ -89,22 +82,21 @@ describe('Delete my account', () => {
     await api(app, a.token).post('/account/delete', { confirm: true }).expect(409);
   });
 
-  it('removes the Supabase sign-in, retrying when it fails, and old tokens cannot bring the account back', async () => {
-    process.env.SUPABASE_URL = 'https://testref.supabase.co';
-    process.env.SUPABASE_SERVICE_ROLE_KEY = 'service-key';
-    const uid = '7b0c9a52-6f0e-4c55-9d0b-0a6a3c1f9e11';
+  it('removes the WorkOS sign-in, and tries again when that fails', async () => {
+    const wos = await new FakeWorkos().start();
+    Object.assign(process.env, { WORKOS_API_URL: wos.url, WORKOS_API_KEY: 'sk_test_fake', WORKOS_CLIENT_ID: 'client_fake' });
     const o = await signIn(app);
-    await db.q(`UPDATE users SET supabase_uid = $2 WHERE id = $1`, [o.userId, uid]);
-    authDown = true;
+    const p = wos.add(o.email, undefined, true);
+    await db.q(`UPDATE users SET workos_id = $2 WHERE id = $1`, [o.userId, p.id]);
+    wos.down = true;
     await api(app, o.token).post('/account/delete', { confirm: true }).expect(201);
-    expect((await admin(`SELECT removed_at FROM deleted_logins WHERE supabase_uid = $1`, [uid])).removed_at).toBeNull();
-    const claims = { sub: uid, email: o.email, phone: null, name: null, verified: true, issuedAt: Math.floor(Date.now() / 1000) - 60 };
-    await expect(app.get(AuthService).userForSupabase(claims)).rejects.toMatchObject({ response: { error: { code: 'account_deleted' } } });
-    authDown = false;
-    calls = [];
+    expect((await admin(`SELECT removed_at FROM deleted_logins WHERE login_id = $1`, [p.id])).removed_at).toBeNull();
+    wos.down = false;
     await app.get(AccountService).removeLogins();
-    expect(calls).toEqual([`DELETE /auth/v1/admin/users/${uid}`]);
-    expect((await admin(`SELECT removed_at FROM deleted_logins WHERE supabase_uid = $1`, [uid])).removed_at).not.toBeNull();
+    expect(wos.people.size).toBe(0);
+    expect((await admin(`SELECT removed_at FROM deleted_logins WHERE login_id = $1`, [p.id])).removed_at).not.toBeNull();
+    for (const k of ['WORKOS_API_URL', 'WORKOS_API_KEY', 'WORKOS_CLIENT_ID']) delete process.env[k];
+    await wos.stop();
   });
 
   it('the audit log still cannot be rewritten', async () => {
