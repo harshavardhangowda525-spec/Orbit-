@@ -6,11 +6,12 @@
  * short-lived code; Orbit's server swaps it for tokens.
  */
 export interface MetaSetup {
-  oneClick: { whatsapp: boolean; pages: boolean };
+  oneClick: { whatsapp: boolean; pages: boolean; instagram?: boolean };
   appId: string | null;
   version: string;
   whatsappConfigId: string | null;
   loginConfigId: string | null;
+  instagramAppId?: string | null;
 }
 
 declare global {
@@ -128,7 +129,8 @@ export function pagesLogin(setup: MetaSetup): Promise<string> {
 
 // ---------- sign-in by redirect (phones and the installed app) ----------
 
-export type MetaFlow = 'whatsapp' | 'messenger' | 'instagram';
+/** 'ig' is Instagram's own login; 'instagram' goes through a Facebook Page. */
+export type MetaFlow = 'whatsapp' | 'messenger' | 'instagram' | 'ig';
 const PENDING = 'orbit.metaConnect';
 /** The Page list from a Facebook sign-in that came back by redirect, for the Powers screen to show. */
 export const PAGE_PICK = 'orbit.metaPagePick';
@@ -147,16 +149,33 @@ export function preferRedirect(): boolean {
 
 export const metaReturnUrl = () => `${window.location.origin}/connect/meta`;
 
-export function startMetaRedirect(setup: MetaSetup, flow: MetaFlow) {
+function begin(flow: MetaFlow) {
   const nonce = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
   localStorage.setItem(PENDING, JSON.stringify({ flow, nonce, at: Date.now() }));
+  return `${flow}.${nonce}`;
+}
+
+/** Instagram's own sign-in page, on every device: no Facebook account, Page or pop-up. */
+export function startInstagramLogin(setup: MetaSetup) {
+  const q = new URLSearchParams({
+    client_id: setup.instagramAppId!,
+    redirect_uri: metaReturnUrl(),
+    response_type: 'code',
+    scope: 'instagram_business_basic,instagram_business_manage_messages,instagram_business_content_publish',
+    enable_fb_login: 'false',
+    state: begin('ig'),
+  });
+  window.location.assign(`https://www.instagram.com/oauth/authorize?${q}`);
+}
+
+export function startMetaRedirect(setup: MetaSetup, flow: MetaFlow) {
   const q = new URLSearchParams({
     client_id: setup.appId!,
     config_id: (flow === 'whatsapp' ? setup.whatsappConfigId : setup.loginConfigId)!,
     redirect_uri: metaReturnUrl(),
     response_type: 'code',
     override_default_response_type: 'true',
-    state: `${flow}.${nonce}`,
+    state: begin(flow),
   });
   if (flow === 'whatsapp') q.set('extras', JSON.stringify({ setup: {}, featureType: '', sessionInfoVersion: '3' }));
   window.location.assign(`https://www.facebook.com/${setup.version}/dialog/oauth?${q}`);

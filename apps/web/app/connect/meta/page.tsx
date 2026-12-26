@@ -23,12 +23,15 @@ function MetaReturn() {
     const code = params.get('code');
     const back = (q: string) => router.replace(`/bridge?view=powers&${q}`);
     if (!flow) return back('result=expired');
-    if (!code) return back(`result=declined&power=${flow}`);
+    if (!code) return back(`result=declined&power=${flow === 'ig' ? 'instagram' : flow}`);
     (async () => {
       try {
         if (flow === 'whatsapp') {
           await api('/channels/whatsapp/signup', { body: { code, redirectUri: metaReturnUrl() } });
           back('result=connected&power=whatsapp');
+        } else if (flow === 'ig') {
+          await api('/channels/instagram/login', { body: { code, redirectUri: metaReturnUrl() } });
+          back('result=connected&power=instagram');
         } else {
           const r = await api<{ selection: string; pages: unknown[] }>('/channels/pages/login', { body: { code, redirectUri: metaReturnUrl() } });
           sessionStorage.setItem(PAGE_PICK, JSON.stringify({ ...r, want: flow }));

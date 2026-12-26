@@ -6,6 +6,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { createHmac } from 'node:crypto';
+import { splitForInstagram } from '../src/channels/meta';
 import { MetaChannelsService } from '../src/channels/meta.service';
 import { bootApp, onboard, api, upgrade } from './helpers';
 import { JobsService } from '../src/jobs/jobs.service';
@@ -383,6 +384,127 @@ describe('Meta channels (WhatsApp, Messenger, Instagram)', () => {
     // Facebook sign-in by redirect works the same way.
     const login = (await a.api.post('/channels/pages/login', { code: 'good-code-790', redirectUri: back }).expect(201)).body;
     expect(login.pages[0]).toMatchObject({ id: '3330003' });
+  });
+
+  describe("Instagram's own login (no Facebook)", () => {
+    const IG = '17840000000000001';
+    const calls: { url: URL; method: string; body: any; auth: string }[] = [];
+    let threads: Record<string, any[]> = {};
+    let subscribeOk = true;
+    let expired = false;
+    let outer: typeof fetch;
+    const now = () => new Date(Date.now() + 1000).toISOString();
+    const theirs = (id: string, message: string, from = 'igsid-77') => ({ id, created_time: now(), message, from: { id: from, username: 'priya.k' } });
+    const sweep = async () => { await app.get(MetaChannelsService).instagramSweep(); await jobs.runDue(Date.now() + 1000); };
+    const row = () => tenant(a.businessId, (tx) => tx.one(`SELECT * FROM power_connections WHERE power_type = 'instagram' AND status <> 'disconnected'`));
+    const replies = () => calls.filter((c) => c.url.pathname.endsWith('/messages') && c.method === 'POST');
+    beforeAll(() => {
+      process.env.INSTAGRAM_APP_ID = '515151';
+      process.env.INSTAGRAM_APP_SECRET = 'ig-secret';
+      outer = global.fetch;
+      global.fetch = (async (input: string, init?: any) => {
+        if (!/^https:\/\/(api|graph)\.instagram\.com\//.test(String(input))) return outer(input as any, init);
+        const url = new URL(String(input));
+        const body = init?.body instanceof URLSearchParams ? Object.fromEntries(init.body) : init?.body ? JSON.parse(init.body) : null;
+        calls.push({ url, method: init?.method ?? 'GET', body, auth: init?.headers?.authorization ?? '' });
+        const ok = (d: object, status = 200) => new Response(JSON.stringify(d), { status });
+        if (expired) return ok({ error: { message: 'Session has expired', code: 190 } }, 400);
+        const p = url.pathname.replace(/^\/v[\d.]+/, '');
+        if (p === '/oauth/access_token') return body.code === 'bad-code-12345' ? ok({ error_type: 'OAuthException', code: 400, error_message: 'Matching code was not found or was already used' }, 400) : ok({ access_token: 'IG-SHORT', user_id: 1, permissions: body.code === 'no-messages-12' ? 'instagram_business_basic' : 'instagram_business_basic,instagram_business_manage_messages' });
+        if (p === '/access_token') return ok({ access_token: 'IG-LONG', token_type: 'bearer', expires_in: 5183944 });
+        if (p === '/refresh_access_token') return ok({ access_token: 'IG-FRESH', expires_in: 5183944 });
+        if (p === '/me') return ok({ user_id: IG, username: 'orbit_bingo', id: '999' });
+        if (p === `/${IG}/subscribed_apps`) return subscribeOk ? ok({ success: true }) : ok({ error: { message: 'App must be published', code: 10 } }, 400);
+        if (p === '/me/conversations') return ok({ data: Object.keys(threads).map((id) => ({ id, updated_time: now() })) });
+        if (p === '/igsid-77') return ok({ name: 'Priya K', username: 'priya.k' });
+        if (p === `/${IG}/messages`) return ok({ recipient_id: body.recipient.id, message_id: `igout${++seq}` });
+        if (threads[p.slice(1)]) return ok({ id: p.slice(1), messages: { data: [...threads[p.slice(1)]].reverse().map(({ id, created_time }) => ({ id, created_time })) } });
+        const m = Object.values(threads).flat().find((x) => x.id === p.slice(1));
+        return m ? ok(m) : ok({ error: { message: `unexpected ${p}` } }, 404);
+      }) as any;
+    });
+    afterAll(() => { global.fetch = outer; delete process.env.INSTAGRAM_APP_ID; delete process.env.INSTAGRAM_APP_SECRET; });
+    beforeEach(() => { calls.length = 0; expired = false; });
+
+    it('signs in on Instagram and connects; the browser never sees a token', async () => {
+      const setup = (await a.api.get('/channels/meta/setup').expect(200)).body;
+      expect(setup).toMatchObject({ instagramAppId: '515151', oneClick: { instagram: true } });
+      expect(JSON.stringify(setup)).not.toContain('ig-secret');
+      const redirectUri = 'https://orbit.example/connect/meta';
+      const bad = await a.api.post('/channels/instagram/login', { code: 'bad-code-12345', redirectUri });
+      expect(bad.body.error.message).toContain('already used');
+      const no = await a.api.post('/channels/instagram/login', { code: 'no-messages-12', redirectUri });
+      expect(no.body.error.message).toContain('manage messages');
+      subscribeOk = false; // The app is not published yet: still connects.
+      const r = await a.api.post('/channels/instagram/login', { code: 'good-code-789#_', redirectUri }).expect(201);
+      expect(r.body.account).toBe('@orbit_bingo');
+      expect(JSON.stringify(r.body)).not.toContain('IG-LONG');
+      const swap = calls.filter((c) => c.url.hostname === 'api.instagram.com').at(-1)!;
+      expect(swap.body).toEqual({ client_id: '515151', client_secret: 'ig-secret', grant_type: 'authorization_code', redirect_uri: redirectUri, code: 'good-code-789' });
+      const c = await row();
+      expect(c.external_account).toBe(IG);
+      expect(new Date(c.token_expires_at).getTime()).toBeGreaterThan(Date.now() + 59 * 86400_000);
+    });
+
+    it('fetches new messages until Meta sends them; Aria answers once, on Instagram', async () => {
+      threads = { t1: [{ ...theirs('old1', 'From last week'), created_time: new Date(Date.now() - 7 * 86400_000).toISOString() }, theirs('m1', 'What are your timings?')] };
+      subscribeOk = true;
+      await sweep();
+      expect(replies()).toHaveLength(1);
+      expect(replies()[0].auth).toBe('Bearer IG-LONG');
+      expect(replies()[0].body.recipient).toEqual({ id: 'igsid-77' });
+      expect(Buffer.byteLength(replies()[0].body.message.text)).toBeLessThanOrEqual(1000);
+      const got = await tenant(a.businessId, (tx) => tx.q(`SELECT m.body, c.name FROM messages m JOIN conversations v ON v.id = m.conversation_id JOIN customers c ON c.id = v.customer_id WHERE v.channel = 'instagram' AND m.direction = 'in'`));
+      expect(got).toEqual([{ body: 'What are your timings?', name: 'Priya K' }]);
+      // Aria's own reply shows up in the thread: never answered, and nothing goes out twice.
+      threads.t1.push({ id: `igout${seq}`, created_time: now(), message: 'We open at 9', from: { id: 'other-kind-of-id', username: 'orbit_bingo' } });
+      calls.length = 0;
+      await sweep();
+      expect(replies()).toHaveLength(0);
+      expect((await row()).settings.subscribed).toBe(true);
+    });
+
+    it('stays quiet when the owner already replied from the Instagram app, but keeps the message', async () => {
+      threads.t1.push(theirs('m2', 'Is parking free?'), { id: 'phone1', created_time: new Date(Date.now() + 5000).toISOString(), message: 'Yes it is', from: { id: IG, username: 'orbit_bingo' } });
+      await sweep();
+      expect(replies()).toHaveLength(0);
+      expect(await tenant(a.businessId, (tx) => tx.one(`SELECT 1 AS ok FROM messages WHERE channel_message_id = 'ig:m2'`))).toEqual({ ok: 1 });
+    });
+
+    it("once Meta sends messages (signed with the Instagram app's secret), Orbit stops fetching", async () => {
+      const body = { object: 'instagram', entry: [{ id: IG, messaging: [{ sender: { id: 'igsid-77' }, recipient: { id: IG }, timestamp: Date.now(), message: { mid: 'm3', text: 'Thanks!' } }] }] };
+      await hook(body, 'someone-else').expect(401);
+      await hook(body, 'ig-secret').expect(200);
+      expect((await row()).settings.pushed).toBe(true);
+      calls.length = 0;
+      await app.get(MetaChannelsService).instagramSweep();
+      expect(calls).toHaveLength(0);
+    });
+
+    it('renews the token before it runs out, and asks to reconnect when Instagram ended it', async () => {
+      await tenant(a.businessId, (tx) => tx.q(`UPDATE power_connections SET token_expires_at = now() + interval '20 days', created_at = now() - interval '40 days' WHERE power_type = 'instagram' AND status = 'connected'`));
+      await app.get(MetaChannelsService).instagramSweep();
+      expect(calls.map((c) => c.url.pathname)).toEqual(['/refresh_access_token']);
+      expect(new Date((await row()).token_expires_at).getTime()).toBeGreaterThan(Date.now() + 59 * 86400_000);
+      await tenant(a.businessId, (tx) => tx.q(`UPDATE power_connections SET token_expires_at = now() + interval '5 days' WHERE power_type = 'instagram' AND status = 'connected'`));
+      expired = true;
+      await app.get(MetaChannelsService).instagramSweep();
+      expect(await row()).toMatchObject({ status: 'error', error: 'token_expired' });
+    });
+
+    it("connects by hand with only a token from Meta's dashboard", async () => {
+      const r = await a.api.post('/channels/instagram/connect', { accessToken: 'IGAA-from-the-dashboard-123', pageId: '', instagramId: '' }).expect(201);
+      expect(r.body.account).toBe('@orbit_bingo');
+      expect(calls[0].auth).toBe('Bearer IGAA-from-the-dashboard-123');
+    });
+
+    it('cuts long replies to what Instagram takes, without losing a letter', () => {
+      const long = 'ನಮಸ್ಕಾರ ನಿಮಗೆ ಸ್ವಾಗತ '.repeat(60).trim();
+      const parts = splitForInstagram(long);
+      expect(parts.length).toBeGreaterThan(1);
+      for (const x of parts) expect(Buffer.byteLength(x)).toBeLessThanOrEqual(1000);
+      expect(parts.join(' ')).toBe(long);
+    });
   });
 
   it('one-click Facebook: pick a Page, connect Messenger and Instagram together', async () => {
