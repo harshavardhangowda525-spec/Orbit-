@@ -69,7 +69,7 @@ export function MetaConnectForm({ type, onDone, onCancel }: { type: MetaType; on
 
 /** After Facebook Login: choose the Page and which of its channels to connect. */
 export function PagePicker({ pick, allowMessenger, allowInstagram, onDone, onCancel }: {
-  pick: { selection: string; pages: { id: string; name: string; instagram: { id: string; username: string | null } | null }[]; want: 'messenger' | 'instagram' };
+  pick: { selection: string; pages: { id: string; name: string; instagram: { id: string; username: string | null } | null }[]; want: 'messenger' | 'instagram'; only?: 'instagram' };
   allowMessenger: boolean; allowInstagram: boolean; onDone: () => void; onCancel: () => void;
 }) {
   const { t } = useI18n();
@@ -92,15 +92,15 @@ export function PagePicker({ pick, allowMessenger, allowInstagram, onDone, onCan
   };
   return (
     <div className="cn-form u-stack" data-testid="page-picker">
-      <b>{t('meta.pick_page')}</b>
+      <b>{t(pick.only ? 'meta.pick_ig' : 'meta.pick_page')}</b>
       {pick.pages.map((pg) => (
         <label key={pg.id} className="check-line">
           <input type="radio" name="page" checked={pageId === pg.id} onChange={() => setPageId(pg.id)} />
           <span>{pg.name}{pg.instagram?.username ? ` · @${pg.instagram.username}` : ''}</span>
         </label>
       ))}
-      <label className="check-line"><input type="checkbox" checked={messenger} disabled={!allowMessenger} onChange={(e) => setMessenger(e.target.checked)} /> <span>{t('power.messenger')}{allowMessenger ? '' : ` (${t('powers.upgrade')})`}</span></label>
-      <label className="check-line"><input type="checkbox" checked={instagram && !!page?.instagram} disabled={!allowInstagram || !page?.instagram} onChange={(e) => setInstagram(e.target.checked)} /> <span>{t('power.instagram')}{!page?.instagram ? ` (${t('meta.no_instagram')})` : !allowInstagram ? ` (${t('powers.upgrade')})` : ''}</span></label>
+      {!pick.only && <label className="check-line"><input type="checkbox" checked={messenger} disabled={!allowMessenger} onChange={(e) => setMessenger(e.target.checked)} /> <span>{t('power.messenger')}{allowMessenger ? '' : ` (${t('powers.upgrade')})`}</span></label>}
+      {!pick.only && <label className="check-line"><input type="checkbox" checked={instagram && !!page?.instagram} disabled={!allowInstagram || !page?.instagram} onChange={(e) => setInstagram(e.target.checked)} /> <span>{t('power.instagram')}{!page?.instagram ? ` (${t('meta.no_instagram')})` : !allowInstagram ? ` (${t('powers.upgrade')})` : ''}</span></label>}
       {err && <p className="u-err">{err}</p>}
       <div className="cn-acts">
         <button className="u-btn main" disabled={busy || (!messenger && !(instagram && page?.instagram))} onClick={go}>{busy ? t('common.wait') : t('powers.connect')}</button>

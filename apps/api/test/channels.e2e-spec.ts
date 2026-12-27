@@ -507,6 +507,112 @@ describe('Meta channels (WhatsApp, Messenger, Instagram)', () => {
     });
   });
 
+  describe("Instagram through Meta's Unified login (no Page)", () => {
+    const IG = '17840000000000055';
+    let c: Awaited<ReturnType<typeof onboard>>;
+    let calls: { path: string; url: URL; method: string; body: any; auth: string }[] = [];
+    let accounts = [{ id: IG, username: 'orbit_shop' }];
+    let inboxOpen = true;
+    let strict = false;
+    let threads: any[] = [];
+    let outer: typeof fetch;
+    const redirectUri = 'https://orbit.example/connect/meta';
+    const now = () => new Date(Date.now() + 1000).toISOString();
+    const row = () => tenant(c.businessId, (tx) => tx.one(`SELECT * FROM power_connections WHERE power_type = 'instagram' AND status <> 'disconnected'`));
+    const replies = () => calls.filter((x) => x.path === `/${IG}/messages` && x.method === 'POST');
+    beforeAll(async () => {
+      process.env.META_IG_CONFIG_ID = '606060';
+      c = await onboard(app, 'salon', 'Unified Shop');
+      await upgrade(app, c.businessId, 'pro');
+      outer = global.fetch;
+      global.fetch = (async (input: string, init?: any) => {
+        if (!String(input).startsWith('https://graph.facebook.com/')) return outer(input as any, init);
+        const url = new URL(String(input));
+        const path = url.pathname.replace(/^\/v[\d.]+/, '');
+        const body = init?.body ? JSON.parse(init.body) : null;
+        calls.push({ path, url, method: init?.method ?? 'GET', body, auth: init?.headers?.authorization ?? '' });
+        const ok = (d: object, status = 200) => new Response(JSON.stringify(d), { status });
+        if (path === '/oauth/access_token') return strict && url.searchParams.has('redirect_uri') ? ok({ error: { message: 'redirect_uri is not expected' } }, 400) : ok({ access_token: 'EAA-UNIFIED' });
+        if (path === '/debug_token') return ok({ data: { expires_at: Math.floor(Date.now() / 1000) + 50 * 86400 } });
+        if (path === '/me/permissions') return ok({ data: [{ permission: 'instagram_manage_messages', status: init.headers.authorization.includes('NOMSG') ? 'declined' : 'granted' }] });
+        if (path === '/me/assigned_instagram_accounts') return ok({ data: accounts });
+        if (path === `/${IG}/conversations`) return inboxOpen ? ok({ data: threads.length ? [{ id: 'ut1', updated_time: now() }] : [] }) : ok({ error: { message: '(#200) The account owner has disabled access to Instagram Direct Messaging Outside of Instagram App.', code: 200 } }, 403);
+        if (path === '/17840000000000066/conversations') return ok({ data: [] });
+        if (path.endsWith('/subscribed_apps')) return ok({ success: true });
+        if (path === '/ut1') return ok({ messages: { data: threads.map(({ id, created_time }) => ({ id, created_time })) } });
+        if (path === '/igsid-90') return ok({ name: 'Ravi', username: 'ravi' });
+        if (path === `/${IG}/messages`) return ok({ message_id: `uout${++seq}` });
+        const m = threads.find((x) => x.id === path.slice(1));
+        return m ? ok(m) : ok({ error: { message: `unexpected ${path}` } }, 404);
+      }) as any;
+    });
+    afterAll(() => { global.fetch = outer; delete process.env.META_IG_CONFIG_ID; });
+    beforeEach(() => { calls = []; });
+
+    it('one tap: no Instagram keys, no Page; the browser never sees a token', async () => {
+      const setup = (await c.api.get('/channels/meta/setup').expect(200)).body;
+      expect(setup).toMatchObject({ instagramConfigId: '606060', instagramAppId: null, oneClick: { instagram: true } });
+      const r = await c.api.post('/channels/instagram/unified', { code: 'code-from-meta-1', redirectUri }).expect(201);
+      expect(r.body).toMatchObject({ ok: true, account: '@orbit_shop' });
+      expect(JSON.stringify(r.body)).not.toContain('EAA-UNIFIED');
+      expect(calls.find((x) => x.path === '/oauth/access_token')!.url.searchParams.get('client_id')).toBe('424242');
+      expect(calls.find((x) => x.path === `/${IG}/subscribed_apps`)!.auth).toBe('Bearer EAA-UNIFIED');
+      expect(calls.some((x) => x.path.includes('unified') || x.auth.includes('unified:'))).toBe(false);
+      const conn = await row();
+      expect(conn.external_account).toBe(IG);
+      expect(new Date(conn.token_expires_at).getTime()).toBeGreaterThan(Date.now() + 49 * 86400_000);
+    });
+
+    it('fetches messages until Meta sends them, and Aria answers from the Instagram account itself', async () => {
+      threads = [{ id: 'u1', created_time: now(), message: 'Are you open today?', from: { id: 'igsid-90', username: 'ravi' } }];
+      await app.get(MetaChannelsService).instagramSweep();
+      await jobs.runDue(Date.now() + 1000);
+      expect(replies()).toHaveLength(1);
+      expect(replies()[0]).toMatchObject({ auth: 'Bearer EAA-UNIFIED', body: { recipient: { id: 'igsid-90' } } });
+      calls = [];
+      const body = { object: 'instagram', entry: [{ id: IG, messaging: [{ sender: { id: 'igsid-90' }, recipient: { id: IG }, timestamp: Date.now(), message: { mid: 'u2', text: 'And tomorrow?' } }] }] };
+      await hook(body).expect(200);
+      await jobs.runDue(Date.now() + 1000);
+      expect(replies()).toHaveLength(1);
+      expect((await row()).settings.pushed).toBe(true);
+      calls = [];
+      await app.get(MetaChannelsService).instagramSweep();
+      expect(calls).toHaveLength(0);
+    });
+
+    it('asks to reconnect once the sign-in has ended', async () => {
+      await tenant(c.businessId, (tx) => tx.q(`UPDATE power_connections SET token_expires_at = now() - interval '1 minute' WHERE power_type = 'instagram' AND status = 'connected'`));
+      await app.get(MetaChannelsService).instagramSweep();
+      expect(await row()).toMatchObject({ status: 'error', error: 'token_expired' });
+    });
+
+    it("connects by hand with only the token from Meta's Unified login page", async () => {
+      const no = await c.api.post('/channels/instagram/connect', { accessToken: 'EAA-NOMSG-dashboard-token', pageId: '', instagramId: '' });
+      expect(no.body.error.message).toContain('manage messages');
+      const r = await c.api.post('/channels/instagram/connect', { accessToken: 'EAA-from-the-dashboard-123', pageId: '', instagramId: '' }).expect(201);
+      expect(r.body.account).toBe('@orbit_shop');
+      inboxOpen = false;
+      const shut = await c.api.post('/channels/instagram/connect', { accessToken: 'EAA-from-the-dashboard-123', pageId: '', instagramId: '' });
+      expect(shut.body.error.message).toContain('Allow access to messages');
+      expect(await row()).toMatchObject({ status: 'connected' }); // the working connection is kept
+      inboxOpen = true;
+    });
+
+    it('several accounts shared: the owner picks one', async () => {
+      accounts = [{ id: IG, username: 'orbit_shop' }, { id: '17840000000000066', username: 'orbit_two' }];
+      strict = true; // Meta refusing the return address in the swap is not the end.
+      const r = (await c.api.post('/channels/instagram/unified', { code: 'code-from-meta-2', redirectUri }).expect(201)).body;
+      expect(r).toMatchObject({ only: 'instagram', pages: [{ name: '@orbit_shop' }, { name: '@orbit_two' }] });
+      expect(JSON.stringify(r)).not.toContain('EAA-UNIFIED');
+      const stolen = await a.api.post('/channels/pages/connect', { selection: r.selection, pageId: '17840000000000066', messenger: false, instagram: true });
+      expect(stolen.body.error.code).toBe('expired');
+      const done = await c.api.post('/channels/pages/connect', { selection: r.selection, pageId: '17840000000000066', messenger: false, instagram: true }).expect(201);
+      expect(done.body.connected).toEqual({ instagram: '@orbit_two' });
+      accounts = [];
+      expect((await c.api.post('/channels/instagram/unified', { code: 'code-from-meta-3', redirectUri })).body.error.code).toBe('no_instagram');
+    });
+  });
+
   it('one-click Facebook: pick a Page, connect Messenger and Instagram together', async () => {
     const login = (await b.api.post('/channels/pages/login', { code: 'good-code-456' }).expect(201)).body;
     expect(login.pages).toEqual([{ id: '3330003', name: 'Wave Salon Page', instagram: { id: '4440004', username: 'wavesalon' } }]);

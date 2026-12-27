@@ -40,9 +40,16 @@ export const metaConfig = {
   get instagramAppSecret() {
     return process.env.INSTAGRAM_APP_SECRET ?? '';
   },
+  /** Configuration made under Instagram → API setup with Unified login: sign in with Instagram or Facebook, no Page. */
+  get instagramConfigId() {
+    return process.env.META_IG_CONFIG_ID ?? '';
+  },
   /** One-click connect needs the app id and the configuration ids as well. */
   get oneClick() {
-    return { whatsapp: !!(this.ready && this.appId && this.whatsappConfigId), pages: !!(this.ready && this.appId && this.loginConfigId), instagram: !!(this.ready && this.instagramAppId && this.instagramAppSecret) };
+    return { whatsapp: !!(this.ready && this.appId && this.whatsappConfigId), pages: !!(this.ready && this.appId && this.loginConfigId), instagram: this.unified || !!(this.ready && this.instagramAppId && this.instagramAppSecret) };
+  },
+  get unified() {
+    return !!(this.ready && this.appId && this.instagramConfigId);
   },
   /** Webhooks can be received (and channels connected) only with the app secret and verify token set. */
   get ready() {
@@ -61,11 +68,21 @@ const IG = 'instagram:';
 export const viaInstagram = (token: string) => token.startsWith(IG);
 export const instagramToken = (raw: string) => (viaInstagram(raw) ? raw : IG + raw);
 
+/**
+ * Marks a token from Meta's Unified login. It belongs to the owner's business portfolio and works on
+ * graph.facebook.com, but with the Instagram account's id: there is no Page behind it.
+ */
+const UNI = 'unified:';
+export const viaUnified = (token: string) => token.startsWith(UNI);
+export const unifiedToken = (raw: string) => (viaUnified(raw) ? raw : UNI + raw);
+/** Tokens as Meta's dashboard shows them: Instagram's own login gives IG…, Unified login gives EA…. */
+export const looksInstagram = (raw: string) => raw.startsWith('IG');
+
 export async function graph(path: string, token: string, init: { method?: string; body?: unknown } = {}) {
   const ig = viaInstagram(token);
   const res = await fetch(`${ig ? `https://graph.instagram.com/${metaConfig.version}` : metaConfig.graph}${path}`, {
     method: init.method ?? (init.body ? 'POST' : 'GET'),
-    headers: { authorization: `Bearer ${ig ? token.slice(IG.length) : token}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${ig ? token.slice(IG.length) : viaUnified(token) ? token.slice(UNI.length) : token}`, 'content-type': 'application/json' },
     body: init.body ? JSON.stringify(init.body) : undefined,
     signal: AbortSignal.timeout(20_000),
   });
@@ -239,6 +256,39 @@ export async function instagramMe(token: string): Promise<{ id: string; username
   return { id: String(d.user_id), username: String(d.username ?? '') };
 }
 
+/** Unified login's code becomes a token for everything the owner shared. */
+export async function unifiedExchange(code: string, redirectUri: string): Promise<string> {
+  // Meta's guide for this login leaves the return address out; its general guide asks for it. Take whichever it accepts.
+  const token = await exchangeCode(code, redirectUri).catch((e) => exchangeCode(code).catch(() => { throw e; }));
+  return unifiedToken(token);
+}
+
+/** When a token ends. Null: it does not, or Meta did not say. */
+export async function tokenExpiry(token: string): Promise<Date | null> {
+  if (!metaConfig.appId) return null;
+  const raw = viaUnified(token) ? token.slice(UNI.length) : token;
+  const d = await graph(`/debug_token?input_token=${encodeURIComponent(raw)}`, `${metaConfig.appId}|${metaConfig.appSecret}`).catch(() => null);
+  return Number(d?.data?.expires_at) > 0 ? new Date(Number(d.data.expires_at) * 1000) : null;
+}
+
+/** The Instagram accounts shared through Unified login. */
+export async function unifiedAccounts(token: string): Promise<{ id: string; username: string }[]> {
+  const granted = await graph('/me/permissions', token).then((d) => (d.data ?? []) as { permission: string; status: string }[], () => []);
+  if (granted.length && !granted.some((p) => p.permission === 'instagram_manage_messages' && p.status === 'granted')) throw new MetaError(400, 'Please allow Orbit to manage messages, so Aria can answer your customers.');
+  const d = await graph('/me/assigned_instagram_accounts?fields=id,username&limit=100', token);
+  return (d.data ?? []).filter((x: any) => x.id).map((x: any) => ({ id: String(x.id), username: String(x.username ?? '') }));
+}
+
+/** Instagram lets the owner keep other apps out of their messages. Says so now, not when the first reply fails. */
+export async function checkInstagramInbox(id: string, token: string) {
+  try {
+    await graph(`/${encodeURIComponent(id)}/conversations?platform=instagram&fields=id&limit=1`, token);
+  } catch (e) {
+    if (/disabled access/i.test((e as Error).message)) throw new MetaError(400, 'Instagram is keeping other apps out of your messages. In the Instagram app, open Settings, then Messages and story replies, then Message controls, turn on "Allow access to messages", and connect again.');
+    throw e;
+  }
+}
+
 /** Send this account's messages to Orbit. */
 export async function subscribeInstagram(id: string, token: string) {
   await graph(`/${encodeURIComponent(id)}/subscribed_apps?subscribed_fields=messages`, token, { method: 'POST' });
@@ -247,8 +297,8 @@ export async function subscribeInstagram(id: string, token: string) {
 export interface InstagramMessage { id: string; at: Date; fromId: string; fromUsername: string; text: string; thread: string }
 const time = (v: unknown) => new Date(/^\d+$/.test(String(v)) ? Number(v) * (Number(v) < 1e12 ? 1000 : 1) : String(v));
 /** Messages newer than `since`, both ways, oldest first. For apps Meta does not send webhooks to yet (not published). */
-export async function instagramRecent(token: string, since: Date): Promise<InstagramMessage[]> {
-  const list = await graph('/me/conversations?platform=instagram&fields=id,updated_time&limit=25', token);
+export async function instagramRecent(id: string, token: string, since: Date): Promise<InstagramMessage[]> {
+  const list = await graph(`/${viaUnified(token) ? encodeURIComponent(id) : 'me'}/conversations?platform=instagram&fields=id,updated_time&limit=25`, token);
   const out: InstagramMessage[] = [];
   for (const c of list.data ?? []) {
     if (c.updated_time && time(c.updated_time) < since) continue;

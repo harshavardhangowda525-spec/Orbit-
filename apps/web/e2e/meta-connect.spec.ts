@@ -117,3 +117,49 @@ test.describe('Instagram without Facebook', () => {
     await form.screenshot({ path: 'test-results/ig-form.png' });
   });
 });
+
+/** Meta's Unified login. Needs the API started with META_APP_ID, META_APP_SECRET and META_IG_CONFIG_ID (E2E_IG_UNIFIED=1). */
+test.describe('Instagram through Unified login', () => {
+  test.skip(!process.env.E2E_IG_UNIFIED, 'API not started with META_IG_CONFIG_ID');
+  test.beforeAll(() => {
+    psql(`UPDATE businesses SET plan_id = (SELECT id FROM plans WHERE code = 'pro') WHERE slug = 'glow-studio'`);
+    psql(`UPDATE plan_changes SET seen_at = now() WHERE business_id = (SELECT id FROM businesses WHERE slug = 'glow-studio')`);
+  });
+  test.afterAll(() => psql(`UPDATE businesses SET plan_id = (SELECT id FROM plans WHERE code = 'plus') WHERE slug = 'glow-studio'`));
+
+  const run = async (page: import('@playwright/test').Page, answer: object) => {
+    const seen: { asked?: URL; sent?: any } = {};
+    await page.route('https://www.facebook.com/**', async (route) => {
+      seen.asked = new URL(route.request().url());
+      await route.fulfill({ status: 302, headers: { location: `${seen.asked.searchParams.get('redirect_uri')}?code=code-from-meta-9&state=${seen.asked.searchParams.get('state')}` } });
+    });
+    await page.route('**/channels/instagram/unified', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      seen.sent = route.request().postDataJSON();
+      await route.fulfill({ status: 201, contentType: 'application/json', headers: { 'access-control-allow-origin': new URL(page.url()).origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify(answer) });
+    });
+    await signIn(page, SEED.salon);
+    await page.goto('/bridge?view=powers');
+    await page.locator('[data-power="instagram"]').getByRole('button', { name: /Connect/ }).click();
+    return seen;
+  };
+
+  test('one tap, one account: connected', async ({ page }) => {
+    const seen = await run(page, { ok: true, account: '@orbit_shop' });
+    await page.waitForURL(/view=powers.*result=connected.*power=instagram/);
+    expect(seen.asked!.pathname).toMatch(/\/dialog\/oauth$/);
+    expect(seen.asked!.searchParams.get('config_id')).toBeTruthy();
+    expect(seen.asked!.searchParams.get('prompt')).toBe('login');
+    expect(seen.sent).toEqual({ code: 'code-from-meta-9', redirectUri: `${new URL(page.url()).origin}/connect/meta` });
+  });
+
+  test('several accounts: pick one, with nothing about Pages', async ({ page }) => {
+    await run(page, { selection: 'x'.repeat(40), only: 'instagram', pages: [{ id: '17840000000000055', name: '@orbit_shop', instagram: { id: '17840000000000055', username: null } }, { id: '17840000000000066', name: '@orbit_two', instagram: { id: '17840000000000066', username: null } }] });
+    const pick = page.getByTestId('page-picker');
+    await expect(pick).toContainText('Which Instagram account?');
+    await expect(pick.locator('input[type=checkbox]')).toHaveCount(0);
+    await pick.getByText('@orbit_two').click();
+    await expect(pick.getByRole('button', { name: 'Connect' })).toBeEnabled();
+    await pick.screenshot({ path: 'test-results/ig-pick.png' });
+  });
+});

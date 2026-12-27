@@ -167,7 +167,14 @@ While the app is in **Development** mode only people with a role on the app can 
 **5. Each business connects**
 In Orbit: **The Bridge → Powers → WhatsApp / Instagram / Messenger → Connect**. The form explains where to find each ID and token. WhatsApp can also take an approved **message template** (body `{{1}}`) so Orbit can send reminders to customers who last wrote more than 24 hours ago.
 
-**Instagram without Facebook**
+**Instagram without a Facebook Page (Unified login)**
+In the Meta app: **Use cases → Instagram → Customize → API setup with Unified login → Configure your app**.
+1. Choose the configuration, set **Redirect URL** to `https://<your orbit-web address>/connect/meta` (no slash at the end) and save.
+2. Copy the number after `config_id=` in the **Login URL** into orbit-api as `META_IG_CONFIG_ID`. It is not a secret. No Instagram app ID or secret is needed.
+
+An owner needs a Business or Creator account that is in a Meta business portfolio. Accounts without a role on the app need **App Review** for `instagram_basic`, `instagram_manage_messages` and `instagram_content_publish`. By hand: **Generate token** on the same page, pasted into Orbit.
+
+**Instagram without Facebook (older apps that show "Instagram login")**
 In the Meta app: **Instagram → API setup with Instagram login → Set up Instagram business login → Business login settings**.
 1. Add the OAuth redirect URI `https://<your orbit-web address>/connect/meta` (no slash at the end).
 2. Copy the **Instagram app ID** and **Instagram app secret** into orbit-api as `INSTAGRAM_APP_ID` and `INSTAGRAM_APP_SECRET`. The Instagram **Connect** button then opens Instagram's own sign-in.

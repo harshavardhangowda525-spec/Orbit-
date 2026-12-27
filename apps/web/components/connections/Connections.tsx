@@ -38,7 +38,7 @@ export function PowersView({ result, resultPower }: { result: string | null; res
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ type: string; text: string } | null>(null);
   const [cutting, setCutting] = useState<{ id: string; type: string } | null>(null);
-  const [pagePick, setPagePick] = useState<{ selection: string; pages: { id: string; name: string; instagram: { id: string; username: string | null } | null }[]; want: 'messenger' | 'instagram' } | null>(null);
+  const [pagePick, setPagePick] = useState<{ selection: string; pages: { id: string; name: string; instagram: { id: string; username: string | null } | null }[]; want: 'messenger' | 'instagram'; only?: 'instagram' } | null>(null);
   useEffect(() => preloadMeta(metaSetup), [metaSetup]);
   // Back from Meta's sign-in page (phones): the Pages the owner shared, to pick from.
   useEffect(() => {
@@ -171,7 +171,7 @@ export function PowersView({ result, resultPower }: { result: string | null; res
             : <VoxPanel onChange={reload} />)}
         </Sheet>
       )}
-      {pagePick && <Sheet title={t('meta.pick_page')} onClose={() => setPagePick(null)}><PagePicker pick={pagePick} allowMessenger={!!find('messenger')?.onPlan} allowInstagram={!!find('instagram')?.onPlan} onDone={() => { setPagePick(null); void reload(); }} onCancel={() => setPagePick(null)} /></Sheet>}
+      {pagePick && data && <Sheet title={t(pagePick.only ? 'meta.pick_ig' : 'meta.pick_page')} onClose={() => setPagePick(null)}><PagePicker pick={pagePick} allowMessenger={!!find('messenger')?.onPlan} allowInstagram={!!find('instagram')?.onPlan} onDone={() => { setPagePick(null); void reload(); }} onCancel={() => setPagePick(null)} /></Sheet>}
       {cutting && <HoldDialog title={t(`conn.${cutting.type}`)} body={t('powers.confirm_disconnect', { power: t(`power.${cutting.type}`) })} action={t('powers.hold_disconnect')} onConfirm={() => void disconnect(cutting.id, cutting.type)} onClose={() => setCutting(null)} />}
     </Page>
   );

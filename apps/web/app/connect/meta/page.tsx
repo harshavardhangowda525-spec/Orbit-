@@ -23,7 +23,7 @@ function MetaReturn() {
     const code = params.get('code');
     const back = (q: string) => router.replace(`/bridge?view=powers&${q}`);
     if (!flow) return back('result=expired');
-    if (!code) return back(`result=declined&power=${flow === 'ig' ? 'instagram' : flow}`);
+    if (!code) return back(`result=declined&power=${flow.startsWith('ig') ? 'instagram' : flow}`);
     (async () => {
       try {
         if (flow === 'whatsapp') {
@@ -32,6 +32,11 @@ function MetaReturn() {
         } else if (flow === 'ig') {
           await api('/channels/instagram/login', { body: { code, redirectUri: metaReturnUrl() } });
           back('result=connected&power=instagram');
+        } else if (flow === 'igu') {
+          const r = await api<{ ok?: boolean; selection?: string }>('/channels/instagram/unified', { body: { code, redirectUri: metaReturnUrl() } });
+          if (r.ok) return back('result=connected&power=instagram');
+          sessionStorage.setItem(PAGE_PICK, JSON.stringify({ ...r, want: 'instagram' }));
+          back('power=instagram');
         } else {
           const r = await api<{ selection: string; pages: unknown[] }>('/channels/pages/login', { body: { code, redirectUri: metaReturnUrl() } });
           sessionStorage.setItem(PAGE_PICK, JSON.stringify({ ...r, want: flow }));
