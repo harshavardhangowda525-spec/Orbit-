@@ -65,11 +65,12 @@ function read(start) {
   things.clear();
   const out = [];
   let cur = '';
+  const done = new Set();
   const flush = () => { const s = clean(cur, 2000); if (s) out.push(s); cur = ''; };
   const walk = (node, depth) => {
     if (out.length > 4000 || depth > 120) return;
     if (node.nodeType === 3) { cur += node.data; return; }
-    if (node.nodeType !== 1 || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|HEAD|SVG|svg|IFRAME|CANVAS|VIDEO|AUDIO)$/.test(node.tagName) || node.getAttribute('aria-hidden') === 'true') return;
+    if (node.nodeType !== 1 || done.has(node) || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|HEAD|SVG|svg|IFRAME|CANVAS|VIDEO|AUDIO)$/.test(node.tagName) || node.getAttribute('aria-hidden') === 'true') return;
     if (!node.checkVisibility || (getComputedStyle(node).display !== 'contents' && !seen(node))) return;
     if (node.matches(BOX) || (node.matches(BUTTON) && node.tagName !== 'LABEL')) {
       const own = line(node);
@@ -87,6 +88,10 @@ function read(start) {
     for (const k of kids(node)) walk(k, depth + 1);
     if (block) flush(); else cur += ' ';
   };
+  // What opened over the page first: a mail being written sits at the very end of a mailbox.
+  const over = [...document.querySelectorAll('dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]')].filter((e) => seen(e) && !e.parentElement?.closest('dialog[open],[role=dialog],[role=alertdialog],[aria-modal=true]'));
+  for (const e of over.reverse()) { walk(e, 0); flush(); done.add(e); }
+  if (out.length) out.push('-- the page behind it --');
   if (document.body) walk(document.body, 0);
   flush();
   return { lines: out, next };

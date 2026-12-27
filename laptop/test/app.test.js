@@ -22,6 +22,8 @@ const PAGES = {
   '/compose': `<title>Compose</title><form method=post action="/send"><label for=to>To</label><input id=to name=to><label for=s>Subject</label><input id=s name=subject>
     <div contenteditable id=b aria-label="Message Body" style="border:1px solid;min-height:60px"></div><input type=hidden name=body><input type=file id=f name=f style="display:none"><button type=button onclick="f.click()">Attach</button><span id=fn></span>
     <select aria-label="Month"><option>November<option>December</select><button onclick="this.form.body.value=b.innerText">Send</button><button type=button onclick="if(confirm('Discard this draft?'))document.title='gone'">Close</button></form><script>f.onchange=()=>fn.textContent='has '+f.files[0].name</script>`,
+  '/mailbox': `<title>Inbox</title><button onclick="d.hidden=false">Compose</button> <button onclick="r.hidden=false">Reply</button>${Array.from({ length: 400 }, (_, i) => `<p>Customer ${i} wrote about order ${i}</p>`).join('')}
+    <div id=r hidden><textarea aria-label="Your reply"></textarea></div><div id=d hidden role=dialog aria-label="New Message" style="position:fixed;bottom:0;right:0;background:#fff"><input aria-label="To recipients"><textarea aria-label="Message Body"></textarea></div>`,
   '/signin': '<title>Bank</title><form method=post action="/in"><label>Customer ID<input name=u></label><label>Password<input type=password name=p></label><button>Sign in</button></form>',
   '/chat': `<title>Chat</title><div id=log></div><div contenteditable role=textbox aria-label="Type a message" id=c style="border:1px solid;min-height:30px" onkeydown="if(event.key==='Enter'){event.preventDefault();fetch('/chatted',{method:'POST',body:c.innerText});log.textContent+=c.innerText;c.textContent=''}"></div>`,
 };
@@ -179,6 +181,20 @@ test('writes a mail; sending waits for a yes, and for exactly what was shown', a
   assert.match(text(await go(send, [yes])), /Message sent/);
   assert.equal(sent.length, 1);
   assert.match(sent[0].body, /anil@sharma\.in/);
+});
+
+test('sees what opened at the end of a long page', async () => {
+  const t = text(await go([['open_site', { url: 'http://shop.test/mailbox' }]]));
+  assert.match(t, /part 1 of/);
+  assert.doesNotMatch(t, /To recipients|Your reply/);
+  const reply = text(await go([['press', { n: num(t, /button "Reply"/) }]]));
+  assert.match(reply, /New on the page:\n\[\d+\] box "Your reply"/);
+  const mail = text(await go([['press', { n: num(reply, /button "Compose"/) }]]));
+  assert.match(mail, /part 1 of \d+\n\[\d+\] box "To recipients"/);
+  assert.match(text(await go([['fill', { n: num(mail, /box "To rec/), text: 'late@sharma.in' }], ['fill', { n: num(mail, /Message Body/), text: 'Hi' }]])), /To recipients" = "late@sharma\.in"[\s\S]*Body" = "Hi"/);
+  const find = text(await go([['look', { find: 'To' }]]));
+  assert.match(find, /To recipients/);
+  assert.doesNotMatch(find, /Customer 50 /);
 });
 
 test('Enter in a chat is a send', async () => {

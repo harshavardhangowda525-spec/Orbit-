@@ -430,6 +430,32 @@ describe('Dex', () => {
     out.forEach((x, i) => { if (x.role === 'tool') expect(out[i - 1].tool_calls[0].id).toBe(x.tool_call_id); });
   });
 
+  it('a new email is one step: Gmail opens already filled in', async () => {
+    const s = await shop('Mail Salon');
+    const job = await give(s);
+    await s.lap.state();
+    groq.answers = [
+      [tool('write_email', { to: 'anil@example.com', subject: 'Hi & hello', body: 'Hi Anil,\nनमस्ते' })],
+      [tool('write_email', { to: 'anil@example.com', body: 'न'.repeat(2000) })],
+      [tool('finish', { reply: 'The draft is ready. Say "send it".' })],
+    ];
+    const r = await s.lap.step(job, { seq: 0, open: 'mail.google.com' });
+    expect(JSON.stringify(groq.calls[0].messages)).toContain('mail.google.com open from before');
+    expect(r.actions).toHaveLength(1);
+    expect(r.actions[0].name).toBe('open_site');
+    const u = new URL(r.actions[0].input.url);
+    expect([u.hostname, u.searchParams.get('to'), u.searchParams.get('su'), u.searchParams.get('body')]).toEqual(['mail.google.com', 'anil@example.com', 'Hi & hello', 'Hi Anil,\nनमस्ते']);
+    expect((await s.lap.step(job, { seq: 0, results: ok(r) })).status).toBe('done');
+    expect(groq.calls[2].messages.at(-1).content).toContain('leave body out');
+  });
+
+  it('older pages are cut short, so Groq has less to wait for', () => {
+    const page = (i: number): any[] => [{ role: 'assistant', content: [{ type: 'tool_use', id: `c${i}`, name: 'look', input: {} }] }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: `c${i}`, content: [{ type: 'text', text: `Page: Inbox ${'x'.repeat(4000)}` }] }] }];
+    const out = fit('rules', [{ role: 'user', content: [{ type: 'text', text: 'the job' }] }, ...page(1), ...page(2)], 7000);
+    expect(out[3].content.length).toBeLessThan(900);
+    expect(out[5].content).toHaveLength(4012);
+  });
+
   it('checks settings and keeps websites tidy', async () => {
     const s = await shop('Settings Salon');
     expect((await s.api.patch('/dex/laptop', { other: true, sites: ['https://www.Flipkart.com/a', 'flipkart.com'] }).expect(200)).body).toMatchObject({ other: false, sites: ['flipkart.com'] });

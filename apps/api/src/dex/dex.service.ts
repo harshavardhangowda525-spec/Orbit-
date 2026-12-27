@@ -11,7 +11,7 @@ import { logger } from '../logger';
 import { runtime } from '../config';
 import type { AuthUser, Tenant } from '../auth/types';
 import { AiUnavailableError } from '../ai/provider';
-import { Busy, check, dexPrompt, dexReady, forLaptop, readPicture, think, type Finish, type Message, type Steps, type Use } from './brain';
+import { Busy, check, dexPrompt, dexReady, forLaptop, mailUrl, readPicture, think, type Finish, type Message, type Steps, type Use } from './brain';
 import { DexBilling } from './dex.billing';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -556,7 +556,7 @@ export class DexService implements OnModuleInit {
 
   /** Give the laptop its next actions. The first ones make the job count towards the month. */
   private async hand(tx: Tx, j: any, uses: Use[]): Promise<Batch> {
-    const batch: Batch = { actions: uses.map((u) => ({ id: u.id, name: u.name, input: u.input ?? {} })), grants: j.pending?.grant ? [j.pending.grant] : [] };
+    const batch: Batch = { actions: uses.map((u) => (u.name === 'write_email' ? { id: u.id, name: 'open_site', input: { url: mailUrl(u.input ?? {}) } } : { id: u.id, name: u.name, input: u.input ?? {} })), grants: j.pending?.grant ? [j.pending.grant] : [] };
     if (!j.counted) {
       const machine = (await tx.one(`SELECT machine_hash FROM dex_jobs WHERE id = $1`, [j.id]))!.machine_hash;
       const paid = (await this.billing.access(tx, machine)).paid;

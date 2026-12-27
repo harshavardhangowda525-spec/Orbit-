@@ -32,9 +32,15 @@ class Hands {
     const url = win.webContents.getURL();
     const head = `Page: ${win.webContents.getTitle().slice(0, 120)} (${url.split('?')[0].slice(0, 150)})`;
     let got = lines;
+    // What the last action changed, when it is too far down to be in the first part.
+    const old = this.was?.win === win && this.was.moves === this.browser.moves ? this.was.lines : null;
+    this.was = { win, moves: this.browser.moves, lines: new Set(lines) };
     if (find) {
       const want = String(find).toLowerCase().split(/\s+/).filter(Boolean);
-      const hit = lines.map((l, i) => (want.every((w) => l.toLowerCase().includes(w)) ? i : -1)).filter((i) => i >= 0);
+      const where = (has) => lines.map((l, i) => (want.every((w) => has(l.toLowerCase(), w)) ? i : -1)).filter((i) => i >= 0);
+      const starts = (l, w) => l.split(/[^\p{L}\p{M}\p{N}]+/u).some((x) => x.startsWith(w));
+      let hit = where(starts); // "To" is not in "Customer"
+      if (!hit.length) hit = where((l, w) => l.includes(w));
       if (!hit.length) return `${head}\nNothing on the page has "${find}".`;
       const near = new Set(hit.flatMap((i) => [i - 1, i, i + 1, i + 2]));
       got = lines.filter((_, i) => near.has(i));
@@ -46,7 +52,12 @@ class Hands {
       all[all.length - 1] += `${s}\n`;
     }
     const n = Math.min(Math.max(1, part || 1), all.length);
-    return `${head}${all.length > 1 ? `, part ${n} of ${all.length}` : ''}\n${all[n - 1].trim() || '(nothing to read here)'}`;
+    let fresh = '';
+    if (old && !find && !part && all.length > 1) {
+      const more = lines.filter((l) => !old.has(l) && !all[0].includes(l.slice(0, 1500))).join('\n').slice(0, 1400);
+      if (more) fresh = `New on the page:\n${more}\n-- the whole page --\n`;
+    }
+    return `${head}${all.length > 1 ? `, part ${n} of ${all.length}` : ''}\n${fresh}${all[n - 1].trim() || '(nothing to read here)'}`;
   }
   move(win, at) {
     const [w, h] = win.getContentSize();

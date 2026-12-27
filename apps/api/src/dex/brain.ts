@@ -11,9 +11,15 @@ const models = () => (process.env.DEX_MODEL || 'qwen/qwen3.8-27b,openai/gpt-oss-
 const ROOM = () => Number(process.env.DEX_TOKENS) || 7500;
 const ANSWER = 1800;
 
+/** Gmail's own address for a new email that is already filled in. Opening it sends nothing. */
+export const mailUrl = (m: { to?: string | null; subject?: string | null; body?: string | null }) =>
+  `https://mail.google.com/mail/?view=cm&fs=1${[['to', m.to], ['su', m.subject], ['body', m.body]].map(([k, v]) => (v ? `&${k}=${encodeURIComponent(v)}` : '')).join('')}`;
+
 /** Things the laptop does itself. */
 const Laptop = {
   open_site: z.object({ url: z.string().min(3).max(2000) }),
+  write_email: z.object({ to: z.string().max(500).nullish(), subject: z.string().max(300).nullish(), body: z.string().max(4000).nullish() })
+    .refine((x) => mailUrl(x).length < 7000, 'the message is too long for one step: leave body out, then fill it into the message box'),
   look: z.object({ find: z.string().max(100).nullish(), part: z.coerce.number().int().min(1).max(50).nullish() }),
   press: z.object({ n: z.coerce.number().int().min(1) }),
   fill: z.object({ n: z.coerce.number().int().min(1), text: z.coerce.string().max(8000), where: z.enum(['replace', 'start', 'end']).nullish() }),
@@ -76,6 +82,7 @@ const num = (description: string) => ({ type: 'integer', description });
 const tool = (name: string, description: string, properties: object = {}, required: string[] = []) => ({ type: 'function', function: { name, description, parameters: { type: 'object', properties, required } } });
 const TOOLS = [
   tool('open_site', "Open a website in Dex's own browser window and read it.", { url: str('e.g. https://mail.google.com') }, ['url']),
+  tool('write_email', 'Open a new Gmail email with everything already filled in, in one step. Sends nothing. Always use this for a new email in Gmail, without opening the inbox first. Not for replies.', { to: str('Email addresses, with commas between'), subject: str('The subject line'), body: str('The whole message') }),
   tool('look', 'Read the open page. Things you can use have a number, like [12].', { find: str('Only the lines with these words'), part: num('Which part of a long page, from 1') }),
   tool('press', 'Press the thing with this number.', { n: num('Its number on the page') }, ['n']),
   tool('fill', 'Type into the box, or choose in the list, with this number. Typing alone never sends anything.', { n: num('Its number on the page'), text: str('The text'), where: { type: 'string', enum: ['replace', 'start', 'end'], description: 'Default replace' } }, ['n', 'text']),
@@ -129,6 +136,8 @@ How to work:
 - A greeting, or a question you can answer without the laptop: call finish straight away.
 - Otherwise call set_steps and your first action together.
 - Your window stays open between jobs. A short message like "send it", "the first one" or "now reply" goes on from the last job: look at the open page first and work from there. If what they mean is gone, make it again from the earlier messages.
+- Be quick: take the fewest steps, and do several things in one go when you can, such as filling two boxes. For a new email call write_email straight away: you write the subject and message yourself unless they gave them. If they asked for a draft, finish once it is on the page. If they asked to send it, call ask_owner next.
+- If pressing something seems to do nothing, do not press it again: use look with other words, or another part of the page, to see what opened.
 - After you open, press or fill something you get the page as it is now. Numbers can change, so always use the newest ones.
 - Older results are cut short to save room. The moment you find names, amounts or dates you will need later, put them in your next message or in the sheet.
 - Do exactly what was asked and nothing more. Copy names, amounts and dates exactly, and never make one up. Check your entries against the source before you say they are done.
@@ -170,6 +179,9 @@ export function fit(system: string, messages: Message[], room: number): any[] {
     const said = textOf(m.content);
     if (said) out.push({ role: 'user', content: said });
   }
+  // A page that has been replaced by a newer one is mostly dead weight, and Groq makes Dex wait for every word of it.
+  const pages = results.filter((r) => /(^|\n)Page: /.test(r.content.slice(0, 600)));
+  for (const r of pages.slice(0, -1)) r.content = cut(r.content, 800);
   const size = () => tokens(JSON.stringify(out));
   // Oldest first; the newest answer keeps the most.
   const trim = (older: number, newest: number) => {
