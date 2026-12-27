@@ -57,6 +57,12 @@ class Hands {
     this.busy++;
     try { await fn(); await sleep(60); this.expect = screen.getCursorScreenPoint(); } finally { this.busy--; }
   }
+  /** Where the mouse is, as a part of the screen. */
+  where() {
+    const p = screen.getCursorScreenPoint(), d = screen.getPrimaryDisplay().bounds;
+    const x = (p.x - d.x) / d.width, y = (p.y - d.y) / d.height;
+    return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
+  }
   frame(w) { return w?.kind === 'dex' ? [...this.browser.wins].find((b) => b.isVisible() && b.isFocused()) ?? this.browser.top() : null; }
   frameAt(p) { return [...this.browser.wins].filter((b) => { const r = b.getBounds(); return b.isVisible() && p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height; }).sort((a, b) => Number(b.isFocused()) - Number(a.isFocused()))[0]; }
 

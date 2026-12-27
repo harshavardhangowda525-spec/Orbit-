@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; img-src 'self' data:"><title>Orbit for laptop</title><link rel="stylesheet" href="ui.css"></head>
+<body><main class="panel">
+<section class="left" data-on="pair"><div class="brand"><span class="av o">O</span><span data-t="app"></span></div><h1 data-t="scan"></h1><p class="big mut" data-t="scan_sub"></p><p class="foot mut" id="only" data-t="only"></p></section>
+<section class="right" data-on="pair"><div class="qr" id="qr"></div><div><b class="code" id="code"></b><div class="mut" data-t="type"></div></div></section>
+<section class="wide" data-on="ask"><div class="brand"><span class="av o">O</span><span data-t="app"></span></div><h1 data-t="ask"></h1><p class="big mut" id="ask_sub"></p>
+<div class="box"><div><b id="folder"></b><span class="mut" data-t="folder_sub"></span></div><button class="small" data-do="folder" data-t="change"></button></div>
+<div class="box" id="see" hidden><div><b data-t="mac_see"></b></div><button class="small" data-do="mac_see" data-t="mac_open"></button></div>
+<div class="box" id="touch" hidden><div><b data-t="mac_touch"></b></div><button class="small" data-do="mac_touch" data-t="mac_open"></button></div>
+<div class="acts"><button class="main" id="yes" data-do="accept" data-t="yes"></button><button data-do="refuse" data-t="no"></button></div></section>
+<section class="wide" data-on="home"><div class="brand"><span class="av o">O</span><span data-t="app"></span></div><h1 id="state"></h1><p class="big mut" id="state_sub"></p>
+<div class="box"><div><b id="folder2"></b><span class="mut" data-t="folder_sub"></span></div><button class="small" data-do="folder" data-t="change"></button><button class="small" data-do="open_folder" data-t="open_folder"></button></div>
+<div class="box" id="sure" hidden><div data-t="sure"></div><button class="small" data-do="keep" data-t="keep"></button><button class="small bad" data-do="forget" data-t="disconnect"></button></div>
+<div class="acts"><button id="jobstop" data-do="stop" data-t="stop"></button><button class="bad" data-do="sure" data-t="disconnect" id="cut"></button></div></section>
+</main><script src="ui.js"></script></body></html>
