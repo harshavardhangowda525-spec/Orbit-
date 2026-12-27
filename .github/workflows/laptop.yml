@@ -1,0 +1,47 @@
+name: Laptop app
+on:
+  push:
+    branches: [main, 'claude/hopeful-archimedes-h38wrd']
+    paths: ['laptop/**', '.github/workflows/laptop.yml']
+permissions:
+  contents: write
+concurrency:
+  group: laptop
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: laptop
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Try the app on Windows
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1'
+          SHOTS: ${{ github.workspace }}/laptop/shots
+        run: |
+          mkdir -p shots
+          npm i --no-save --no-package-lock playwright@1.63.0
+          node --test --test-force-exit test/app.test.js
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pictures
+          path: laptop/shots
+          if-no-files-found: ignore
+      - run: npm run dist -- --win --x64
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="laptop-v$(node -p "require('./package.json').version")"
+          gh release view "$V" >/dev/null 2>&1 || gh release create "$V" --target "$GITHUB_SHA" --title "Orbit for laptop" --notes "The app that lets Dex work on your laptop, only when you ask from your phone."
+          gh release upload "$V" dist/Orbit-for-laptop-Windows.exe --clobber

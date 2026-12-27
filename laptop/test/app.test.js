@@ -77,6 +77,7 @@ const start = async () => {
     executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', '--host-resolver-rules=MAP shop.test 127.0.0.1:5055, MAP evil.test 127.0.0.1:5055', '--password-store=basic', '--lang=en'],
     env: { ...process.env, ORBIT_API: 'http://127.0.0.1:5056', ORBIT_HOME: home, XDG_DOCUMENTS_DIR: docs },
   });
+  app.on('window', (w) => w.on('dialog', () => undefined)); // the app answers these itself
   if (process.env.LOUD) app.process().stderr.on('data', (d) => process.stderr.write(d));
 };
 const win = (part) => until(() => app.windows().find((w) => w.url().includes(part)), part);
@@ -92,7 +93,7 @@ const text = (b) => b.results.at(-1).text;
 const num = (t, re) => { const l = t.split('\n').find((x) => re.test(x)); assert.ok(l, `${re} in:\n${t}`); const at = [...l.matchAll(/\[(\d+)\] ([^[]*)/g)].find((m) => re.test(m[2])) ?? l.match(/\[(\d+)\]/); return +at[1]; };
 let shots = 0;
 const snap = async (w, name) => { if (process.env.SHOTS) await w.screenshot({ path: path.join(process.env.SHOTS, `${++shots}-${name}.png`) }); };
-const screen = (name) => { if (process.env.SHOTS) require('node:child_process').spawnSync('import', ['-window', 'root', path.join(process.env.SHOTS, `${++shots}-${name}.png`)]); };
+const screen = (name) => { if (process.env.SHOTS && process.platform === 'linux') require('node:child_process').spawnSync('import', ['-window', 'root', path.join(process.env.SHOTS, `${++shots}-${name}.png`)]); };
 
 before(async () => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-home-'));
@@ -101,7 +102,7 @@ before(async () => {
   await new Promise((r) => server.listen(5056, '127.0.0.1', r));
   await start();
 });
-after(async () => { await app?.close().catch(() => undefined); app?.process().kill('SIGKILL'); site.closeAllConnections(); server.closeAllConnections(); site.close(); server.close(); });
+after(async () => { await app?.close().catch(() => undefined); site.closeAllConnections(); server.closeAllConnections(); site.close(); server.close(); });
 
 test('pairs, asks on this laptop too, and only then is ready', async () => {
   const p = await win('panel.html');
@@ -190,7 +191,7 @@ test('Enter in a chat is a send', async () => {
 test('never types a password; the owner signs in unseen, then Dex goes on', async () => {
   const t = text(await go([['open_site', { url: 'http://shop.test/signin' }]]));
   assert.match(t, /box "Password" \(password\) = "\(private\)"/);
-  assert.match(text(await go([['fill', { n: num(t, /Password/), text: 'hunter2' }]])), /never types those/);
+  assert.match(text(await go([['fill', { n: num(t, /box "Password"/), text: 'hunter2' }]])), /never types those/);
   orbit.script.push({ status: 'signin' });
   const c = await win('card.html');
   await until(async () => (await c.textContent('#h')) === 'Your turn: please sign in', 'the sign-in card');

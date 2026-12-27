@@ -21,11 +21,12 @@
     "npmRebuild": false,
     "files": [
       "src/**",
-      "package.json"
-    ],
-    "asarUnpack": [
-      "**/*.node",
-      "**/get-windows/main"
+      "package.json",
+      "!**/*.map",
+      "!**/exceljs/dist/**",
+      "!**/pdfjs-dist/{build,web,image_decoders,types,cmaps,wasm,iccs,standard_fonts}/**",
+      "!**/pdfjs-dist/legacy/{image_decoders,web}/**",
+      "!**/pdfjs-dist/legacy/build/*.{min,sandbox}.mjs"
     ],
     "win": {
       "target": [
@@ -37,7 +38,8 @@
         }
       ],
       "artifactName": "Orbit-for-laptop-Windows.exe",
-      "icon": "build/icon.png"
+      "icon": "build/icon.png",
+      "signAndEditExecutable": true
     },
     "nsis": {
       "oneClick": true,
@@ -56,12 +58,13 @@
       "artifactName": "Orbit-for-laptop-Mac.dmg",
       "icon": "build/icon.png",
       "category": "public.app-category.business",
-      "x64ArchFiles": "**/*.node",
-      "identity": "-",
-      "extendInfo": {
-        "NSAppleEventsUsageDescription": "Dex opens the files you ask it to work on."
-      }
-    }
+      "identity": "-"
+    },
+    "electronLanguages": [
+      "en-US",
+      "hi",
+      "kn"
+    ]
   },
   "dependencies": {
     "exceljs": "^4.4.0",

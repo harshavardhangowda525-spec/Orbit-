@@ -92,7 +92,7 @@ class Work {
         this.kept = null;
         job.seq = r.seq;
         if (!mine()) return;
-        this.said.push(...(r.grants ?? []));
+        for (const g of r.grants ?? []) this.said = [...this.said.filter((x) => x.kind !== g.kind), g]; // a newer yes replaces the old one
         this.onSettings?.(r.settings);
         if (r.status === 'thinking') { send = { seq: r.seq }; await this.rest(Math.min(60_000, r.wait ?? 1500), mine); continue; }
         if (!['queued', 'running'].includes(r.status)) {

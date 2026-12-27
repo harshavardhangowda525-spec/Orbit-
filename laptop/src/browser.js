@@ -25,6 +25,7 @@ class Browser {
     const ses = (this.ses = session.fromPartition('persist:dex'));
     // The engine is Chromium itself; sites that sort by name should see that name.
     ses.setUserAgent(ses.getUserAgent().replace(new RegExp(` (Electron|${app.getName().replace(/[^\w ]/g, '')}|${app.getName().replace(/\W/g, '')}|orbit-for-laptop)/\S+`, 'gi'), ''));
+    ses.setSpellCheckerEnabled(false);
     ses.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
     ses.setPermissionCheckHandler(() => false);
     ses.on('will-download', (e, item) => this.download(e, item));

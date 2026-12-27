@@ -9,7 +9,7 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 app.setName('Orbit for laptop');
-if (!app.isPackaged && process.env.ORBIT_HOME) app.setPath('userData', process.env.ORBIT_HOME);
+if (!app.isPackaged && process.env.ORBIT_HOME) { app.setPath('userData', process.env.ORBIT_HOME); app.setPath('documents', path.join(process.env.ORBIT_HOME, 'Documents')); }
 // Dex's window keeps working while the owner's own windows cover it.
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
@@ -261,6 +261,7 @@ else {
   app.on('before-quit', (e) => { if (!quitting) { e.preventDefault(); void quit(); } });
   void app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
+    require('electron').session.defaultSession.setSpellCheckerEnabled(false);
     if (process.platform === 'win32') app.setAppUserModelId('com.orbit.laptop');
     lang = ['hi', 'kn'].find((l) => app.getLocale().startsWith(l)) ?? 'en';
     if (process.platform === 'linux' && !app.isPackaged) safeStorage.setUsePlainTextEncryption(true); // only for tests
