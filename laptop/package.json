@@ -1,14 +1,14 @@
 {
   "name": "orbit-for-laptop",
   "productName": "Orbit for laptop",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "Lets Dex work on this laptop, only when its owner asks from their phone.",
   "author": "Orbit",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/rules.test.js test/files.test.js",
+    "test": "node --test test/rules.test.js test/files.test.js test/update.test.js",
     "test:app": "node --test test/app.test.js",
     "dist": "electron-builder --publish never"
   },
@@ -19,6 +19,10 @@
   "build": {
     "appId": "com.orbit.laptop",
     "npmRebuild": false,
+    "publish": {
+      "provider": "generic",
+      "url": "https://github.com/harshavardhangowda525-spec/Orbit-/releases/latest/download/"
+    },
     "files": [
       "src/**",
       "package.json",
@@ -67,6 +71,7 @@
     ]
   },
   "dependencies": {
+    "electron-updater": "6.8.11",
     "exceljs": "^4.4.0",
     "pdfjs-dist": "^6.5.438"
   },

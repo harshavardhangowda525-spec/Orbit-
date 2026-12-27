@@ -20,12 +20,14 @@ const { Browser } = require('./browser');
 const { Files } = require('./files');
 const { Hands, sleep } = require('./hands');
 const { Work } = require('./work');
+const { Update } = require('./update');
 const TEXT = require('./text.json');
 
 const ui = (name) => path.join(__dirname, 'ui', name);
 const UI_PREFS = { preload: ui('preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false, spellcheck: false, backgroundThrottling: false };
 let lang = 'en', panel, card, frame, tray, work, browser, files;
 let kept = {}; // what is on disk: { key, folder, machine }
+let update = null;
 let key = null, info = null, pairing = null, offline = false, sure = false, why = null, quitting = false, blocker = null;
 
 // ---- what is remembered
@@ -157,7 +159,7 @@ function refresh() {
     tray.setToolTip(`Orbit: ${j ? (j.status === 'paused' ? t.paused : t.working) : key ? t.ready : t.scan}`);
     tray.setContextMenu(Menu.buildFromTemplate([
       { label: j ? (j.status === 'paused' ? t.paused : t.working) : key ? t.ready : t.scan, enabled: false }, { type: 'separator' },
-      ...(j ? [{ label: t.stop, click: () => work.act('stop') }] : []), { label: t.show, click: openPanel }, { label: t.quit, click: quit },
+      ...(j ? [{ label: t.stop, click: () => work.act('stop') }] : []), { label: t.show, click: openPanel }, { label: t.quit, click: () => void quit('left') }, { label: `Orbit ${app.getVersion()}`, enabled: false },
     ]));
   }
 }
@@ -230,7 +232,19 @@ function forget(reason) {
   void pair();
 }
 const bye = () => (key ? post('/dex/app/bye', {}, key, 3000).catch(() => undefined) : Promise.resolve());
-async function quit() { if (quitting) return; quitting = true; clearTimeout(timer); work.halted = true; await bye(); app.exit(0); }
+/** `then`: 'update' puts the new version in and opens it; 'left' is the owner's own Quit, when a waiting version goes in unseen. */
+async function quit(then) {
+  if (quitting) return;
+  quitting = true; clearTimeout(timer); work.halted = true;
+  await bye();
+  if (update?.ready && (then === 'update' || (then === 'left' && !update.tried()))) {
+    browser.close(); sheet.close();
+    try { update.apply(then === 'update'); setTimeout(() => app.exit(0), 5000); return; } catch { /* leave as usual */ }
+  }
+  app.exit(0);
+}
+/** Nothing of Dex's is open or under way, and the owner is not in the middle of connecting. */
+const free = () => !quitting && !work.job && !work.running && !browser.top() && !sheet.win?.isVisible() && !(panel?.isFocused() && powerMonitor.getSystemIdleTime() < 60);
 
 async function pressed(what) {
   switch (what) {
@@ -289,7 +303,11 @@ else {
     powerMonitor.on('shutdown', () => void quit());
     powerMonitor.on('resume', () => { if (key) void checkIn(); });
     for (const e of ['on-ac', 'on-battery']) powerMonitor.on(e, awake);
-    if (key) { if (!process.argv.includes('--hidden')) openPanel(); void checkIn(); } else { openPanel(); void pair(); }
+    if (app.isPackaged && process.platform === 'win32') {
+      update = new Update({ updater: require('electron-updater').autoUpdater, free, install: () => void quit('update'), last: (x) => { if (x) remember({ update: x }); return kept.update; } });
+      update.start();
+    }
+    if (key) { if (!process.argv.includes('--hidden') && !process.argv.includes('--updated')) openPanel(); void checkIn(); } else { openPanel(); void pair(); }
     refresh();
   });
 }
