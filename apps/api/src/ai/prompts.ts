@@ -73,12 +73,17 @@ export function wantsHuman(text: string): boolean {
   return /\b(talk|speak|connect)\b.*\b(human|person|someone|staff|owner|manager|agent)\b|\b(real person|human please|customer care)\b|इंसान|किसी से बात|ಮನುಷ್ಯ|ವ್ಯಕ್ತಿಯೊಂದಿಗೆ/i.test(text);
 }
 
-/** Amounts in a reply ("₹1,200", "Rs 500") — used to block made-up prices. */
+/** Chat apps show Markdown as raw stars and hashes: customers get plain words. */
+export function plainText(text: string): string {
+  return text.replace(/\*\*(\S(?:[^\n]*?\S)?)\*\*/g, '$1').replace(/^#{1,6}\s+/gm, '').replace(/^(\s*)[*-]\s+/gm, '$1• ').replace(/[ \t]+$/gm, '').trim();
+}
+
 /** Percentages in a reply ("15% off", "10 % discount"), for the owner's discount limit. */
 export function percentsIn(text: string): number[] {
   return [...text.matchAll(/(\d{1,3}(?:\.\d+)?)\s?(?:%|percent|प्रतिशत|ಶೇ)/gi)].map((m) => Number(m[1]));
 }
 
+/** Amounts in a reply ("₹1,200", "Rs 500") — used to block made-up prices. */
 export function amountsIn(text: string): number[] {
   return [...text.matchAll(/(?:₹|\brs\.?|\binr)\s?([\d,]+(?:\.\d+)?)/gi)].map((m) => Number(m[1].replace(/,/g, '')));
 }
