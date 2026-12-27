@@ -97,7 +97,10 @@ services:
         sync: false
       - key: META_LOGIN_CONFIG_ID
         sync: false
-      # Instagram's own login (Meta app > Instagram > API setup with Instagram login).
+      # Instagram > API setup with Unified login: the config_id in its Login URL (not a secret).
+      - key: META_IG_CONFIG_ID
+        sync: false
+      # Older apps: Instagram's own login (Meta app > Instagram > API setup with Instagram login).
       - key: INSTAGRAM_APP_ID
         sync: false
       - key: INSTAGRAM_APP_SECRET

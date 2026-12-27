@@ -12,6 +12,7 @@ export interface MetaSetup {
   whatsappConfigId: string | null;
   loginConfigId: string | null;
   instagramAppId?: string | null;
+  instagramConfigId?: string | null;
 }
 
 declare global {
@@ -129,8 +130,8 @@ export function pagesLogin(setup: MetaSetup): Promise<string> {
 
 // ---------- sign-in by redirect (phones and the installed app) ----------
 
-/** 'ig' is Instagram's own login; 'instagram' goes through a Facebook Page. */
-export type MetaFlow = 'whatsapp' | 'messenger' | 'instagram' | 'ig';
+/** 'igu' is Meta's Unified login (Instagram or Facebook, no Page), 'ig' Instagram's own login; 'instagram' goes through a Facebook Page. */
+export type MetaFlow = 'whatsapp' | 'messenger' | 'instagram' | 'ig' | 'igu';
 const PENDING = 'orbit.metaConnect';
 /** The Page list from a Facebook sign-in that came back by redirect, for the Powers screen to show. */
 export const PAGE_PICK = 'orbit.metaPagePick';
@@ -155,8 +156,14 @@ function begin(flow: MetaFlow) {
   return `${flow}.${nonce}`;
 }
 
-/** Instagram's own sign-in page, on every device: no Facebook account, Page or pop-up. */
+/** Sign in with Instagram on a full page, on every device: no Facebook Page or pop-up. */
 export function startInstagramLogin(setup: MetaSetup) {
+  if (setup.instagramConfigId) {
+    // prompt=login: always offer Instagram as well as Facebook, also to someone already signed in to Facebook.
+    const u = new URLSearchParams({ client_id: setup.appId!, config_id: setup.instagramConfigId, redirect_uri: metaReturnUrl(), response_type: 'code', prompt: 'login', state: begin('igu') });
+    window.location.assign(`https://www.facebook.com/${setup.version}/dialog/oauth?${u}`);
+    return;
+  }
   const q = new URLSearchParams({
     client_id: setup.instagramAppId!,
     redirect_uri: metaReturnUrl(),
