@@ -406,11 +406,11 @@ export class DexService implements OnModuleInit {
           const j = await tx.one(`SELECT status FROM dex_jobs WHERE id = $1 FOR UPDATE`, [jobId]);
           if (j && dexIsLive(j.status)) await this.end(tx, jobId, 'failed', { key: e instanceof AiUnavailableError ? 'dex.m.no_brain' : 'dex.m.failed' });
         });
-        return { status: 'failed', seq: b.seq };
+        return { status: 'failed', seq: b.seq, actions: [], grants: [] };
       }
       await this.heard(lap, jobId, a);
     }
-    return { status: 'thinking', seq: b.seq };
+    return { status: 'thinking', seq: b.seq, actions: [], grants: [] };
   }
 
   private advance(lap: Laptop, jobId: string, b: StepBody | null): Promise<{ reply: any } | { system: string; messages: Message[] }> {

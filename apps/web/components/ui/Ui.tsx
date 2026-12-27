@@ -22,6 +22,7 @@ const P = {
   card: <><rect x="3.5" y="5" width="17" height="14" rx="2.5" /><path d="M3.5 9.5h17M7 15h4" /></>, people: <><circle cx="9" cy="9" r="3.2" /><path d="M3.5 19c.8-3 3-4.5 5.5-4.5s4.7 1.5 5.5 4.5" /><circle cx="17" cy="9.5" r="2.4" /><path d="M16 14.6c2.3.1 3.9 1.5 4.5 4.4" /></>,
   team: <><circle cx="8" cy="8.5" r="3" /><path d="M2.5 19c.7-3 2.8-4.5 5.500-4.500s4.800 1.500 5.500 4.500" /><path d="M16 11.5v6M13 14.5h6" /></>, bell: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></>, play: <><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.500-3.500z" /></>,
   gift: <><rect x="3" y="8" width="18" height="13" rx="2" /><path d="M12 8v13M3 12h18M12 8c-2-4-6-4-6-1.5S10 8 12 8zM12 8c2-4 6-4 6-1.5S14 8 12 8z" /></>, photo: <><rect x="4" y="4" width="16" height="16" rx="4" /><path d="m4.5 16 4.5-4.5 4 4 2.5-2.5 4 4" /><circle cx="15" cy="8.8" r="1.4" /></>,
+  grid: <><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" /><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" /><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" /></>, inbox: <path d="M4 13.5 6.5 5h11L20 13.5M4 13.5V19h16v-5.5M4 13.5h4.5l1.5 2.5h4l1.5-2.5H20" />,
   share: <path d="M12 15V4M8 8l4-4 4 4M6 12v7h12v-7" />, globe: <><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17" /></>, money: <path d="M3 6.5h18v11H3zM12 9.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 1 0 0-5.2M6.5 9.5v5M17.5 9.5v5" />,
 } as const;
 export type IconName = keyof typeof P;
@@ -32,7 +33,7 @@ export const Chev = () => <span className="u-chev"><Ic n="chev" size={18} w={2} 
 
 /* ---------------------------------------------------------------- people */
 const TINT = [['#dfe9ff', '#1a47a3'], ['#ddf3e6', '#13633b'], ['#ffe7d8', '#8f3706'], ['#ece5fb', '#4f2ca3'], ['#d9f0ef', '#0a5753']];
-const AGENT: Record<string, string> = { orbit: '#0b0b0f', aria: '#0a64ff', vox: '#6d3fd8', nudge: '#c2500a', ledger: '#17803f', spark: '#8a6100', muse: '#0b7a75', khata: '#3a3a42' };
+const AGENT: Record<string, string> = { orbit: '#0b0b0f', aria: '#0a64ff', vox: '#6d3fd8', nudge: '#c2500a', ledger: '#17803f', spark: '#8a6100', muse: '#0b7a75', khata: '#3a3a42', dex: '#c2255c' };
 export const agentColor = (a: string) => AGENT[a] ?? '#0b0b0f';
 function Dot({ text, bg, ink = '#fff', size }: { text: string; bg: string; ink?: string; size: number }) {
   return <span className="u-av" aria-hidden style={{ width: size, height: size, background: bg, color: ink, fontSize: Math.round(size * 0.38) }}>{text}</span>;

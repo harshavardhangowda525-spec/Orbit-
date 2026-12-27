@@ -15,7 +15,7 @@ export class FakeClaude {
   status = 200;
   delay = 0;
   private server!: Server;
-  async start() {
+  async start(port = 0) {
     this.server = createServer((req, res) => {
       const parts: Buffer[] = [];
       req.on('data', (d) => parts.push(d));
@@ -35,7 +35,7 @@ export class FakeClaude {
         res.end(JSON.stringify({ id: `msg_${this.calls.length}`, type: 'message', role: 'assistant', model: body.model, content, stop_reason: content.some((c) => c.type === 'tool_use') ? 'tool_use' : 'end_turn', usage: { input_tokens: 1000, output_tokens: 100, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 } }));
       });
     });
-    await new Promise<void>((r) => this.server.listen(0, '127.0.0.1', r));
+    await new Promise<void>((r) => this.server.listen(port, '127.0.0.1', r));
     return `http://127.0.0.1:${(this.server.address() as any).port}`;
   }
   stop() { this.server.closeAllConnections(); return new Promise((r) => this.server.close(r)); }

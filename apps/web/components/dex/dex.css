@@ -1,0 +1,86 @@
+/* Dex's own parts: its colour, the laptop's picture, its pointer. Everything else comes from the kit (ui.css). */
+.u-tile.dx-ic { background: #fde8f0; color: #c2255c; }
+.u-tile.dx-grey { background: var(--u-soft); color: var(--u-label); }
+.sky-dark .u-tile.dx-ic { background: rgba(255, 120, 165, 0.2); color: #ff9dbd; }
+.u-meter.dx-meter i { background: #c2255c; }
+.space-theme.space-theme .u-btn.dx-stop { background: #b3261e; color: #fff; }
+.dx-foot .u-page { padding-bottom: 96px; }
+.dx-cursor { position: relative; display: block; filter: drop-shadow(0 4px 6px rgba(60, 10, 30, 0.35)); }
+.dx-cursor svg { display: block; }
+.dx-cursor span { position: absolute; left: 19px; top: 20px; padding: 1px 8px; border-radius: 4px 11px 11px; background: #c2255c; color: #fff; font-size: 12px; line-height: 16px; font-weight: 700; }
+
+/* The laptop's screen, live */
+.dx-screen { position: relative; width: 100%; border-radius: 18px; overflow: hidden; background: #cfe0f7; }
+.dx-screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.dx-screen.live::after { content: ''; position: absolute; inset: 0; border-radius: 18px; box-shadow: inset 0 0 0 3px #c2255c; pointer-events: none; }
+.dx-at { position: absolute; margin: -3px 0 0 -3px; transition: left 0.7s cubic-bezier(0.55, 0, 0.2, 1), top 0.7s cubic-bezier(0.2, 0.7, 0.25, 1); }
+.dx-soon { position: absolute; inset: auto 0 16px; text-align: center; font-size: 14px; line-height: 19px; color: #3c3c43; }
+.dx-wall { position: absolute; inset: 0; background: radial-gradient(circle at 12% 8%, rgba(127, 178, 255, 0.75), transparent 52%), radial-gradient(circle at 92% 46%, rgba(123, 227, 180, 0.6), transparent 46%), radial-gradient(circle at 54% 104%, rgba(255, 178, 122, 0.6), transparent 46%), #cfe0f7; }
+.dx-now { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 4px; }
+.dx-now b { font-size: 18px; line-height: 24px; letter-spacing: -0.015em; }
+
+/* Steps */
+.dx-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.dx-steps li { display: flex; align-items: center; gap: 12px; min-height: 32px; font-size: 16px; line-height: 22px; }
+.dx-steps i { width: 22px; height: 22px; flex: none; box-sizing: border-box; border-radius: 50%; border: 2px solid var(--u-chev); display: grid; place-items: center; color: #fff; }
+.dx-steps .s0 { color: var(--u-mut); }
+.dx-steps .s1 { font-weight: 650; }
+.dx-steps .s1 i { border-color: #c2255c; }
+.dx-steps .s2 i { border-color: #17803f; background: #17803f; }
+
+/* Cards in the conversation */
+.dx-card { flex: none; width: 100%; box-sizing: border-box; }
+.dx-card.ring { box-shadow: 0 0 0 2px #c2255c, 0 10px 26px -14px rgba(120, 20, 60, 0.4); }
+.dx-card h2 { font-size: 17px; line-height: 23px; font-weight: 700; letter-spacing: -0.015em; }
+.dx-card h2 + p, .dx-card .sub { margin-top: 4px; font-size: 15px; line-height: 21px; color: var(--u-mut); }
+.dx-card .u-two, .dx-card .dx-steps { margin-top: 14px; }
+.dx-res { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 18px; line-height: 24px; font-weight: 700; }
+.dx-facts { margin: 8px 0 0; }
+.dx-facts div { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; line-height: 21px; padding: 3px 0; }
+.dx-facts dt { min-width: 0; overflow-wrap: anywhere; }
+.dx-facts dd { margin: 0; flex: none; max-width: 55%; text-align: right; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+/* Check this */
+.dx-q { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; }
+.dx-q h2 { font-size: 20px; line-height: 26px; letter-spacing: -0.02em; font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.dx-mail { padding: 14px; border-radius: 16px; background: var(--u-quote); font-size: 15px; line-height: 22px; white-space: pre-line; overflow-wrap: anywhere; }
+.dx-mail > div { color: var(--u-mut); }
+.dx-mail > b { display: block; margin: 4px 0; }
+.dx-att { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 15px; line-height: 21px; overflow-wrap: anywhere; }
+.dx-att svg { color: var(--u-mut); }
+.dx-third { display: flex; gap: 8px; }
+.dx-third > :first-child { flex: 1; }
+.dx-third > :last-child { flex: 2; }
+
+/* Price, and connecting */
+.dx-hero { position: relative; height: 210px; border-radius: 26px; overflow: hidden; }
+.dx-hero > div { position: absolute; left: 12.3%; top: 34px; width: 58.7%; max-width: 300px; height: 128px; box-sizing: border-box; padding: 14px; border-radius: 12px; background: #fff; box-shadow: 0 18px 40px -18px rgba(20, 30, 60, 0.45); display: flex; flex-direction: column; gap: 10px; }
+.dx-hero > div i { height: 12px; border-radius: 6px; background: #e6e9f1; }
+.dx-hero > .dx-cursor { position: absolute; left: 58.5%; top: 117px; transform: scale(1.7); transform-origin: 0 0; }
+.dx-title h2 { font-size: 27px; line-height: 32px; letter-spacing: -0.03em; font-weight: 750; }
+.dx-title p { margin-top: 6px; font-size: 16px; line-height: 23px; color: var(--u-mut); }
+.dx-price { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; color: var(--u-mut); }
+.dx-price b { font-size: 29px; line-height: 34px; letter-spacing: -0.03em; color: var(--u-ink); }
+.dx-ticks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.dx-ticks li { display: flex; gap: 10px; font-size: 16px; line-height: 22px; }
+.dx-ticks svg { color: var(--u-ok); }
+.dx-under { margin: 10px auto 0 !important; text-align: center; font-size: 14px; line-height: 19px; color: var(--u-mut); }
+.dx-nums { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 20px; }
+.dx-nums li { display: flex; gap: 14px; }
+.dx-nums li > i { width: 30px; height: 30px; flex: none; border-radius: 50%; background: #fde8f0; color: #c2255c; display: grid; place-items: center; font-style: normal; font-weight: 700; font-size: 15px; }
+.dx-nums li > div { min-width: 0; font-size: 15px; line-height: 21px; color: var(--u-mut); }
+.dx-nums b { display: block; font-size: 17px; line-height: 24px; color: var(--u-ink); }
+.dx-nums b.addr { font-size: 16px; overflow-wrap: anywhere; }
+.dx-code { display: flex; gap: 8px; }
+.dx-code .u-input { flex: 1; letter-spacing: 0.14em; font-weight: 650; }
+.dx-code .u-btn { width: auto; padding: 8px 22px; }
+.dx-month { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 16px; line-height: 22px; }
+.dx-month span { color: var(--u-mut); }
+@media (min-width: 1024px) {
+  .dx-foot .u-page { padding-bottom: 0; }
+  .u-convo-in > .dx-card, .u-convo-in > .u-list { width: 420px; max-width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .dx-at { transition: none; } }
+/* The laptop button is the way in, so it is blue; sending yourself the link is a small extra, so it is not. */
+.space-theme.space-theme .dx-blue .u-round { color: var(--u-link); }
+.space-theme.space-theme .u-btn.dx-plain { color: var(--u-ink); }

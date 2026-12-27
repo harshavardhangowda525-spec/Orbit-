@@ -1,7 +1,7 @@
 'use client';
 
 import '@/components/link/link.css';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session';
@@ -11,6 +11,7 @@ import { AppPage } from '@/components/ui/AppPage';
 import { BarHead } from '@/components/ui/Head';
 import { Btn, Card, List, Page, Row, Sec, Small, Tile } from '@/components/ui/Ui';
 import { timeAgo } from '@/components/bridge/Feed';
+import { canScan as cameraReads, Scanner } from '@/components/link/Scanner';
 
 interface Device { id: string; label: string; createdAt: string; lastSeenAt: string }
 
@@ -39,7 +40,7 @@ export default function DevicesPage() {
 
   useEffect(() => {
     setPcUrl(`${window.location.origin}/pc`);
-    setCanScan('BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia);
+    setCanScan(cameraReads());
   }, []);
 
   const load = useCallback(() => {
@@ -112,57 +113,7 @@ export default function DevicesPage() {
           )}
         </Sec>
       </Page>
-      {scanning && <Scanner onCode={(c) => { setScanning(false); go(c); }} onClose={() => setScanning(false)} />}
+      {scanning && <Scanner read={codeFrom} onCode={(c) => { setScanning(false); go(c); }} onClose={() => setScanning(false)} />}
     </AppPage>
-  );
-}
-
-/** The camera, reading QR codes with the browser's own detector. */
-function Scanner({ onCode, onClose }: { onCode: (c: string) => void; onClose: () => void }) {
-  const { t } = useI18n();
-  const video = useRef<HTMLVideoElement>(null);
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let stream: MediaStream | null = null;
-    let timer: ReturnType<typeof setInterval> | null = null;
-    let done = false;
-    (async () => {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
-        if (done) return;
-        const v = video.current!;
-        v.srcObject = stream;
-        await v.play();
-        const detector = new (window as any).BarcodeDetector({ formats: ['qr_code'] });
-        timer = setInterval(async () => {
-          try {
-            const found = await detector.detect(v);
-            for (const f of found) {
-              const c = codeFrom(String(f.rawValue ?? ''));
-              if (c && !done) {
-                done = true;
-                haptic(20);
-                onCode(c);
-              }
-            }
-          } catch { /* a frame that could not be read */ }
-        }, 300);
-      } catch {
-        setFailed(true);
-      }
-    })();
-    return () => {
-      done = true;
-      if (timer) clearInterval(timer);
-      stream?.getTracks().forEach((tr) => tr.stop());
-    };
-  }, [onCode]);
-  return (
-    <div className="dv-cam" role="dialog" aria-label={t('link.devices.scan')} data-testid="scanner">
-      <video ref={video} playsInline muted />
-      <div className="frame" aria-hidden />
-      <p className="tip">{failed ? t('link.devices.no_camera') : t('link.devices.point')}</p>
-      <button className="lk-btn ghost close" style={{ background: 'rgba(255,255,255,.9)' }} onClick={onClose}>{t('link.devices.close')}</button>
-    </div>
   );
 }

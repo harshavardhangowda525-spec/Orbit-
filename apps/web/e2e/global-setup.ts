@@ -13,7 +13,7 @@ export default async function globalSetup() {
   const c = new Client({ connectionString: url });
   await c.connect();
   // Businesses made by the onboarding test on earlier runs.
-  await c.query(`DELETE FROM businesses WHERE slug ~ '^(sunrise-salon|peak-fitness)'`);
+  await c.query(`DELETE FROM businesses WHERE slug ~ '^(sunrise-salon|peak-fitness|dex-salon)'`);
   await c.end();
   // Public pages are cached for 60 s; give the web server a clean start by asking it once.
   await fetch(`${process.env.WEB_URL ?? 'http://localhost:3000'}/glow-studio`).catch(() => undefined);

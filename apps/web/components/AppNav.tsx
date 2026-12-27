@@ -18,7 +18,7 @@ import { CommandBar, toggleAsk, useAskOpen } from '@/components/CommandBar';
 import './app-nav.css';
 import type { View } from '@/lib/bridge-types';
 
-export type NavKey = View | 'inbox' | 'chat' | 'posts' | 'computer' | 'account';
+export type NavKey = View | 'inbox' | 'chat' | 'posts' | 'dex' | 'computer' | 'account';
 
 const ICONS: Record<NavKey, React.ReactNode> = {
   today: <path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10" />,
@@ -38,6 +38,7 @@ const ICONS: Record<NavKey, React.ReactNode> = {
   alerts: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0" /></>,
   look: <><path d="M12 3.5c3.5 4.2 6 7.6 6 10.6a6 6 0 0 1-12 0c0-3 2.5-6.4 6-10.6Z" /><path d="M9 14.5a3 3 0 0 0 3 3" /></>,
   computer: <><rect x="3.5" y="5" width="17" height="11" rx="2" /><path d="M9 20h6M12 16v4" /></>,
+  dex: <><rect x="3.5" y="5" width="17" height="11" rx="2" /><path d="M2.5 19.5h19M10 8l5.200 2.100-2.200.700-.800 2.200z" /></>,
   account: <><circle cx="12" cy="8" r="3.6" /><path d="M5 20c1-4 3.6-6 7-6s6 2 7 6" /></>,
   learn: <><circle cx="12" cy="12" r="9" /><path d="M10 8.5v7l5.5-3.5z" /></>,
 };
@@ -54,12 +55,12 @@ export function Icon({ k, size = 22 }: { k: NavKey; size?: number }) {
 const SIDE: { label?: string; items: NavKey[] }[] = [
   { items: ['today', 'inbox', 'chat', 'money', 'crew'] },
   { label: 'nav.group.cust', items: ['people', 'posts', 'grow'] },
-  { label: 'nav.group.shop', items: ['details', 'team', 'powers', 'plan'] },
+  { label: 'nav.group.shop', items: ['details', 'team', 'dex', 'powers', 'plan'] },
 ];
 /** The Menu on a phone: everything that is not in the tab bar. */
 const MENU: { label: string; items: NavKey[] }[] = [
   { label: 'nav.group.cust', items: ['people', 'posts', 'grow'] },
-  { label: 'nav.group.shop', items: ['details', 'team', 'powers', 'plan'] },
+  { label: 'nav.group.shop', items: ['details', 'team', 'dex', 'powers', 'plan'] },
   { label: 'nav.group.app', items: ['alerts', 'look', 'computer', 'learn'] },
 ];
 export const PHONE_TABS = ['today', 'inbox', 'money', 'crew'] as const;
@@ -229,6 +230,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
     const open = (url: string) => (menu ? router.replace(url) : router.push(url));
     if (k === 'chat') return open('/chat');
     if (k === 'posts') return open('/muse');
+    if (k === 'dex') return open('/dex');
     if (k === 'computer') return open('/devices');
     if (onSelect) return onSelect(k as View, menu);
     open(k === 'inbox' ? '/inbox' : k === 'today' ? '/bridge' : `/bridge?view=${k}`);

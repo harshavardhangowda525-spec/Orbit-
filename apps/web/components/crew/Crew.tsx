@@ -43,6 +43,9 @@ export function CrewView({ owner }: { owner?: string | null }) {
       <Sec title={t('crew.on_shift')}>
         <List>{on.map((c) => <Row key={c.agent} lead={<Agent agent={c.agent} size={44} />} t={c.name} sub={doing(c.agent)} onClick={() => go({ view: 'crew', agent: c.agent })} data-agent={c.agent} />)}</List>
       </Sec>
+      <Sec title={t('dex.crew.title')}>
+        <List><Row lead={<Agent agent="dex" size={44} />} t="Dex" sub={t('agent.dex.job')} href="/dex" data-testid="crew-dex" /></List>
+      </Sec>
       {resting.length > 0 && (
         <Sec title={t('crew.resting')}>
           <List>{resting.map((c) => <Row key={c.agent} dim lead={<Agent agent={c.agent} size={44} />} t={c.name} sub={t(`agent.${c.agent}.job`)} onClick={() => go({ view: 'crew', agent: c.agent })} data-agent={c.agent} />)}</List>

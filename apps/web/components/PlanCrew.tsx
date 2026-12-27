@@ -21,7 +21,7 @@ interface Billing {
   meters: { today: Meter; month: Meter; assistantToday: Meter; wallet: number } | null;
   subscription: { planCode: string; billingPeriod?: BillingPeriod; status: string; url: string | null; currentEnd: string | null; cancelAtCycleEnd: boolean } | null; billing: boolean; testMode?: boolean;
 }
-interface TestOrder { orderId: string; code: string; name: string; amount: number; period?: BillingPeriod }
+export interface TestOrder { orderId: string; code?: string; name: string; amount: number; period?: BillingPeriod }
 
 /** Plan: what the business is on, this month's use, and upgrading via Razorpay Standard Checkout. */
 export function PlanView() {
@@ -270,7 +270,7 @@ function TalkToUs({ plan, onClose, onSent }: { plan: Plan; onClose: () => void; 
 }
 
 /** Test mode only: stands in for the Razorpay window. The owner picks the outcome; nothing is charged. */
-function TestCheckout({ order, onDone }: { order: TestOrder; onDone: (outcome: 'paid' | 'failed' | 'cancelled') => Promise<void> }) {
+export function TestCheckout({ order, onDone }: { order: TestOrder; onDone: (outcome: 'paid' | 'failed' | 'cancelled') => Promise<void> }) {
   const { t, money } = useI18n();
   const ref = useRef<HTMLDialogElement>(null);
   const [sending, setSending] = useState(false);
