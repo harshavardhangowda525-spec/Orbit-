@@ -35,7 +35,7 @@ export interface Result { id: string; text?: string; image?: string; error?: boo
 interface Grant { kind: string; to?: string; subject?: string; body?: string }
 interface Turn { uses: Use[]; results: Record<string, any>; cut?: boolean; file?: boolean }
 interface Batch { actions: { id: string; name: string; input: any }[]; grants: Grant[] }
-export interface StepBody { seq: number; results?: Result[]; shot?: string; pointer?: { x: number; y: number }; lost?: boolean }
+export interface StepBody { seq: number; results?: Result[]; shot?: string; pointer?: { x: number; y: number }; lost?: boolean; open?: string }
 
 const text = (t: string) => [{ type: 'text', text: t }];
 const jpeg = (b64?: string) => (b64 && b64.startsWith('/9j/') && b64.length < 2_500_000 ? b64 : null);
@@ -542,7 +542,7 @@ export class DexService implements OnModuleInit {
         const p = localParts(new Date(), l.timezone);
         system = dexPrompt({ business: l.business, person: l.person || 'the owner', language: LANG[l.default_language] ?? 'English', os: l.os, folder: l.folder, today: `${weekdayOf(p.date)} ${p.date}`, settings });
         const before = await tx.q(`SELECT mine, body FROM dex_messages WHERE job_id <> $1 AND body ? 'text' AND created_at > now() - interval '1 day' ORDER BY created_at DESC LIMIT 6`, [j.id]);
-        content = text(`${before.length ? `Earlier messages, only for context:\n${before.reverse().map((m) => `${m.mine ? 'Owner' : 'Dex'}: ${m.body.text}`).join('\n')}\n\nThe job now:\n` : ''}${j.ask}`);
+        content = text(`${before.length ? `Earlier messages, only for context:\n${before.reverse().map((m) => `${m.mine ? 'Owner' : 'Dex'}: ${m.body.text}`).join('\n')}\n\nThe job now:\n` : ''}${j.ask}${b?.open ? `\n\n(Your window still has ${b.open} open from before.)` : ''}`);
       } else {
         content = turn.uses.map((u) => ({ type: 'tool_result', tool_use_id: u.id, ...turn.results[u.id] }));
         if (extra || !content.length) content.push(...text(extra || 'Use a tool to go on, or call finish if the job is over.'));

@@ -21,6 +21,7 @@ class Browser {
     this.nextId = () => `${++n}`;
     this.moves = 0; // how often a page was replaced: numbers on an old page mean nothing on a new one
     this.mine = 0; // above 0 while Dex itself is pressing
+    this.busy = false; // Dex is working; otherwise the window is the owner's to use
     ipcMain.on('dex:told', (_e, id, out) => this.asks.get(id)?.(out));
     const ses = (this.ses = session.fromPartition('persist:dex'));
     // The engine is Chromium itself; sites that sort by name should see that name.
@@ -76,9 +77,8 @@ class Browser {
     const d = wc.debugger;
     try { d.attach('1.3'); } catch { return; }
     const send = (m, p) => d.sendCommand(m, p).catch(() => undefined);
-    send('Page.enable');
+    if (this.busy) this.hold(wc, true);
     send('Emulation.setFocusEmulationEnabled', { enabled: true }); // works in the background, while the owner uses other windows
-    send('Page.setInterceptFileChooserDialog', { enabled: true });
     d.on('message', (_e, method, p) => {
       if (method === 'Page.fileChooserOpened' && p.backendNodeId) {
         this.chooser = { wc, node: p.backendNodeId };
@@ -92,6 +92,32 @@ class Browser {
       }
     });
   }
+  hold(wc, on) {
+    const send = (m, p) => wc.debugger.sendCommand(m, p).catch(() => undefined);
+    if (on) { void send('Page.enable'); void send('Page.setInterceptFileChooserDialog', { enabled: true }); }
+    else { void send('Page.setInterceptFileChooserDialog', { enabled: false }); void send('Page.disable'); }
+  }
+  /** While Dex works it answers the page's questions; when it does not, the owner gets them as in any browser. */
+  work(on) {
+    if (this.busy === on) return;
+    this.busy = on;
+    for (const w of this.wins) if (!w.isDestroyed()) this.hold(w.webContents, on);
+  }
+  /** Above the owner's other windows, so they can see it, without taking their keyboard. */
+  raise() {
+    const w = this.top();
+    if (!w) return;
+    if (w.isMinimized()) w.restore();
+    w.setAlwaysOnTop(true);
+    w.showInactive();
+    w.moveTop();
+    w.setAlwaysOnTop(false);
+    this.onChange?.();
+  }
+  /** A job is over: the page stays, the numbers on it do not. */
+  rest() { this.work(false); this.chooser = null; this.map = null; this.notes = []; }
+  /** The website that is open, for a job that goes on from the last one. */
+  page() { try { return new URL(this.top().webContents.getURL()).hostname || null; } catch { return null; } }
   async attach(file) {
     const { wc, node } = this.chooser;
     this.chooser = null;
@@ -103,8 +129,7 @@ class Browser {
   async load(url) {
     let win = this.top();
     if (!win) { win = new BrowserWindow(this.options({ show: false })); this.setUp(win); }
-    if (win.isMinimized()) win.restore();
-    if (!win.isVisible()) win.showInactive(); // never takes the keyboard from the owner
+    if (win.isMinimized() || !win.isVisible()) this.raise();
     await Promise.race([win.loadURL(url).catch((e) => { if (e.code !== 'ERR_ABORTED') this.note(`The page did not open (${e.code ?? e.message}).`); }), sleep(20_000)]);
     return win;
   }

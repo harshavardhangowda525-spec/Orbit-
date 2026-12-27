@@ -223,6 +223,8 @@ function forget(reason) {
   const { machine: m } = kept;
   kept = {};
   remember({ machine: m });
+  browser.close();
+  sheet.close();
   void browser.ses.clearStorageData(); // Dex's own sign-ins go too
   openPanel();
   void pair();

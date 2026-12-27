@@ -59,6 +59,7 @@ const server = http.createServer(async (q, r) => {
     return say({ ok: true });
   }
   if (!j) return say({ status: 'stopped', seq: b.seq, settings: orbit.settings, actions: [], grants: [] });
+  if (b.open) orbit.opens?.push(b.open);
   if (b.results) { orbit.bodies.push(b); j.seq++; j.open = null; }
   const status = () => ({ seq: j.seq, settings: orbit.settings, actions: [], grants: [], status: j.status });
   if (['paused', 'asking', 'signin'].includes(j.status)) return say(status());
@@ -227,7 +228,30 @@ test("the owner's click in Dex's window pauses; carry on and stop work", async (
   const c2 = await until(() => app.windows().find((x) => x.url().includes('card.html') && !x.isClosed()), 'card');
   await c2.click('[data-do=stop]');
   await until(() => orbit.acts.includes('stop'), 'stop');
-  await until(() => !app.windows().some((x) => x.url().includes('shop.test')), "Dex's window closes");
+  await sleep(800);
+  assert.ok(!w.isClosed(), 'what Dex opened stays for the owner to see');
+  // Nothing is running: the window is simply theirs.
+  orbit.acts.length = 0;
+  await w.click('input[name=u]');
+  await sleep(300);
+  assert.deepEqual(orbit.acts, []);
+});
+
+test('the next job goes on from what the last one left open', async () => {
+  const t = text(await go([['open_site', { url: 'http://shop.test/compose' }]]));
+  await go([['fill', { n: num(t, /box "To"/), text: 'late@sharma.in' }], ['fill', { n: num(t, /Message Body/), text: 'A draft.' }]]);
+  orbit.script.push({ status: 'done' });
+  await until(() => !orbit.job, 'done');
+  await sleep(500);
+  const w = await win('shop.test/compose');
+  // Between jobs the page's own questions are the owner's to answer.
+  assert.equal(await w.inputValue('#to'), 'late@sharma.in');
+  orbit.opens = [];
+  const again = text(await go([['look', {}]]));
+  assert.deepEqual(orbit.opens, ['shop.test']);
+  assert.match(again, /late@sharma\.in/);
+  assert.match(text(await go([['press', { n: num(again, /button "Send"/) }]], [{ kind: 'send', to: 'late@sharma.in', body: 'A draft.' }])), /Message sent/);
+  assert.match(sent.at(-1).body, /late@sharma/);
 });
 
 test('remembers after a restart; disconnecting forgets everything', async () => {

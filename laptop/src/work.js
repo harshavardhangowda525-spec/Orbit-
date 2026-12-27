@@ -22,7 +22,10 @@ class Work {
     if (!job) { if (this.job) this.end(); return; }
     if (this.job?.id !== job.id) {
       this.end();
+      this.sheet.close(); // the last job's
       this.job = { ...job };
+      this.fresh = job.status === 'queued';
+      this.browser.raise();
       // Work was under way before this app started: what became of the last actions is not known.
       this.lost = !this.known.has(job.id) && job.status !== 'queued';
       this.known.add(job.id);
@@ -38,6 +41,7 @@ class Work {
     this.job.status = status;
     if (['paused', 'signin'].includes(status)) this.said = [];
     if (status !== 'paused') this.job.hand = false;
+    this.browser.work(!['paused', 'signin'].includes(status));
     this.show(this.job);
   }
   end() {
@@ -45,7 +49,8 @@ class Work {
     this.job = null;
     this.kept = null;
     this.said = [];
-    if (had) { this.browser.close(); this.files.end(); this.sheet.close(); this.hands.spot = null; }
+    // What Dex opened stays, for the owner to see and for a job that goes on from here.
+    if (had) { this.browser.rest(); this.files.end(); this.hands.spot = null; }
     this.show(null);
   }
 
@@ -76,8 +81,8 @@ class Work {
     const mine = () => this.job === job && !this.halted;
     let misses = 0;
     try {
-      let send = this.kept ?? { seq: job.seq, ...(this.lost ? { lost: true } : {}) };
-      this.lost = false;
+      let send = this.kept ?? { seq: job.seq, ...(this.lost ? { lost: true } : {}), ...(this.fresh && this.browser.page() ? { open: this.browser.page() } : {}) };
+      this.lost = this.fresh = false;
       while (mine()) {
         let r;
         try {
