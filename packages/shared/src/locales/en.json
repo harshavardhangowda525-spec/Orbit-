@@ -2800,5 +2800,7 @@
  "push.dex.failed": "Dex had to stop",
  "push.dex.asleep": "Wake your laptop for Dex",
  "push.dex.skipped": "Dex skipped a weekly job",
- "dex.c.hello0": "Hi. Tell me what to do on your laptop. You can watch, and stop me any time."
+ "dex.c.hello0": "Hi. Tell me what to do on your laptop. You can watch, and stop me any time.",
+ "dex.d.soon": "Coming soon",
+ "dex.d.soon_sub": "The laptop app is almost ready. Please check back here."
 }

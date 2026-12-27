@@ -236,8 +236,10 @@ test('The laptop page offers the right app, and Dex is in the menu', async ({ br
   const win = await browser.newContext({ userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140 Safari/537.36', viewport: { width: 1280, height: 800 }, isMobile: false });
   const p = await win.newPage();
   await p.goto(new URL('/laptop', page.url()).href);
-  await expect(p.getByTestId('get-windows')).toHaveClass(/main/);
-  await expect(p.getByTestId('get-windows')).toHaveAttribute('href', /Windows\.exe$/);
+  if (process.env.NEXT_PUBLIC_LAPTOP_APP === '1') {
+    await expect(p.getByTestId('get-windows')).toHaveClass(/main/);
+    await expect(p.getByTestId('get-windows')).toHaveAttribute('href', /Windows\.exe$/);
+  } else await expect(p.getByTestId('laptop-app')).toContainText('Coming soon');
   if (shots) await p.screenshot({ path: `${shots}/LaptopPage.png` });
   await win.close();
   await signIn(page, 'meera@glowstudio.example');
