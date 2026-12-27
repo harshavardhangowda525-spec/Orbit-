@@ -2,6 +2,7 @@ import { expect, test, type APIRequestContext, type Page } from '@playwright/tes
 import { randomUUID } from 'node:crypto';
 import { FakeGroq, tool } from '../../api/test/fake-groq';
 import { signIn } from './helpers';
+import { newShop } from './shop';
 
 /**
  * Dex on the phone, with a stand-in for Groq and for the laptop app.
@@ -49,19 +50,6 @@ const picture = (page: Page) => page.evaluate(() => {
   ['Sharma Beauty Supplies', 'BESCOM', 'Airtel Xstream'].forEach((x, i) => { g.fillText(x, 90, 150 + i * 60); g.fillText(x, 550, 200 + i * 60); });
   return c.toDataURL('image/jpeg', 0.8).split(',')[1]!;
 });
-/** The shortest way through setting up a shop. */
-async function newShop(page: Page) {
-  await page.locator('[data-type="salon"]').click();
-  await page.getByTestId('type-continue').click();
-  await page.getByRole('button', { name: 'Type it myself' }).click();
-  await page.getByLabel('Business name').fill('Dex Salon');
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Looks right' }).click();
-  await expect(page.getByRole('heading', { name: 'When are you open?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByRole('button', { name: 'Go live' }).click();
-  await expect(page.getByRole('link', { name: 'Open Orbit' })).toBeVisible();
-}
 const STEPS = ['Find the bills in your email', 'Fill in the bills sheet', 'Email Anil Kumar'];
 const steps = (at: number, doing: string, note?: string) => tool('set_steps', { title: 'Bills to the sheet', doing, note, steps: STEPS.map((t, i) => ({ t, s: i < at ? 'done' : i === at ? 'doing' : 'todo' })) });
 const shots = process.env.DEX_SHOTS;
