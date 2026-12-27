@@ -1,0 +1,38 @@
+{
+  "name": "orbit-for-laptop",
+  "productName": "Orbit for laptop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lets Dex work on this laptop, only when its owner asks from their phone.",
+  "author": "Orbit",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/rules.test.js",
+    "test:app": "node --test test/app.test.js",
+    "dist": "electron-builder --publish never"
+  },
+  "dependencies": {
+    "@nut-tree-fork/libnut-darwin": "2.7.5",
+    "@nut-tree-fork/libnut-linux": "2.7.5",
+    "@nut-tree-fork/libnut-win32": "2.7.5",
+    "get-windows": "10.0.0"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "com.orbit.laptop",
+    "npmRebuild": false,
+    "files": ["src/**", "package.json"],
+    "asarUnpack": ["**/*.node", "**/get-windows/main"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "artifactName": "Orbit-for-laptop-Windows.exe", "icon": "build/icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "runAfterFinish": true },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["universal"] }], "artifactName": "Orbit-for-laptop-Mac.dmg", "icon": "build/icon.png", "category": "public.app-category.business",
+      "x64ArchFiles": "**/*.node", "identity": "-",
+      "extendInfo": { "NSAppleEventsUsageDescription": "Dex opens the files you ask it to work on." }
+    }
+  }
+}
