@@ -19,7 +19,7 @@ export function DexLaptopView({ data, reload }: { data: DexView; reload: () => P
   const l = data.laptop!;
   const s = l.settings;
   const set = (patch: Partial<DexSettings>) => run('/dex/laptop', { method: 'PATCH', body: patch });
-  const line = (k: 'email' | 'files' | 'browser' | 'other', n: IconName, sub: string) => (
+  const line = (k: 'email' | 'files' | 'browser', n: IconName, sub: string) => (
     <Row lead={<RoseTile n={n} />} t={t(`dex.l.${k}`)} sub={sub} data-testid={`dex-can-${k}`}
       end={<Switch on={s[k]} label={t('dex.l.can_x', { what: t(`dex.l.${k}`) })} disabled={busy} onChange={(v) => set({ [k]: v })} />} />
   );
@@ -41,11 +41,10 @@ export function DexLaptopView({ data, reload }: { data: DexView; reload: () => P
               {line('email', 'inbox', t('dex.l.email_sub'))}
               {line('files', 'doc', t('dex.l.files_sub', { folder: l.folder ?? 'Orbit' }))}
               {line('browser', 'globe', t('dex.l.browser_sub'))}
-              {line('other', 'grid', t('dex.l.other_sub'))}
             </List>
             {s.browser && <List><Row plain t={t('dex.l.sites_see')} end={<span className="u-val mut">{s.sites.length}</span>} onClick={() => { setProblem(null); setSites(true); }} data-testid="dex-sites" /></List>}
           </Sec>
-          <Sec title={t('dex.l.asks')}>{fixed([['send', 'dex.l.asks1'], ['trash', 'dex.l.asks2'], ['down', 'dex.l.asks3']])}</Sec>
+          <Sec title={t('dex.l.asks')}>{fixed([['send', 'dex.l.asks1'], ['trash', 'dex.l.asks2']])}</Sec>
           <Sec title={t('dex.l.never')}>{fixed([['lock', 'dex.l.never1'], ['money', 'dex.l.never2']])}</Sec>
           <List>
             <Row lead={<RoseTile n="bolt" />} t={t('dex.l.awake')} sub={t('dex.l.awake_sub')} end={<Switch on={s.awake} label={t('dex.l.awake')} disabled={busy} onChange={(awake) => set({ awake })} />} />

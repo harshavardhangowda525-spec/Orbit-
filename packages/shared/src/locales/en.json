@@ -2736,7 +2736,7 @@
  "dex.p.month": "a month, with any plan",
  "dex.p.g1": "{{count}} laptop jobs a month",
  "dex.p.g2": "Watch live, stop any time",
- "dex.p.g3": "One laptop, Windows or Mac",
+ "dex.p.g3": "One Windows laptop",
  "dex.p.try": "Try {{count}} jobs free",
  "dex.p.buy": "Add Dex",
  "dex.p.then": "Then {{price}} a month plus GST. Cancel any time.",

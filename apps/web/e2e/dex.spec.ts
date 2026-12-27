@@ -1,16 +1,16 @@
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { FakeClaude, pc, tool } from '../../api/test/fake-claude';
+import { FakeGroq, tool } from '../../api/test/fake-groq';
 import { signIn } from './helpers';
 
 /**
- * Dex on the phone, with a stand-in for Claude and for the laptop app.
- * The API must run with ORBIT_BILLING_MODE=test, ANTHROPIC_API_KEY=test and ANTHROPIC_BASE_URL=http://127.0.0.1:4999.
+ * Dex on the phone, with a stand-in for Groq and for the laptop app.
+ * The API must run with ORBIT_BILLING_MODE=test, GROQ_API_KEY=test and GROQ_BASE_URL=http://127.0.0.1:4999.
  */
 const API = process.env.API_URL ?? 'http://localhost:4000';
-const claude = new FakeClaude();
-test.beforeAll(async () => { await claude.start(4999); });
-test.afterAll(async () => { await claude.stop(); });
+const groq = new FakeGroq();
+test.beforeAll(async () => { await groq.start(4999); });
+test.afterAll(async () => { await groq.stop(); });
 
 class Laptop {
   key = '';
@@ -33,7 +33,7 @@ class Laptop {
     const { job } = await this.state();
     let r = await this.step(job.id, { seq: job.seq });
     for (let i = 0; i < 12 && r.actions.length; i++) {
-      r = await this.step(job.id, { seq: r.seq, shot: this.shot, pointer: { x: 0.62, y: 0.52 }, results: r.actions.map((a: any) => ({ id: a.id, ...(a.name === 'screenshot' ? { image: this.shot } : a.name === '_file' ? { file: { name: 'Bills.xlsx', data: Buffer.from('sheet').toString('base64') } } : { text: 'Done.' }) })) });
+      r = await this.step(job.id, { seq: r.seq, shot: this.shot, pointer: { x: 0.62, y: 0.52 }, results: r.actions.map((a: any) => ({ id: a.id, ...(a.name === '_file' ? { file: { name: 'Bills.xlsx', data: Buffer.from('sheet').toString('base64') } } : { text: 'Page: Bills\n[4] button "Send"' }) })) });
     }
     return r;
   }
@@ -103,15 +103,15 @@ test('Dex: price, connect a laptop, a job watched and checked, undo, weekly, asl
   // A job: idea → words in the box → sent.
   await page.getByTestId('dex-idea').first().click();
   await expect(page.getByTestId('dex-input')).toHaveValue(/bills sheet/);
-  claude.answers = [
-    [steps(1, 'Filling in the bills sheet', 'Bill 2 of 3'), pc('screenshot')],
+  groq.answers = [
+    [steps(1, 'Filling in the bills sheet', 'Bill 2 of 3'), tool('look')],
     [tool('ask_owner', { kind: 'send', title: 'Send this email to Anil?', to: 'Anil Kumar, accountant', subject: 'Bills, 22 to 24 December', body: 'Hi Anil, three new bills this week, ₹11,199 in all. The sheet is attached.\nMeera, Glow Studio', files: ['Bills sheet, 3 new rows'], yes: 'Send it' })],
   ];
   await page.getByTestId('dex-go').click();
   await expect(page.getByTestId('dex-now')).toBeVisible();
   const { job } = await lap.state();
   const first = await lap.step(job.id, { seq: job.seq });
-  expect(first.actions[0].name).toBe('screenshot');
+  expect(first.actions[0].name).toBe('look');
   await page.getByTestId('dex-watch').click();
   await expect(page.getByTestId('dex-watch-page')).toContainText('Bill 2 of 3');
   await lap.step(job.id, { seq: first.seq, shot: lap.shot, pointer: { x: 0.62, y: 0.52 } });
@@ -132,7 +132,7 @@ test('Dex: price, connect a laptop, a job watched and checked, undo, weekly, asl
   await snap(page, 'Check');
   await page.getByTestId('dex-change').click();
   await expect(page.getByTestId('dex-input')).toHaveAttribute('placeholder', 'What should Dex change?');
-  claude.answers = [[tool('ask_owner', { kind: 'send', title: 'Send this email to Anil?', to: 'Anil Kumar', subject: 'Bills', body: 'Hi Anil, happy new year.' })]];
+  groq.answers = [[tool('ask_owner', { kind: 'send', title: 'Send this email to Anil?', to: 'Anil Kumar', subject: 'Bills', body: 'Hi Anil, happy new year.' })]];
   await page.getByTestId('dex-input').fill('Say happy new year');
   await page.getByTestId('dex-go').click();
   await expect(page.getByTestId('dex-asks')).toHaveCount(0);
@@ -141,12 +141,12 @@ test('Dex: price, connect a laptop, a job watched and checked, undo, weekly, asl
   await expect(page.getByTestId('dex-ask')).toContainText('happy new year');
   await page.getByTestId('dex-ok').click();
   await expect(page.getByTestId('dex-chat')).toBeVisible();
-  claude.answers = [
-    [pc('left_click', { coordinate: [600, 400] })],
+  groq.answers = [
+    [tool('press', { n: 4 })],
     [tool('finish', { reply: 'Done. Anil has the sheet.', headline: '3 bills added', total: '₹11,199', facts: [{ label: 'Sharma Beauty Supplies', value: '₹5,900' }, { label: 'BESCOM', value: '₹4,120' }, { label: 'Airtel Xstream', value: '₹1,179' }], undo: 'Remove the 3 rows added to Bills.xlsx', file: 'Bills.xlsx' })],
   ];
   const sent = await lap.step(job.id, { seq: (await lap.state()).job.seq });
-  expect(sent.grants).toEqual(['send']);
+  expect(sent.grants).toEqual([expect.objectContaining({ kind: 'send', to: 'Anil Kumar' })]);
   expect((await lap.work()).status).toBe('done');
   await expect(page.getByTestId('dex-result')).toContainText('₹11,199');
   await snap(page, 'Done');
@@ -167,7 +167,7 @@ test('Dex: price, connect a laptop, a job watched and checked, undo, weekly, asl
   await page.goto('/dex');
   await page.getByTestId('dex-undo').click();
   await expect(page.getByTestId('dex-now')).toBeVisible();
-  claude.answers = [[pc('screenshot')]];
+  groq.answers = [[tool('look')]];
   await lap.step((await lap.state()).job.id, { seq: 0 });
   await page.getByTestId('dex-stop').click();
   await expect(page.getByTestId('dex-now')).toHaveCount(0);
@@ -187,10 +187,10 @@ test('Dex: price, connect a laptop, a job watched and checked, undo, weekly, asl
   await expect(page.getByTestId('dex-waiting')).toBeVisible();
   // It wakes: the page has a password, so the owner signs in there. That was the third free job.
   const woke = await lap.state();
-  claude.answers = [[pc('screenshot')], [tool('need_sign_in', { what: 'your email' })]];
+  groq.answers = [[tool('look')], [tool('need_sign_in', { what: 'your email' })]];
   await lap.work();
   await expect(page.getByTestId('dex-signin')).toContainText('sign in to your email');
-  claude.answers = [[tool('finish', { reply: 'Sent to Priya.' })]];
+  groq.answers = [[tool('finish', { reply: 'Sent to Priya.' })]];
   await lap.act(woke.job.id, 'signed_in');
   await lap.work();
   await expect(page.getByTestId('dex-says').last()).toHaveText('Sent to Priya.');
@@ -226,7 +226,7 @@ test('Dex: price, connect a laptop, a job watched and checked, undo, weekly, asl
   await page.getByTestId('dex-disconnect-yes').click();
   await expect(page.getByTestId('dex-plan')).toBeVisible();
   expect((await request.post(`${API}/dex/app/state`, { data: {}, headers: { authorization: `Laptop ${lap.key}` } })).status()).toBe(401);
-  expect(claude.wrong).toEqual([]);
+  expect(groq.wrong).toEqual([]);
   expect(errors).toEqual([]);
 });
 

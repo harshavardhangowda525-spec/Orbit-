@@ -14,7 +14,7 @@ export default function DexWatch() {
   const act = (what: string) => run(`/dex/jobs/${j!.id}/act`, { body: { do: what } });
   const say = !j ? '' : j.status === 'paused' ? t('dex.w.paused') : j.status === 'signin' ? t('dex.w.signin', { what: j.pending?.title ?? '' }) : t('dex.w.asks');
   return (
-    <DexPage title={t('dex.w.title')} testid="dex-watch-page" end={<Round n="chat" label={t('dex.w.back')} href="/dex" />}
+    <DexPage title={t('dex.w.title')} testid="dex-watch-page" end={<span className="dx-blue"><Round n="chat" label={t('dex.w.back')} href="/dex" /></span>}
       foot={j && (
         <div className="u-stack tight">
           <Btn className="dx-stop" disabled={busy} onClick={() => act('stop')} data-testid="dex-stop">{t('dex.c.stop')}</Btn>

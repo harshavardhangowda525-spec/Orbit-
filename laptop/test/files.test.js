@@ -91,8 +91,10 @@ test('csv, new sheets, text, and long files in parts', async () => {
 });
 test('only the folder, also through links; nothing when files are off', async () => {
   const { folder, f } = make();
-  fs.symlinkSync('/etc', path.join(folder, 'link'));
-  await assert.rejects(f.read('link/passwd'), /outside/);
+  const away = fs.mkdtempSync(path.join(os.tmpdir(), 'away-'));
+  fs.writeFileSync(path.join(away, 'secret.txt'), 'x');
+  fs.symlinkSync(away, path.join(folder, 'link'), 'junction');
+  await assert.rejects(f.read('link/secret.txt'), /outside/);
   await assert.rejects(f.edit({ path: 'link/new.csv', rows: [['x']] }), /outside/);
   await assert.rejects(f.read('a.exe'), /no such file/);
   await assert.rejects(make({ files: false }).f.read('x.txt'), /switched off/);
