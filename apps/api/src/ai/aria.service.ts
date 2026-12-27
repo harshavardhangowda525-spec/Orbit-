@@ -14,7 +14,7 @@ import { liveToBusiness } from '../realtime/live';
 import { logger } from '../logger';
 import { AiService } from './ai.service';
 import { LOW_CONFIDENCE } from '../voice/transcribe.service';
-import { ariaSystemPrompt, amountsIn, detectLanguage, percentsIn, wantsHuman } from './prompts';
+import { ariaSystemPrompt, amountsIn, detectLanguage, percentsIn, wantsHuman, plainText } from './prompts';
 import { runTool, todayLabel, toolsFor, type ToolContext } from './tools';
 import type { AiBlock, AiMessage } from './provider';
 
@@ -167,6 +167,7 @@ export class AriaService {
       finalText = say('aria.auto.discount_check');
       effects.handover ??= { reason: maxDiscount ? `Customer wants more than the ${maxDiscount}% discount limit` : 'Customer asked for a discount' };
     }
+    finalText = plainText(finalText);
     if (!finalText) finalText = say(effects.handover ? 'aria.auto.handover' : 'aria.auto.trouble');
     await this.db.withTenant(businessId, (tx) => finishActivity(tx, taskId, 'done', { handover: !!effects.handover }));
     return this.finish(businessId, conversationId, agentKey, finalText, { handover: effects.handover?.reason });
