@@ -4,8 +4,9 @@ const { sleep } = require('./hands');
 
 class Work {
   /** `post(path, body)` with this laptop's key; `show(state)` updates the cards on the screen. */
-  constructor({ post, hands, files, browser, sheet, show }) {
-    Object.assign(this, { post, hands, files, browser, sheet, show });
+  /** `claude()` gives the owner's own Claude when Orbit has set this laptop up for it. */
+  constructor({ post, hands, files, browser, sheet, show, claude }) {
+    Object.assign(this, { post, hands, files, browser, sheet, show, claude });
     hands.stop = () => !this.job || this.halted;
     browser.onOwner = (how) => { if (this.running && !this.halted) void this.act(how === 'escape' ? 'stop' : 'pause', 'hand'); };
     this.job = null;
@@ -49,6 +50,8 @@ class Work {
     this.job = null;
     this.kept = null;
     this.said = [];
+    this.view = null;
+    this.claude?.()?.close();
     // What Dex opened stays, for the owner to see and for a job that goes on from here.
     if (had) { this.browser.rest(); this.files.end(); this.hands.spot = null; }
     this.show(null);
@@ -80,13 +83,15 @@ class Work {
     const job = this.job;
     const mine = () => this.job === job && !this.halted;
     let misses = 0;
+    const own = this.claude?.() ?? null;
+    const state = own ? await own.state() : null;
     try {
       let send = this.kept ?? { seq: job.seq, ...(this.lost ? { lost: true } : {}), ...(this.fresh && this.browser.page() ? { open: this.browser.page() } : {}) };
       this.lost = this.fresh = false;
       while (mine()) {
         let r;
         try {
-          r = await this.post(`/dex/app/jobs/${job.id}/step`, send, 150_000);
+          r = await this.post(`/dex/app/jobs/${job.id}/step`, own ? { ...send, claude: { state, have: own.have } } : send, 150_000);
           misses = 0;
         } catch (e) {
           if (e.status && e.status < 500 && e.status !== 429) throw e;
@@ -99,6 +104,12 @@ class Work {
         if (!mine()) return;
         for (const g of r.grants ?? []) this.said = [...this.said.filter((x) => x.kind !== g.kind), g]; // a newer yes replaces the old one
         this.onSettings?.(r.settings);
+        if (r.think && own) {
+          const answer = await own.think(r.think, this.view);
+          this.view = null;
+          send = { seq: r.seq, ...(answer ? { answer } : {}) };
+          continue;
+        }
         if (r.status === 'thinking') { send = { seq: r.seq }; await this.rest(Math.min(60_000, r.wait ?? 1500), mine); continue; }
         if (!['queued', 'running'].includes(r.status)) {
           if (['paused', 'asking', 'signin'].includes(r.status)) this.set(r.status); else this.end();
@@ -107,6 +118,7 @@ class Work {
         if (job.status !== 'running') this.set('running');
         if (!r.actions.length) { send = { seq: r.seq }; await sleep(500); continue; }
         send = this.kept = { seq: r.seq, ...(await this.carryOut(r.actions, mine)) };
+        this.view = send.shot ?? null;
       }
     } catch { /* cut off, or a job that is gone: the next check-in sorts it out */ } finally {
       this.running = false;

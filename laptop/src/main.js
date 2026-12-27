@@ -21,13 +21,14 @@ const { Files } = require('./files');
 const { Hands, sleep } = require('./hands');
 const { Work } = require('./work');
 const { Update } = require('./update');
+const { Claude } = require('./claude');
 const TEXT = require('./text.json');
 
 const ui = (name) => path.join(__dirname, 'ui', name);
 const UI_PREFS = { preload: ui('preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, devTools: false, spellcheck: false, backgroundThrottling: false };
 let lang = 'en', panel, card, frame, tray, work, browser, files;
 let kept = {}; // what is on disk: { key, folder, machine }
-let update = null;
+let update = null, claude = null, busyAt = 0;
 let key = null, info = null, pairing = null, offline = false, sure = false, why = null, quitting = false, blocker = null;
 
 // ---- what is remembered
@@ -211,7 +212,8 @@ async function checkIn(extra = {}) {
   } finally { checking = false; }
   refresh();
   const s = work.job?.status;
-  timer = setTimeout(() => void checkIn(), s && s !== 'running' ? 2500 : view() === 'ask' ? 5000 : 10_000);
+  if (s) busyAt = Date.now();
+  timer = setTimeout(() => void checkIn(), s && s !== 'running' ? 2500 : view() === 'ask' ? 5000 : Date.now() - busyAt < 600_000 ? 4000 : 10_000); // quicker while they are at it
 }
 function awake() {
   const want = !!info?.settings.awake && !powerMonitor.isOnBatteryPower();
@@ -236,6 +238,7 @@ const bye = () => (key ? post('/dex/app/bye', {}, key, 3000).catch(() => undefin
 async function quit(then) {
   if (quitting) return;
   quitting = true; clearTimeout(timer); work.halted = true;
+  claude?.close();
   await bye();
   if (update?.ready && (then === 'update' || (then === 'left' && !update.tried()))) {
     browser.close(); sheet.close();
@@ -287,7 +290,7 @@ else {
     browser.onChange = drawFrame;
     files = new Files({ now, allow: (k) => w.allow(k), picture });
     const hands = new Hands({ browser, files, yes: (k) => w.yes(k), allow: (k) => w.allow(k), onMove: (p) => { spot = p; drawFrame(); } });
-    w = work = new Work({ post: (p, b, ms) => post(p, b, key, ms), hands, files, browser, sheet, show });
+    w = work = new Work({ post: (p, b, ms) => post(p, b, key, ms), hands, files, browser, sheet, show, claude: () => (info?.claude ? (claude ??= new Claude({ dir: path.join(app.getPath('userData'), 'brain') })) : null) });
     work.onSettings = (s) => { if (info) info.settings = s; };
     // Only this app's own windows may press its buttons.
     const own = (e) => [panel, card].some((x) => x && !x.isDestroyed() && x.webContents === e.sender);

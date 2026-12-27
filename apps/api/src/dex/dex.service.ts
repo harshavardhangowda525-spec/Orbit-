@@ -11,7 +11,7 @@ import { logger } from '../logger';
 import { runtime } from '../config';
 import type { AuthUser, Tenant } from '../auth/types';
 import { AiUnavailableError } from '../ai/provider';
-import { Busy, check, dexPrompt, dexReady, forLaptop, mailUrl, readPicture, think, type Finish, type Message, type Steps, type Use } from './brain';
+import { Busy, check, dexPrompt, dexReady, forClaude, forLaptop, fromClaude, ownClaude, mailUrl, readPicture, think, type Finish, type Message, type Steps, type Use } from './brain';
 import { DexBilling } from './dex.billing';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -35,7 +35,13 @@ export interface Result { id: string; text?: string; image?: string; error?: boo
 interface Grant { kind: string; to?: string; subject?: string; body?: string }
 interface Turn { uses: Use[]; results: Record<string, any>; cut?: boolean; file?: boolean }
 interface Batch { actions: { id: string; name: string; input: any }[]; grants: Grant[] }
-export interface StepBody { seq: number; results?: Result[]; shot?: string; pointer?: { x: number; y: number }; lost?: boolean; open?: string }
+export interface StepBody { seq: number; results?: Result[]; shot?: string; pointer?: { x: number; y: number }; lost?: boolean; open?: string; claude?: { state: 'ready' | 'missing' | 'signed_out'; have: number }; answer?: { turn: number; text?: string; error?: string } }
+const CLAUDE: Record<string, string> = {
+  missing: 'I could not find Claude on your laptop. Install it, open a terminal, type claude and sign in, then ask me again.',
+  signed_out: 'Claude is not signed in on your laptop. Open a terminal, type claude and sign in, then ask me again.',
+  limit: 'Your Claude plan has reached its limit for now. Ask me again when it is back.',
+  failed: 'Claude on your laptop did not answer. Please ask me again.',
+};
 
 const text = (t: string) => [{ type: 'text', text: t }];
 const jpeg = (b64?: string) => (b64 && b64.startsWith('/9j/') && b64.length < 2_500_000 ? b64 : null);
@@ -362,7 +368,7 @@ export class DexService implements OnModuleInit {
         }
       }
       return {
-        name: l.name, business: l.business, person: l.person, accepted: !!l.accepted_at, settings: settingsOf(l.settings),
+        name: l.name, business: l.business, person: l.person, accepted: !!l.accepted_at, settings: settingsOf(l.settings), claude: ownClaude(lap.businessId),
         job: job ? { id: job.id, title: job.title, status: job.status, seq: job.seq, doing: job.note?.startsWith('{') ? JSON.parse(job.note) : null, pending: job.pending?.id ? { kind: job.pending.kind, title: job.pending.title } : null } : null,
       };
     });
@@ -395,10 +401,25 @@ export class DexService implements OnModuleInit {
   /** The laptop reports what happened and gets the next few actions. Safe to call again after a lost answer. */
   async step(lap: Laptop, jobId: string, b: StepBody) {
     let body: StepBody | null = b;
+    const own = ownClaude(lap.businessId) ? b.claude : undefined;
+    const wrong = own && (own.state !== 'ready' ? own.state : b.answer?.error);
+    if (wrong) {
+      await this.db.withTenant(lap.businessId, async (tx) => {
+        const j = await tx.one(`SELECT status FROM dex_jobs WHERE id = $1 AND laptop_id = $2 FOR UPDATE`, [jobId, lap.id]);
+        if (j && dexIsLive(j.status)) await this.end(tx, jobId, 'failed', { text: `${CLAUDE[wrong]}${wrong === 'limit' && b.answer?.text ? ` (${b.answer.text.slice(0, 160)})` : ''}` });
+      });
+      return { status: 'failed', seq: b.seq, actions: [], grants: [] };
+    }
+    if (own && b.answer?.text) await this.heard(lap, jobId, fromClaude(b.answer.text), b.answer.turn);
     for (let round = 0; round < 5; round++) {
       const next = await this.advance(lap, jobId, body);
       body = null;
       if ('reply' in next) return next.reply;
+      if (own) {
+        // The laptop asks at its own pace, one thing at a time: nothing here is busy meanwhile.
+        await this.db.withTenant(lap.businessId, (tx) => tx.q(`UPDATE dex_jobs SET busy_until = NULL WHERE id = $1`, [jobId]));
+        return { status: 'thinking', seq: b.seq, actions: [], grants: [], wait: 0, think: forClaude(next.system, next.messages, own.have) };
+      }
       let a;
       try {
         await this.readPictures(lap, jobId, next.messages);
@@ -567,10 +588,14 @@ export class DexService implements OnModuleInit {
   }
 
   /** Dex has answered: keep it, unless the owner stopped the job meanwhile. */
-  private heard(lap: Laptop, jobId: string, a: { content: any[]; stop: string | null; cost: number }) {
+  private heard(lap: Laptop, jobId: string, a: { content: any[]; stop: string | null; cost: number }, waiting?: number) {
     return this.db.withTenant(lap.businessId, async (tx) => {
       const j = await tx.one(`SELECT id, status, created_by FROM dex_jobs WHERE id = $1 FOR UPDATE`, [jobId]);
       if (!j) return;
+      if (waiting) { // from the laptop: only for the turn that is waiting, and only once
+        const t = await tx.one(`SELECT n, role FROM dex_turns WHERE job_id = $1 ORDER BY n DESC LIMIT 1`, [jobId]);
+        if (t?.n !== waiting || t.role !== 'user') return;
+      }
       await tx.q(`UPDATE dex_jobs SET busy_until = NULL, cost_usd = cost_usd + $2 WHERE id = $1`, [jobId, a.cost]);
       if (!dexIsLive(j.status)) return;
       if (a.stop === 'refusal') return this.end(tx, jobId, 'failed', { key: 'dex.m.refused' });

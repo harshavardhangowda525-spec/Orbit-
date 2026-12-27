@@ -200,6 +200,44 @@ export function fit(system: string, messages: Message[], room: number): any[] {
   return out;
 }
 
+/** The owner's own Claude, on their own laptop under their own sign-in. Only for the businesses named here: a sign-in is for its owner, never for Orbit's customers. */
+export const ownClaude = (businessId: string) => (process.env.DEX_CLAUDE_FOR ?? '').split(',').map((x) => x.trim()).includes(businessId);
+export interface Relay { turn: number; after: number; system: string; model: string; effort: string; content: any[] }
+/** What the laptop hands to Claude: everything after turn `have`, or the whole job when it has nothing. */
+export function forClaude(system: string, messages: Message[], have: number): Relay {
+  const after = have > 0 && have < messages.length ? have : 0;
+  const names = new Map<string, string>();
+  const content: any[] = [];
+  const say = (t: string) => { const l = content.at(-1); if (l?.type === 'text') l.text += `\n\n${t}`; else content.push({ type: 'text', text: t }); };
+  messages.forEach((m, i) => {
+    const old = i < messages.length - 1;
+    for (const b of m.content) {
+      if (b.type === 'tool_use') names.set(b.id, b.name);
+      if (i < after) continue;
+      if (m.role === 'assistant') { if (!after) say(b.type === 'text' ? `You said: ${b.text}` : `You did: ${JSON.stringify({ name: b.name, input: b.input })}`); continue; }
+      if (b.type === 'text') { say(b.text); continue; }
+      const t = textOf(b.content);
+      say(`Result of ${names.get(b.tool_use_id) ?? 'that'}${b.is_error ? ' (problem)' : ''}: ${old ? cut(t, 800) : t}`);
+      for (const c of Array.isArray(b.content) ? b.content : []) if (c.type === 'image') { if (old) say('(a picture, seen before)'); else content.push(c); }
+    }
+  });
+  const list = TOOLS.map((t) => `${t.function.name}: ${t.function.description}\n  input: ${JSON.stringify((t.function.parameters as any).properties)} required: ${JSON.stringify((t.function.parameters as any).required)}`).join('\n');
+  return {
+    turn: messages.length, after, model: process.env.DEX_CLAUDE_MODEL || 'sonnet', effort: process.env.DEX_CLAUDE_EFFORT || 'low', content,
+    system: `${system}\n\nYour actions:\n${list}\n\nEach answer is one JSON object and nothing else, with no code fence:\n{"say": "a few words, or empty", "do": [{"name": "press", "input": {"n": 12}}]}\nThe actions in "do" are carried out in order, and you get their results next. Put several in one answer whenever you do not need to see the page in between. You may also get a picture of your window: use it to understand the page, and the numbers in the text to act.`,
+  };
+}
+/** Claude's words as actions. */
+export function fromClaude(said: string): Answer {
+  const a = said.indexOf('{'), z = said.lastIndexOf('}');
+  const got: any = a >= 0 && z > a ? parse(said.slice(a, z + 1)) : a >= 0 ? { _broken: true } : {};
+  const use = (name: string, input: any) => ({ type: 'tool_use', id: `c${randomUUID().slice(0, 12)}`, name, input });
+  if (got._broken) return { content: [use('look', { _broken: true })], stop: 'tool_use', cost: 0 };
+  const words = String(a < 0 ? said : got.say ?? '').trim();
+  const uses = (Array.isArray(got.do) ? got.do : []).slice(0, 12).map((x: any) => use(String(x?.name ?? ''), x?.input ?? {}));
+  return { content: [...(words ? [{ type: 'text', text: words.slice(0, 4000) }] : []), ...uses], stop: uses.length ? 'tool_use' : 'end_turn', cost: 0 };
+}
+
 const parse = (s: string) => { try { const v = JSON.parse(s || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return { _broken: true }; } };
 /** Groq says how long in a header, or in words ("try again in 7m12.5s"). */
 function waitOf(res: Response, msg: string) {

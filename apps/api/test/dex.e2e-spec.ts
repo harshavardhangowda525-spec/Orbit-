@@ -456,6 +456,59 @@ describe('Dex', () => {
     expect(out[5].content).toHaveLength(4012);
   });
 
+  it("the owner's own Claude thinks on the laptop, only for the shop that is set up for it", async () => {
+    const s = await shop('Claude Salon');
+    const other = await shop('Other Salon');
+    process.env.DEX_CLAUDE_FOR = s.businessId;
+    try {
+      expect((await s.lap.state()).claude).toBe(true);
+      expect((await other.lap.state()).claude).toBe(false);
+      const job = await give(s, 'Mail Anil');
+      await s.lap.state();
+      const ready = (have = 0) => ({ state: 'ready', have });
+      const says = (o: object) => JSON.stringify(o);
+      let r = await s.lap.step(job, { seq: 0, claude: ready() });
+      expect(r).toMatchObject({ status: 'thinking', think: { turn: 1, after: 0 } });
+      expect(r.think.content[0].text).toContain('Mail Anil');
+      expect(r.think.system).toContain('write_email');
+      // The question got lost: here it is again, at once.
+      expect((await s.lap.step(job, { seq: 0, claude: ready() })).think.turn).toBe(1);
+      const answer = { turn: 1, text: says({ say: 'On it', do: [{ name: 'set_steps', input: { title: 'Mail', steps: [{ t: 'Write', s: 'doing' }] } }, { name: 'look', input: {} }] }) };
+      r = await s.lap.step(job, { seq: 0, claude: ready(1), answer });
+      expect(r.actions.map((a: any) => a.name)).toEqual(['look']);
+      expect((await s.lap.step(job, { seq: 0, claude: ready(1), answer })).actions).toEqual(r.actions); // sent twice, counted once
+      const page = r.actions.map((a: any) => ({ id: a.id, text: 'Page: Inbox', image: SHOT }));
+      r = await s.lap.step(job, { seq: 0, results: page, claude: ready(1) });
+      expect(r.think).toMatchObject({ turn: 3, after: 1 });
+      expect(r.think.content.map((c: any) => c.type)).toEqual(['text', 'image']);
+      expect(r.think.content[0].text).toContain('Result of look: Page: Inbox');
+      expect(r.think.content[0].text).not.toContain('Mail Anil');
+      // Claude was started again and knows nothing: the whole job.
+      const all = (await s.lap.step(job, { seq: 1, claude: ready() })).think.content[0].text;
+      expect(all).toContain('Mail Anil'); expect(all).toContain('You did: {"name":"look"');
+      // Words that are not whole are asked for again; sending still needs the owner.
+      r = await s.lap.step(job, { seq: 1, claude: ready(3), answer: { turn: 3, text: '{"say": "x", "do": [{' } });
+      expect(r.think.content[0].text).toContain('not complete JSON');
+      r = await s.lap.step(job, { seq: 1, claude: ready(5), answer: { turn: 5, text: `\`\`\`json\n${says({ do: [{ name: 'ask_owner', input: { kind: 'send', title: 'Send?', to: 'a@b.co', body: 'Hi' } }] })}\n\`\`\`` } });
+      expect(r.status).toBe('asking');
+      await s.api.post(`/dex/jobs/${job}/answer`, { askId: (await look(s)).live.pending.id, ok: true }).expect(201);
+      r = await s.lap.step(job, { seq: 1, claude: ready(5) });
+      r = await s.lap.step(job, { seq: 1, claude: ready(7), answer: { turn: 7, error: 'limit', text: 'resets 3pm' } });
+      expect(r.status).toBe('failed');
+      expect(JSON.stringify((await look(s)).messages.at(-1))).toMatch(/reached its limit.*resets 3pm/);
+      expect(groq.calls).toHaveLength(0);
+      // Anyone else who says they have Claude still gets Orbit's own.
+      const theirs = await give(other);
+      await other.lap.state();
+      groq.answers = [[tool('look')]];
+      expect((await other.lap.step(theirs, { seq: 0, claude: ready() })).actions).toHaveLength(1);
+      const next = await give(s);
+      await s.lap.state();
+      expect((await s.lap.step(next, { seq: 0, claude: { state: 'signed_out', have: 0 } })).status).toBe('failed');
+      expect(JSON.stringify((await look(s)).messages.at(-1))).toContain('type claude and sign in');
+    } finally { delete process.env.DEX_CLAUDE_FOR; }
+  });
+
   it('checks settings and keeps websites tidy', async () => {
     const s = await shop('Settings Salon');
     expect((await s.api.patch('/dex/laptop', { other: true, sites: ['https://www.Flipkart.com/a', 'flipkart.com'] }).expect(200)).body).toMatchObject({ other: false, sites: ['flipkart.com'] });

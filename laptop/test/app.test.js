@@ -39,7 +39,7 @@ const site = http.createServer(async (q, r) => {
 
 /** Stands in for Orbit's server: hands out the actions the test gives it. */
 const orbit = {
-  job: null, accepted: false, acts: [], bodies: [], script: [], approved: false, gone: false, settings: { email: true, files: true, browser: true, other: false, awake: false, sites: ['shop.test'] },
+  job: null, accepted: false, acts: [], bodies: [], script: [], approved: false, gone: false, claude: [], think: null, own: false, settings: { email: true, files: true, browser: true, other: false, awake: false, sites: ['shop.test'] },
 };
 const server = http.createServer(async (q, r) => {
   let body = ''; for await (const c of q) body += c;
@@ -51,9 +51,10 @@ const server = http.createServer(async (q, r) => {
   if (q.headers.authorization !== 'Laptop the-key' || orbit.gone) return say({ error: { code: 'laptop_gone' } }, 401);
   if (q.url === '/dex/app/state') {
     orbit.accepted ||= !!b.accept; orbit.folder = b.folder ?? orbit.folder;
-    return say({ name: 'L', business: 'Glow Studio', person: 'Meera', accepted: orbit.accepted, settings: orbit.settings, job: j && orbit.accepted ? { id: j.id, title: 'Test job', status: j.status, seq: j.seq, doing: { t: 'Bill 3 of 3' }, pending: null } : null });
+    return say({ name: 'L', business: 'Glow Studio', person: 'Meera', accepted: orbit.accepted, settings: orbit.settings, claude: orbit.own, job: j && orbit.accepted ? { id: j.id, title: 'Test job', status: j.status, seq: j.seq, doing: { t: 'Bill 3 of 3' }, pending: null } : null });
   }
   if (q.url === '/dex/app/bye') { orbit.bye = b; return say({ ok: true }); }
+  if (b.claude) orbit.claude.push({ ...b.claude, answer: b.answer });
   if (q.url.endsWith('/act')) {
     orbit.acts.push(b.do);
     if (j) j.status = { pause: 'paused', resume: 'running', signed_in: 'running', skip_sign_in: 'running', stop: 'stopped' }[b.do];
@@ -66,6 +67,8 @@ const server = http.createServer(async (q, r) => {
   const status = () => ({ seq: j.seq, settings: orbit.settings, actions: [], grants: [], status: j.status });
   if (['paused', 'asking', 'signin'].includes(j.status)) return say(status());
   if (j.open) return say(j.open);
+  if (b.answer) orbit.think = null;
+  if (orbit.think) return say({ ...status(), status: 'thinking', wait: 0, think: orbit.think });
   const next = orbit.script.shift();
   if (!next) { await sleep(50); return say({ ...status(), status: 'thinking', wait: 100 }); }
   if (next.status) { j.status = next.status; if (next.status === 'done') orbit.job = null; return say(status()); }
@@ -78,7 +81,7 @@ let app, home, docs, folder;
 const start = async () => {
   app = await _electron.launch({
     executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', '--host-resolver-rules=MAP shop.test 127.0.0.1:5055, MAP evil.test 127.0.0.1:5055', '--password-store=basic', '--lang=en'],
-    env: { ...process.env, ORBIT_API: 'http://127.0.0.1:5056', ORBIT_HOME: home, XDG_DOCUMENTS_DIR: docs },
+    env: { ...process.env, PATH: `${path.join(home, 'bin')}${path.delimiter}${process.env.PATH ?? process.env.Path}`, ORBIT_API: 'http://127.0.0.1:5056', ORBIT_HOME: home, XDG_DOCUMENTS_DIR: docs },
   });
   app.on('window', (w) => w.on('dialog', () => undefined)); // the app answers these itself
   if (process.env.LOUD) app.process().stderr.on('data', (d) => process.stderr.write(d));
@@ -101,6 +104,21 @@ const screen = (name) => { if (process.env.SHOTS && process.platform === 'linux'
 before(async () => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-home-'));
   docs = path.join(home, 'Documents'); fs.mkdirSync(docs);
+  // Stands in for the owner's own Claude: signed in, and says back what it was given.
+  const bin = path.join(home, 'bin'); fs.mkdirSync(bin);
+  const js = `#!/usr/bin/env node
+const a = process.argv.slice(2);
+if (a[0] === 'auth') { console.log(JSON.stringify({ loggedIn: !require('fs').existsSync(__dirname + '/out') })); process.exit(0); }
+let n = 0;
+require('readline').createInterface({ input: process.stdin }).on('line', (l) => {
+  const c = JSON.parse(l).message.content;
+  if (/LIMIT/.test(l)) return console.log(JSON.stringify({ type: 'result', is_error: true, result: "You've hit your limit" }));
+  if (/CRASH/.test(l) && !n) process.exit(1);
+  console.log(JSON.stringify({ type: 'system' }));
+  console.log(JSON.stringify({ type: 'result', is_error: false, result: JSON.stringify({ n: ++n, key: process.env.ANTHROPIC_API_KEY ?? null, a, kinds: c.map((x) => x.type), first: c[0].text }) }));
+}).on('close', () => process.exit(0));`;
+  if (process.platform === 'win32') { fs.writeFileSync(path.join(bin, 'claude.js'), js.slice(js.indexOf('\n') + 1)); fs.writeFileSync(path.join(bin, 'claude.cmd'), '@ECHO off\r\n"%_prog%"  "%dp0%\\claude.js" %*\r\n'); }
+  else fs.writeFileSync(path.join(bin, 'claude'), js, { mode: 0o755 });
   await new Promise((r) => site.listen(5055, '127.0.0.1', r));
   await new Promise((r) => server.listen(5056, '127.0.0.1', r));
   await start();
@@ -270,6 +288,34 @@ test('the next job goes on from what the last one left open', async () => {
   assert.match(sent.at(-1).body, /late@sharma/);
   orbit.script.push({ status: 'done' });
   await until(() => !orbit.job, 'done');
+});
+
+test("thinks with the owner's own Claude, only when Orbit has set that up", async () => {
+  assert.equal(orbit.claude.length, 0); // never looked for otherwise
+  if (orbit.job) { orbit.script.push({ status: 'done' }); await until(() => !orbit.job, 'done'); }
+  orbit.own = true;
+  await sleep(11_000); // the next check-in tells the laptop
+  const ask = async (turn, after, words) => {
+    const n = orbit.claude.filter((x) => x.answer).length;
+    orbit.think = { turn, after, system: 'the rules', model: 'sonnet', effort: 'low', content: [{ type: 'text', text: words }] };
+    orbit.job ??= { id: `job-${Date.now()}`, status: 'queued', seq: 0 };
+    return (await until(() => orbit.claude.filter((x) => x.answer)[n], words, 30000)).answer;
+  };
+  const one = JSON.parse((await ask(1, 0, 'the job')).text);
+  assert.equal(one.first, 'the job');
+  assert.equal(one.key, null);
+  assert.equal(one.a[one.a.indexOf('--tools') + 1], ''); // no tools of its own
+  assert.equal(orbit.claude[0].state, 'ready');
+  await go([['open_site', { url: 'http://shop.test/' }]]);
+  const two = JSON.parse((await ask(3, 1, 'the page')).text);
+  assert.equal(two.n, 2); // the same Claude, still in the picture
+  assert.deepEqual(two.kinds, ['text', 'text', 'image']);
+  assert.equal(orbit.claude.at(-1).have, 3);
+  assert.deepEqual((await ask(5, 3, 'LIMIT')).error, 'limit');
+  assert.equal((await ask(5, 0, 'CRASH')).error, 'failed'); // tried again, then said so
+  orbit.script.push({ status: 'done' });
+  await until(() => !orbit.job, 'done');
+  orbit.own = false;
 });
 
 test('remembers after a restart; disconnecting forgets everything', async () => {
