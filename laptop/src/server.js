@@ -1,7 +1,8 @@
 'use strict';
 /** Talks to Orbit. Nothing listens on this laptop: it only ever asks. */
-const { net } = require('electron');
-const API = (process.env.ORBIT_API || 'https://orbit-ai-os-api.vercel.app').replace(/\/$/, '');
+const { app, net } = require('electron');
+/** Another address is only for trying things out, never in the installed app. */
+const API = ((!app.isPackaged && process.env.ORBIT_API) || 'https://orbit-ai-os-api.vercel.app').replace(/\/$/, '');
 
 class Problem extends Error { constructor(status, code, message) { super(message); this.status = status; this.code = code; } }
 /** `key` is this laptop's own key, once it has one. */

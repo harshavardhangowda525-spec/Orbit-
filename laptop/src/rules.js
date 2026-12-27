@@ -44,70 +44,44 @@ function labelKind(label) {
 /** A click on `t` (what the page has under the mouse). */
 function clickKind(t) {
   if (!t) return null;
-  const k = labelKind(t.label);
-  if (k) return k;
+  for (const l of t.names ?? [t.label]) { const k = labelKind(l); if (k) return k; }
   // The button of a form that changes something, even when it is called "OK". Signing in and searching are fine.
   if (t.submits && !/^(sign ?in|log ?in|next|continue|search|go|find|filter|apply|show|view|साइन इन|लॉग इन|खोजें|ಸೈನ್ ಇನ್|ಲಾಗಿನ್|ಹುಡುಕಿ)\b/iu.test(String(t.label ?? '').trim())) return 'send';
   return null;
 }
 
-const MODS = { ctrl: 'control', control: 'control', control_l: 'control', control_r: 'control', alt: 'alt', alt_l: 'alt', alt_r: 'alt', option: 'alt', shift: 'shift', shift_l: 'shift', shift_r: 'shift', super: 'command', super_l: 'command', super_r: 'command', cmd: 'command', command: 'command', meta: 'command', win: 'command', windows: 'command' };
-const KEYS = {
-  return: 'enter', enter: 'enter', kp_enter: 'enter', tab: 'tab', backspace: 'backspace', delete: 'delete', del: 'delete', escape: 'escape', esc: 'escape', space: 'space', up: 'up', down: 'down', left: 'left', right: 'right',
-  home: 'home', end: 'end', page_up: 'pageup', pageup: 'pageup', prior: 'pageup', page_down: 'pagedown', pagedown: 'pagedown', next: 'pagedown', insert: 'insert', menu: 'menu',
-  minus: '-', plus: '+', equal: '=', comma: ',', period: '.', slash: '/', backslash: '\\', semicolon: ';', apostrophe: "'", bracketleft: '[', bracketright: ']', grave: '`',
-};
-/** "ctrl+shift+Home" -> { mods: ['control','shift'], key: 'home' }; null when there is no such key. */
-function parseKey(combo) {
-  const parts = String(combo ?? '').trim() === '+' ? ['+'] : String(combo ?? '').trim().replace(/\+\+$/, '+plus').split('+').map((p) => p.trim());
-  const mods = [];
-  let key = null;
-  for (const [i, p] of parts.entries()) {
-    const low = p.toLowerCase();
-    if (MODS[low] && (i < parts.length - 1 || parts.length === 1)) { if (!mods.includes(MODS[low])) mods.push(MODS[low]); continue; }
-    if (key !== null) return null;
-    key = KEYS[low] ?? (/^f([1-9]|1[0-2])$/.test(low) ? low : p.length === 1 ? low : null);
-    if (key === null) return null;
+/** The keys Dex may press on a page. */
+const KEYS = { enter: ['Enter', 13, '\r'], return: ['Enter', 13, '\r'], escape: ['Escape', 27], esc: ['Escape', 27], tab: ['Tab', 9], up: ['ArrowUp', 38], down: ['ArrowDown', 40], left: ['ArrowLeft', 37], right: ['ArrowRight', 39], pageup: ['PageUp', 33], pagedown: ['PageDown', 34], home: ['Home', 36], end: ['End', 35], backspace: ['Backspace', 8], space: ['Space', 32, ' '] };
+const key = (name) => { const k = KEYS[String(name ?? '').toLowerCase().replace(/^arrow|[\s_-]/g, '')]; return k ? { key: k[0] === 'Space' ? ' ' : k[0], code: k[0], vk: k[1], text: k[2] } : null; };
+/** What the key would do, where the keyboard is now: { block }, { kind } when it needs a yes, or {}. */
+function keyKind(k, f) {
+  if (!f) return {};
+  if (f.secret && !['Tab', 'Escape'].includes(k.code)) return { block: SECRET };
+  const mail = under(f.host ?? '', MAIL);
+  if (k.code === 'Enter' || k.code === 'Space') {
+    if (f.on) { const kind = clickKind(f.on); return kind ? { kind } : {}; }
+    if (k.code === 'Space') return {};
+    if (!mail && !f.search && (f.rich || f.tag === 'textarea' || f.posts)) return { kind: 'send' }; // chat boxes and forms
   }
-  return key === null && !mods.length ? null : { mods, key };
-}
-
-const enterSends = (f) => !!f && !f.mail && (f.rich || f.tag === 'textarea') && !f.sheet;
-/**
- * What pressing this key does. `f` is what has the keyboard in Dex's browser, or null in another app.
- * Gives { block } with a reason, or { kind } when it needs a yes, or {}.
- */
-function keyKind(k, f, { mac = false, other = false, ownFile = false } = {}) {
-  const has = (m) => k.mods.includes(m);
-  if (f?.secret && !['tab', 'escape'].includes(k.key)) return { block: SECRET };
-  const main = has('control') || has('command');
-  if (!other) {
-    if (!mac && has('command')) return { block: 'The Windows key opens other apps, which are switched off for Dex.' };
-    if (mac && has('command') && ['space', 'q'].includes(k.key)) return { block: 'That is switched off for Dex.' };
-    if (!mac && has('control') && k.key === 'escape') return { block: 'That is switched off for Dex.' };
-  }
-  if (has('control') && has('alt') && k.key === 'delete') return { block: 'That is switched off for Dex.' };
-  if (k.key === 'enter' && main) return { kind: 'send' };
-  if (k.key === 'enter' && !has('shift') && enterSends(f)) return { kind: 'send' };
-  if (k.key === 'enter' && f?.on) { const kind = clickKind(f.on); if (kind) return { kind }; }
-  if (k.key === 'space' && f?.on) { const kind = labelKind(f.on.label); if (kind) return { kind }; }
-  if (k.key === 'delete' || (k.key === 'backspace' && main)) {
-    if (f ? !f.text && !f.sheet : !ownFile) return { kind: 'delete' };
-  }
-  // Gmail's own shortcuts, when nothing is being typed.
-  if (f?.mail && !f.text && !k.mods.includes('control') && (k.key === '#' || (k.key === '3' && has('shift')))) return { kind: 'delete' };
+  if (k.code === 'Backspace' && !f.text && mail) return { kind: 'delete' };
   return {};
 }
-/** Typing text: a line break in a chat box sends it. */
-const typeKind = (text, f) => (f?.secret ? { block: SECRET } : /\n/.test(text) && enterSends(f) ? { kind: 'send' } : {});
 const SECRET = 'This box is for a password, code or card number. Dex never types those. Use need_sign_in.';
+const flat = (s) => String(s ?? '').toLowerCase().replace(/[^\p{L}\p{N}@]/gu, '');
+/** What is on the page differs from what the owner said yes to: says what, or null when all of it is there. */
+function differs(yes, page) {
+  const on = flat(page);
+  const mails = String(yes.to ?? '').match(/[^\s<>,;"']+@[^\s<>,;"']+/g);
+  if (yes.kind === 'send' && !yes.to && !yes.body) return 'the owner was not shown who it goes to or what it says';
+  for (const m of mails ?? (yes.to ? [yes.to] : [])) if (!on.includes(flat(m))) return `"${m}" is not on the page`;
+  if (yes.subject && !on.includes(flat(yes.subject))) return 'the subject is not the same';
+  if (yes.kind === 'send' && yes.body && !on.includes(flat(yes.body))) return 'the message is not the same';
+  return null;
+}
 
-/** Files Dex may open: documents and pictures, never anything that runs. */
-const DOCS = ['.xlsx', '.xls', '.xlsm', '.csv', '.tsv', '.ods', '.numbers', '.docx', '.doc', '.odt', '.rtf', '.txt', '.md', '.pages', '.pdf', '.pptx', '.ppt', '.odp', '.key', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.heic'];
-const VIEW = ['.pdf', '.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'];
-const ext = (p) => path.extname(p).toLowerCase();
-const isDoc = (p) => DOCS.includes(ext(p));
-const showInBrowser = (p) => VIEW.includes(ext(p));
+/** Files Dex may read. */
+const DOCS = ['.xlsx', '.csv', '.tsv', '.pdf', '.docx', '.txt', '.md', '.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif'];
+const isDoc = (p) => DOCS.includes(path.extname(p).toLowerCase());
 /** Downloads that could run something are never kept. */
 const RUNS = /\.(exe|msi|bat|cmd|com|scr|ps1|vbs|js|jse|wsf|hta|jar|lnk|url|reg|dll|app|dmg|pkg|command|sh|apk|iso|img|appx|msix)$/i;
 
@@ -118,4 +92,4 @@ function inside(folder, rel) {
   return back && !back.startsWith('..') && !path.isAbsolute(back) ? full : null;
 }
 
-module.exports = { site, labelKind, clickKind, parseKey, keyKind, typeKind, isDoc, showInBrowser, RUNS, inside, MAIL, under };
+module.exports = { site, labelKind, clickKind, key, keyKind, differs, isDoc, RUNS, inside, MAIL, under, SECRET };

@@ -43,3 +43,8 @@ button:focus-visible { outline: 3px solid #0a64ff; outline-offset: 2px; }
 .cur { position: fixed; left: 0; top: 0; transition: transform 0.2s ease-out; }
 .cur b { position: absolute; left: 20px; top: 22px; padding: 2px 9px; border-radius: 4px 12px 12px; background: #c2255c; color: #fff; font-size: 13px; line-height: 18px; }
 @media (prefers-reduced-motion: reduce) { .cur { transition: none; } }
+/* The sheet Dex just changed */
+.sheet { display: flex; flex-direction: column; background: #fff; }
+.sheet h1 { padding: 14px 18px; font-size: 17px; line-height: 24px; border-bottom: 1px solid #e3e4ea; }
+.scroll { flex: 1; overflow: auto; } table { border-collapse: collapse; width: 100%; font-size: 15px; line-height: 21px; font-variant-numeric: tabular-nums; }
+td { padding: 8px 18px; border-bottom: 1px solid #eceef2; max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } tr:first-child td { font-weight: 650; } tr.on td { background: #fdeef4; }

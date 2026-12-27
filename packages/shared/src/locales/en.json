@@ -2785,6 +2785,7 @@
  "dex.m.cancelled": "Okay, I won’t do it.",
  "dex.m.waiting": "Okay. I’ll start as soon as your laptop wakes.",
  "dex.m.sign_in": "Your turn: please sign in to {{what}} on the laptop.",
+ "dex.m.day_full": "I’ve used up today’s free thinking time, so I stopped here. Please try again tomorrow.",
  "dex.m.no_brain": "I couldn’t think just now, so I stopped. Please try again in a few minutes.",
  "dex.m.failed": "Something went wrong and I stopped. Please check the laptop, then try again.",
  "dex.m.too_long": "This job was too long for one go, so I stopped. Try a smaller part of it.",

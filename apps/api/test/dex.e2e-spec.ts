@@ -1,12 +1,13 @@
-/** Dex end to end on the server: connecting a laptop, a job with a fake Claude and a fake laptop, asking, stopping, limits, billing, privacy. */
+/** Dex end to end on the server: connecting a laptop, a job with a fake Groq and a fake laptop, asking, stopping, limits, billing, privacy. */
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { DbService } from '../src/db/db.service';
 import { DexService } from '../src/dex/dex.service';
+import { fit, wakeModels } from '../src/dex/brain';
 import { BillingService } from '../src/billing/billing.service';
 import { api, bootApp, onboard, signIn } from './helpers';
-import { FakeClaude, pc, tool, words } from './fake-claude';
+import { FakeGroq, tool, words } from './fake-groq';
 
 const SHOT = `/9j/${Buffer.from('a picture of the screen').toString('base64')}`;
 const steps = (s = 'doing') => tool('set_steps', { title: 'Bills to the sheet', doing: 'Filling in the bills sheet', note: 'Bill 1 of 3', steps: [{ t: 'Find the bills', s }] });
@@ -15,23 +16,23 @@ type Shop = Awaited<ReturnType<typeof onboard>>;
 describe('Dex', () => {
   let app: NestExpressApplication;
   let db: DbService;
-  const claude = new FakeClaude();
+  const groq = new FakeGroq();
   const saved = { ...process.env };
 
   beforeAll(async () => {
-    process.env.ANTHROPIC_BASE_URL = await claude.start();
-    process.env.ANTHROPIC_API_KEY = 'test';
+    process.env.GROQ_BASE_URL = await groq.start();
+    process.env.GROQ_API_KEY = 'test';
     process.env.ORBIT_BILLING_MODE = 'test';
     app = await bootApp();
     db = app.get(DbService);
   });
   afterAll(async () => {
-    for (const k of ['ANTHROPIC_BASE_URL', 'ANTHROPIC_API_KEY', 'ORBIT_BILLING_MODE']) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
+    for (const k of ['GROQ_BASE_URL', 'GROQ_API_KEY', 'ORBIT_BILLING_MODE']) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k];
     await app.close();
-    await claude.stop();
+    await groq.stop();
   });
-  beforeEach(() => { claude.calls = []; claude.answers = []; claude.status = 200; claude.delay = 0; });
-  afterEach(() => expect(claude.wrong).toEqual([]));
+  beforeEach(() => { groq.calls = []; groq.answers = []; groq.status = 200; groq.delay = 0; wakeModels(); });
+  afterEach(() => expect(groq.wrong).toEqual([]));
 
   const post = (path: string, body: object, key?: string) => {
     const r = request(app.getHttpServer()).post(path).send(body);
@@ -54,7 +55,7 @@ describe('Dex', () => {
   const shop = async (name = 'Glow Studio') => { const s = await onboard(app, 'salon', name); return { ...s, lap: await connect(s) }; };
   const look = async (s: Shop) => (await s.api.get('/dex').expect(200)).body;
   const give = async (s: Shop, text = 'Fill the bills sheet') => (await s.api.post('/dex/messages', { text }).expect(201)).body.jobId as string;
-  const ok = (r: any) => r.actions.map((a: any) => ({ id: a.id, ...(a.name === 'screenshot' ? { image: SHOT } : { text: 'Done.' }) }));
+  const ok = (r: any) => r.actions.map((a: any) => ({ id: a.id, ...(a.name === 'read_file' ? { image: SHOT } : { text: 'Done.' }) }));
 
   it('connects one laptop, only after both sides agree, and tells nobody the key', async () => {
     const s = await onboard(app, 'salon', 'Pair Salon');
@@ -94,31 +95,27 @@ describe('Dex', () => {
     const s = await shop();
     const job = await give(s);
     expect((await s.lap.state()).job).toMatchObject({ id: job, status: 'queued', seq: 0 });
-    claude.answers = [
-      [words('On it.'), steps(), pc('screenshot'), pc('left_click', { coordinate: [10, 20] }), pc('type', { text: '4,250' })],
+    groq.answers = [
+      [words('On it.'), steps(), tool('look'), tool('press', { n: 1 }), tool('fill', { n: 2, text: '4,250' })],
       [tool('ask_owner', { kind: 'send', title: 'Send this email to Anil?', to: 'anil@example.com', subject: 'Bills', body: 'Sheet attached.', yes: 'Send it' })],
-      [pc('left_click', { coordinate: [500, 600] })],
+      [tool('press', { n: 1 })],
       [tool('finish', { reply: 'Done. Anil has the sheet.', headline: '3 bills added', total: '₹11,199', facts: [{ label: 'Lakme', value: '₹4,250' }], undo: 'Remove the last 3 rows', file: 'Bills.xlsx' })],
     ];
     let r = await s.lap.step(job, { seq: 0 });
     expect(r).toMatchObject({ status: 'running', seq: 0, grants: [] });
-    expect(r.actions.map((a: any) => a.name)).toEqual(['screenshot', 'left_click', 'type']);
+    expect(r.actions.map((a: any) => a.name)).toEqual(['look', 'press', 'fill']);
     expect((await look(s)).live).toMatchObject({ title: 'Bills to the sheet', doing: { t: 'Filling in the bills sheet', n: 'Bill 1 of 3' }, steps: [{ t: 'Find the bills', s: 1 }] });
-    // The answer got lost: asking again gives the same actions, without another call to Claude.
+    // The answer got lost: asking again gives the same actions, without another call to Dex's model.
     expect((await s.lap.step(job, { seq: 0 })).actions).toEqual(r.actions);
-    expect(claude.calls).toHaveLength(1);
+    expect(groq.calls).toHaveLength(1);
 
     r = await s.lap.step(job, { seq: 0, results: ok(r), shot: SHOT, pointer: { x: 0.5, y: 0.25 } });
     expect(r).toMatchObject({ status: 'asking', seq: 1, actions: [] });
-    const sent = claude.calls[1];
-    expect(sent.model).toBe('claude-opus-5-6');
-    expect(sent.tools[0]).toEqual({ type: 'computer_toolset_20260801' });
-    expect(sent.tool_choice).toBeUndefined();
-    expect(sent.system).toContain('Glow Studio');
-    const back = sent.messages[2].content;
-    expect(back[0]).toMatchObject({ type: 'tool_result', content: [{ type: 'text' }] });
-    expect(back[0].toolset_name).toBeUndefined();
-    expect(back[1]).toMatchObject({ toolset_name: 'computer', content: [{ type: 'image', source: { media_type: 'image/jpeg', data: SHOT } }] });
+    const sent = groq.calls[1];
+    expect(sent.model).toBe('qwen/qwen3.8-27b');
+    expect(sent.tools.map((x: any) => x.function.name)).toContain('edit_sheet');
+    expect(sent.messages[0].content).toContain('Glow Studio');
+    expect(sent.messages.slice(-4).map((m: any) => [m.role, m.content])).toEqual([['tool', 'Shown to the owner.'], ['tool', 'Done.'], ['tool', 'Done.'], ['tool', 'Done.']]);
 
     const live = (await look(s)).live;
     expect(live).toMatchObject({ status: 'asking', pointer: { x: 0.5, y: 0.25 }, pending: { kind: 'send', to: 'anil@example.com' } });
@@ -135,8 +132,8 @@ describe('Dex', () => {
     await s.api.post(`/dex/jobs/${job}/answer`, { askId: live.pending.id, ok: true }).expect(409);
 
     r = await s.lap.step(job, { seq: 1 });
-    expect(r).toMatchObject({ status: 'running', grants: ['send'], actions: [{ name: 'left_click' }] });
-    expect(JSON.stringify(claude.calls[2].messages.at(-1))).toContain('The owner said yes');
+    expect(r).toMatchObject({ status: 'running', grants: [{ kind: 'send', to: 'anil@example.com', body: 'Sheet attached.' }], actions: [{ name: 'press' }] });
+    expect(JSON.stringify(groq.calls[2].messages.at(-1))).toContain('The owner said yes');
     // One yes, one send: the next batch has no permission left.
     r = await s.lap.step(job, { seq: 1, results: ok(r) });
     expect(r).toMatchObject({ seq: 2, grants: [], actions: [{ id: 'file', name: '_file', input: { path: 'Bills.xlsx' } }] });
@@ -160,12 +157,12 @@ describe('Dex', () => {
   it('a no, a change, a question, and a new website', async () => {
     const s = await shop('No Salon');
     const job = await give(s);
-    claude.answers = [
+    groq.answers = [
       [tool('ask_owner', { kind: 'delete', title: 'Delete the old sheet?' })],
       [tool('ask_owner', { kind: 'send', title: 'Send it?', to: 'a' })],
       [tool('ask_owner', { kind: 'question', title: 'Which month?' })],
       [tool('ask_owner', { kind: 'site', title: 'Open IndiaMART?', site: 'https://www.indiamart.com/x' })],
-      [pc('left_click', { coordinate: [1, 1] })],
+      [tool('press', { n: 1 })],
     ];
     const pending = async () => (await look(s)).live.pending;
     await s.lap.step(job, { seq: 0 });
@@ -174,10 +171,10 @@ describe('Dex', () => {
     // Words typed in the chat during a "send?" are a change, never a yes.
     await s.api.post('/dex/messages', { text: 'yes but say Dear Anil' }).expect(201);
     await s.lap.step(job, { seq: 0 });
-    expect(JSON.stringify(claude.calls[2].messages.at(-1))).toContain('Not yet. The owner writes: yes but say Dear Anil');
+    expect(JSON.stringify(groq.calls[2].messages.at(-1))).toContain('Not yet. The owner writes: yes but say Dear Anil');
     await s.api.post('/dex/messages', { text: 'November' }).expect(201);
     await s.lap.step(job, { seq: 0 });
-    expect(JSON.stringify(claude.calls[3].messages.at(-1))).toContain('The owner answers: November');
+    expect(JSON.stringify(groq.calls[3].messages.at(-1))).toContain('The owner answers: November');
     await s.api.post(`/dex/jobs/${job}/answer`, { askId: (await pending()).id, ok: true }).expect(201);
     const r = await s.lap.step(job, { seq: 0 });
     expect(r.settings.sites).toContain('indiamart.com');
@@ -187,20 +184,20 @@ describe('Dex', () => {
   it('pause, carry on, a word on the way, and stop', async () => {
     const s = await shop('Stop Salon');
     const job = await give(s);
-    claude.answers = [[pc('screenshot')], [pc('wait', { duration: 1 })], [pc('screenshot')]];
+    groq.answers = [[tool('look')], [tool('key', { name: 'Tab' })], [tool('look')]];
     let r = await s.lap.step(job, { seq: 0 });
     await s.lap.act(job, 'pause');
     expect(await s.lap.step(job, { seq: 0, results: ok(r) })).toMatchObject({ status: 'paused', seq: 1, actions: [] });
-    expect(claude.calls).toHaveLength(1);
+    expect(groq.calls).toHaveLength(1);
     await s.api.post('/dex/messages', { text: 'Only November' }).expect(201);
     await s.api.post(`/dex/jobs/${job}/act`, { do: 'resume' }).expect(201);
     r = await s.lap.step(job, { seq: 1 });
-    expect(r.actions[0].name).toBe('wait');
-    const last = claude.calls[1].messages.at(-1).content;
-    expect(last.at(-1).text).toContain('The owner writes: Only November');
-    expect(last.at(-1).text).toContain('used the laptop');
+    expect(r.actions[0].name).toBe('key');
+    const last = groq.calls[1].messages.at(-1).content as string;
+    expect(last).toContain('The owner writes: Only November');
+    expect(last).toContain('used the laptop');
     // Stopped while Dex is thinking: the late answer is dropped.
-    claude.delay = 300;
+    groq.delay = 300;
     const late = s.lap.step(job, { seq: 1, results: ok(r) });
     await new Promise((x) => setTimeout(x, 120));
     await s.api.post(`/dex/jobs/${job}/act`, { do: 'stop' }).expect(201);
@@ -212,30 +209,30 @@ describe('Dex', () => {
   it('two requests at once never make Dex think twice', async () => {
     const s = await shop('Twice Salon');
     const job = await give(s);
-    claude.answers = [[pc('screenshot')], [pc('type', { text: 'twice' })]];
-    claude.delay = 200;
+    groq.answers = [[tool('look')], [tool('fill', { n: 2, text: 'twice' })]];
+    groq.delay = 200;
     const [a, b] = await Promise.all([s.lap.step(job, { seq: 0 }), s.lap.step(job, { seq: 0 })]);
     expect([a.status, b.status].sort()).toEqual(['running', 'thinking']);
-    expect(claude.calls).toHaveLength(1);
+    expect(groq.calls).toHaveLength(1);
   });
 
-  it('bad values, a failed action and a restarted laptop are told to Claude, in order', async () => {
+  it('bad values, a failed action and a restarted laptop are told to the model, in order', async () => {
     const s = await shop('Order Salon');
     const job = await give(s);
-    claude.answers = [
-      [pc('left_click', { coordinate: [1, 1] }), tool('open_site', {}), pc('type', { text: 'x' }), tool('finish', { reply: 'All done' })],
-      [pc('left_click', { coordinate: [1, 1] })],
+    groq.answers = [
+      [tool('press', { n: 1 }), tool('open_site', {}), tool('fill', { n: 2, text: 'x' }), tool('finish', { reply: 'All done' })],
+      [tool('press', { n: 1 })],
       [tool('need_sign_in', { what: 'your bank' })],
       [tool('finish', { reply: 'Ok' })],
     ];
     let r = await s.lap.step(job, { seq: 0 });
     expect(r.actions).toHaveLength(1);
     r = await s.lap.step(job, { seq: 0, results: ok(r) });
-    const res = claude.calls[1].messages.at(-1).content;
-    expect(res.map((x: any) => !!x.is_error)).toEqual([false, true, true, true]);
-    expect(res[2].content[0].text).toBe('Not executed: an earlier computer action in this turn failed.');
+    const res = groq.calls[1].messages.slice(-4).map((m: any) => m.content);
+    expect(res.map((x: string) => x.startsWith('Problem: '))).toEqual([false, true, true, true]);
+    expect(res[2]).toBe('Problem: Not executed: an earlier action in this turn failed.');
     r = await s.lap.step(job, { seq: 1, lost: true });
-    expect(claude.calls[2].messages.at(-1).content[0]).toMatchObject({ is_error: true });
+    expect(groq.calls[2].messages.at(-1).content).toContain('may or may not have happened');
     expect(r.status).toBe('signin');
     expect((await look(s)).messages.at(-1).body).toMatchObject({ key: 'dex.m.sign_in', params: { what: 'your bank' } });
     await s.lap.act(job, 'signed_in');
@@ -260,7 +257,7 @@ describe('Dex', () => {
     const s = await onboard(app, 'salon', 'Free Salon');
     const lap = await connect(s, machine);
     const run = async (x: Shop, l: typeof lap, ...a: any[]) => {
-      claude.answers = a;
+      groq.answers = a;
       const id = await give(x, 'job');
       let r = await l.step(id, { seq: 0 });
       while (r.status === 'running') r = await l.step(id, { seq: r.seq, results: ok(r) });
@@ -268,7 +265,7 @@ describe('Dex', () => {
     };
     expect(await run(s, lap, [words('Hello! What shall I do?')])).toBe('done');
     expect((await look(s)).access.freeLeft).toBe(3);
-    for (let i = 0; i < 3; i++) expect(await run(s, lap, [pc('screenshot')], [words('Done.')])).toBe('done');
+    for (let i = 0; i < 3; i++) expect(await run(s, lap, [tool('look')], [words('Done.')])).toBe('done');
     expect((await s.api.post('/dex/messages', { text: 'one more' }).expect(402)).body.error.code).toBe('dex_plan');
     // The same laptop with a new business gets no new free jobs.
     await s.api.delete('/dex/laptop').expect(200);
@@ -285,7 +282,7 @@ describe('Dex', () => {
     const o2 = (await n.api.post('/dex/plan').expect(201)).body;
     await s.api.post('/dex/plan/test-pay', { orderId: o2.orderId }).expect(404); // someone else's order
     await n.api.post('/dex/plan/test-pay', { orderId: o2.orderId }).expect(201);
-    expect(await run(n, lap2, [pc('screenshot')], [words('Done.')])).toBe('done');
+    expect(await run(n, lap2, [tool('look')], [words('Done.')])).toBe('done');
     expect((await look(n)).access).toMatchObject({ paid: true, used: 1, cap: 40, ending: false });
     expect((await n.api.get('/billing').expect(200)).body.plan.code).toBe('free'); // the plan itself is untouched
     await n.api.post('/dex/plan').expect(400);
@@ -315,7 +312,7 @@ describe('Dex', () => {
   it('every week: made from a job, runs when due, waits for a sleeping laptop, can be switched off', async () => {
     const s = await shop('Weekly Salon');
     const job = await give(s, 'Bills to the sheet');
-    claude.answers = [[words('Done.')]];
+    groq.answers = [[words('Done.')]];
     await s.lap.step(job, { seq: 0 });
     const id = (await s.api.post('/dex/repeats', { jobId: job, dow: 5, time: '18:00' }).expect(201)).body.id;
     const r = (await look(s)).repeats[0];
@@ -337,7 +334,7 @@ describe('Dex', () => {
   it('a laptop that vanishes ends the job; old pictures are cleared', async () => {
     const s = await shop('Lost Salon');
     const job = await give(s);
-    claude.answers = [[pc('screenshot')]];
+    groq.answers = [[tool('look')]];
     const r = await s.lap.step(job, { seq: 0 });
     await s.lap.step(job, { seq: 0, results: ok(r), shot: SHOT });
     const b = await give(s, 'again');
@@ -377,21 +374,67 @@ describe('Dex', () => {
   it('is honest when Dex cannot think, and when it has no key', async () => {
     const s = await shop('Quiet Salon');
     const job = await give(s);
-    claude.status = 400;
+    groq.status = 400;
     expect((await s.lap.step(job, { seq: 0 })).status).toBe('failed');
     expect((await look(s)).jobs[0]).toMatchObject({ status: 'failed', error: 'dex.m.no_brain' });
     expect((await look(s)).access.freeLeft).toBe(3);
-    delete process.env.ANTHROPIC_API_KEY;
+    delete process.env.GROQ_API_KEY;
     expect((await look(s)).ready).toBe(false);
     await s.api.post('/dex/messages', { text: 'hi' }).expect(503);
-    process.env.ANTHROPIC_API_KEY = 'test';
+    process.env.GROQ_API_KEY = 'test';
+  });
+
+  it('waits when the free allowance is used up for the minute, and says so when it is for the day', async () => {
+    const s = await shop('Busy Salon');
+    const job = await give(s);
+    groq.status = 429;
+    groq.problem = 'Rate limit reached on tokens per minute (TPM). Please try again in 7.5s.';
+    let r = await s.lap.step(job, { seq: 0 });
+    expect(r).toMatchObject({ status: 'thinking', actions: [] });
+    expect(r.wait).toBeGreaterThan(5000);
+    expect(r.wait).toBeLessThanOrEqual(7500);
+    expect((await look(s)).live.status).toBe('running');
+    // Later: the same question again, not a second one.
+    groq.status = 200;
+    wakeModels();
+    await db.adminTx((tx) => tx.q(`UPDATE dex_jobs SET busy_until = now() - interval '1 second' WHERE id = $1`, [job]));
+    groq.answers = [[tool('look')]];
+    r = await s.lap.step(job, { seq: 0 });
+    expect(r.actions[0].name).toBe('look');
+    expect(groq.calls[0].messages.map((m: any) => m.role)).toEqual(['system', 'user']);
+    groq.status = 429;
+    groq.problem = 'Rate limit reached on tokens per day (TPD). Please try again in 1h12m3s.';
+    expect((await s.lap.step(job, { seq: 0, results: ok(r) })).status).toBe('failed');
+    expect((await look(s)).jobs[0].error).toBe('dex.m.day_full');
+  });
+
+  it('reads a photo of a bill once, and thinking aloud does not end the job', async () => {
+    const s = await shop('Photo Salon');
+    const job = await give(s);
+    groq.answers = [[tool('read_file', { path: 'bill.jpg' })], [words('{"text":"Lakme 4,250"}')], [words('Now I will add it.')], [tool('edit_sheet', { path: 'Bills.xlsx', rows: [['Lakme', 4250]] })]];
+    let r = await s.lap.step(job, { seq: 0 });
+    r = await s.lap.step(job, { seq: 0, results: ok(r) });
+    expect(groq.calls[1].messages[1].content[1].image_url.url).toContain(SHOT);
+    expect(groq.calls[2].messages.at(-1).content).toBe('Lakme 4,250');
+    expect(groq.calls[3].messages.at(-1).content).toContain('Use a tool to go on');
+    expect(r.actions[0]).toMatchObject({ name: 'edit_sheet', input: { rows: [['Lakme', 4250]] } });
+  });
+
+  it('keeps a long job inside what Groq takes, with the newest page whole', () => {
+    const m: any[] = [{ role: 'user', content: [{ type: 'text', text: 'the job' }] }];
+    for (let i = 0; i < 40; i++) m.push({ role: 'assistant', content: [{ type: 'tool_use', id: `c${i}`, name: 'look', input: {} }] }, { role: 'user', content: [{ type: 'tool_result', tool_use_id: `c${i}`, content: [{ type: 'text', text: `page ${i} ${'x'.repeat(4000)}` }] }] });
+    const out = fit('rules', m, 4000);
+    expect(JSON.stringify(out).length / 3.4).toBeLessThan(4100);
+    expect(out[1].content).toBe('the job');
+    expect(out.at(-1).content).toHaveLength(4008); // whole
+    out.forEach((x, i) => { if (x.role === 'tool') expect(out[i - 1].tool_calls[0].id).toBe(x.tool_call_id); });
   });
 
   it('checks settings and keeps websites tidy', async () => {
     const s = await shop('Settings Salon');
-    expect((await s.api.patch('/dex/laptop', { other: true, sites: ['https://www.Flipkart.com/a', 'flipkart.com'] }).expect(200)).body).toMatchObject({ other: true, sites: ['flipkart.com'] });
+    expect((await s.api.patch('/dex/laptop', { other: true, sites: ['https://www.Flipkart.com/a', 'flipkart.com'] }).expect(200)).body).toMatchObject({ other: false, sites: ['flipkart.com'] });
     await s.api.patch('/dex/laptop', { sites: ['not a site'] }).expect(400);
     await s.api.patch('/dex/laptop', { admin: true }).expect(400);
-    expect((await s.lap.state()).settings.other).toBe(true);
+    expect((await s.lap.state()).settings.other).toBe(false);
   });
 });

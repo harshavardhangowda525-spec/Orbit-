@@ -4,15 +4,18 @@ const { sleep } = require('./hands');
 
 class Work {
   /** `post(path, body)` with this laptop's key; `show(state)` updates the cards on the screen. */
-  constructor({ post, hands, sight, browser, show }) {
-    Object.assign(this, { post, hands, sight, browser, show });
+  constructor({ post, hands, files, browser, sheet, show }) {
+    Object.assign(this, { post, hands, files, browser, sheet, show });
+    hands.stop = () => !this.job || this.halted;
+    browser.onOwner = (how) => { if (this.running && !this.halted) void this.act(how === 'escape' ? 'stop' : 'pause', 'hand'); };
     this.job = null;
-    this.yes = new Set();
+    this.said = []; // what the owner said yes to, each good for one press
     this.kept = null; // results Orbit has not confirmed yet
     this.known = new Set(); // jobs this run of the app has worked on
   }
-  /** Uses up the owner's yes for one send, delete or install. */
-  allow(kind) { return this.yes.delete(kind); }
+  yes(kind) { return this.said.findLast((g) => g.kind === kind) ?? null; }
+  /** Uses it up. */
+  allow(kind) { const g = this.yes(kind); if (g) this.said.splice(this.said.indexOf(g), 1); return !!g; }
 
   /** What the last check-in said about the job. Starts, or lets go. */
   async heard(job) {
@@ -20,7 +23,6 @@ class Work {
     if (this.job?.id !== job.id) {
       this.end();
       this.job = { ...job };
-      this.sight.reset();
       // Work was under way before this app started: what became of the last actions is not known.
       this.lost = !this.known.has(job.id) && job.status !== 'queued';
       this.known.add(job.id);
@@ -34,29 +36,30 @@ class Work {
   set(status) {
     if (!this.job) return;
     this.job.status = status;
-    if (['paused', 'signin'].includes(status)) this.yes.clear();
+    if (['paused', 'signin'].includes(status)) this.said = [];
+    if (status !== 'paused') this.job.hand = false;
     this.show(this.job);
   }
   end() {
+    const had = !!this.job;
     this.job = null;
     this.kept = null;
-    this.yes.clear();
-    this.hands.unwatch();
-    this.browser.chooser = null;
+    this.said = [];
+    if (had) { this.browser.close(); this.files.end(); this.sheet.close(); this.hands.spot = null; }
     this.show(null);
   }
 
-  /** From a button here, Esc, or the owner's hand on the mouse. The laptop stops first and tells Orbit after. */
-  async act(what) {
+  /** From a button here, Esc, or the owner's click in Dex's window. The laptop stops first and tells Orbit after. */
+  async act(what, by) {
     const job = this.job;
     if (!job) return;
-    if (what === 'pause' || what === 'stop') { this.halted = true; this.hands.unwatch(); }
+    if (what === 'pause' || what === 'stop') this.halted = true;
     if (what === 'stop') this.end();
-    else if (what === 'pause') this.set('paused');
+    else if (what === 'pause') { job.hand = by === 'hand'; this.set('paused'); }
     for (let i = 0; i < 5; i++) {
       try {
         await this.post(`/dex/app/jobs/${job.id}/act`, { do: what });
-        if (this.job?.id === job.id && what !== 'pause') { this.set('running'); void this.loop(); }
+        if (this.job?.id === job.id && what !== 'pause') { while (this.running) await sleep(100); this.set('running'); void this.loop(); }
         return;
       } catch (e) {
         if (e.status) return;
@@ -73,7 +76,6 @@ class Work {
     const mine = () => this.job === job && !this.halted;
     let misses = 0;
     try {
-      this.hands.watch(() => void this.act('pause'));
       let send = this.kept ?? { seq: job.seq, ...(this.lost ? { lost: true } : {}) };
       this.lost = false;
       while (mine()) {
@@ -90,9 +92,9 @@ class Work {
         this.kept = null;
         job.seq = r.seq;
         if (!mine()) return;
-        for (const g of r.grants ?? []) this.yes.add(g);
+        this.said.push(...(r.grants ?? []));
         this.onSettings?.(r.settings);
-        if (r.status === 'thinking') { send = { seq: r.seq }; await sleep(1200); continue; }
+        if (r.status === 'thinking') { send = { seq: r.seq }; await this.rest(Math.min(60_000, r.wait ?? 1500), mine); continue; }
         if (!['queued', 'running'].includes(r.status)) {
           if (['paused', 'asking', 'signin'].includes(r.status)) this.set(r.status); else this.end();
           return;
@@ -103,37 +105,42 @@ class Work {
       }
     } catch { /* cut off, or a job that is gone: the next check-in sorts it out */ } finally {
       this.running = false;
-      this.hands.unwatch();
     }
   }
+  /** Groq's free allowance needs a moment; stopping must not. */
+  async rest(ms, mine) { for (const end = Date.now() + ms; mine() && Date.now() < end;) await sleep(300); }
   /** The actions in order. After one fails, the rest are not tried. */
   async carryOut(actions, mine) {
     const results = [];
     let failed = null;
-    this.hands.halt = () => { if (!mine()) throw new Error('The owner stopped or paused this.'); };
-    for (const a of actions) {
-      if (!mine()) failed = 'Not done: the owner paused or stopped this. Take a screenshot before going on.';
+    for (const [i, a] of actions.entries()) {
+      if (!mine()) failed = 'Not done: the owner paused or stopped this. Look again before going on.';
       if (failed) { results.push({ id: a.id, text: failed, error: true }); continue; }
+      const last = i === actions.length - 1;
       try {
         const r = await this.hands.run(a.name, a.input ?? {});
+        if (r.page && last) { await this.hands.page().then((p) => { r.text += `\n${p}`; }, () => undefined); }
+        if (r.sheet && this.files.last) await this.sheet.show(this.files.last);
+        else if (r.page || a.name === 'look') this.sheet.hide();
         if (this.browser.downloading) await Promise.race([this.browser.downloading, sleep(20_000)]);
-        const text = [r.text, this.browser.takeNotes()].filter(Boolean).join('\n');
-        results.push({ id: a.id, ...(text ? { text: text.slice(0, 29_000) } : {}), ...(r.image ? { image: r.image } : {}), ...(r.file ? { file: r.file } : {}) });
+        const text = [this.browser.takeNotes(), r.text].filter(Boolean).join('\n');
+        results.push({ id: a.id, ...(text ? { text: text.slice(0, 19_000) } : {}), ...(r.image ? { image: r.image } : {}), ...(r.file ? { file: r.file } : {}) });
       } catch (e) {
-        results.push({ id: a.id, text: [e.message, this.browser.takeNotes()].filter(Boolean).join('\n').slice(0, 2000), error: true });
+        // What the page looks like now saves asking for it.
+        const now = last && ['press', 'fill', 'key'].includes(a.name) ? await this.hands.page().catch(() => '') : '';
+        results.push({ id: a.id, text: [e.message, this.browser.takeNotes(), now].filter(Boolean).join('\n').slice(0, 19_000), error: true });
         failed = 'Not executed: an earlier action failed.';
       }
     }
     const out = { results };
     if (mine() && !results.some((r) => r.file)) {
-      const last = results.findLast((r) => r.image && actions.find((a) => a.id === r.id)?.name === 'screenshot');
-      const shot = last && results.at(-1) === last ? last.image : await this.sight.shot().catch(() => null);
-      if (shot) out.shot = shot;
-      const p = this.hands.where();
-      if (p) out.pointer = p;
+      const sheet = await this.sheet.shot().catch(() => null);
+      const shot = sheet ?? await this.browser.shot().catch(() => null);
+      if (shot && shot.length < 2_400_000) out.shot = shot;
+      if (shot && !sheet && this.hands.spot) out.pointer = this.hands.spot;
       // Everything together must fit in one request.
       let size = JSON.stringify(out).length;
-      for (const r of results) if (size > 3_800_000 && r.image && r !== last) { size -= r.image.length; delete r.image; r.text = 'This picture was too much to send. Take another.'; }
+      for (const r of results) if (size > 3_800_000 && r.image) { size -= r.image.length; delete r.image; r.text = 'This picture was too much to send. Read it alone.'; }
     }
     return out;
   }

@@ -1,237 +1,137 @@
 'use strict';
-/** Dex's mouse and keyboard. Every press is checked here first: what it would do, and in which app. */
-const { screen, shell, globalShortcut } = require('electron');
-const fs = require('node:fs');
-const path = require('node:path');
+/** Carries out one action at a time. Every press is checked here first: what it would do, and whether the owner said yes to it. */
 const rules = require('./rules');
 
-const nut = require(`@nut-tree-fork/libnut-${process.platform}`);
-const mac = process.platform === 'darwin';
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-/** The mouse library counts real pixels on Windows and Linux, and points on a Mac. */
-const real = (p) => (process.platform === 'win32' ? screen.dipToScreenPoint(p) : mac ? p : { x: p.x * screen.getPrimaryDisplay().scaleFactor, y: p.y * screen.getPrimaryDisplay().scaleFactor });
-const RUDE = { pay: 'Dex never makes payments. Stop there and say so in finish.', send: 'Refused by the laptop: sending needs a fresh yes. Call ask_owner with kind "send" first, then press it again.', delete: 'Refused by the laptop: deleting needs a fresh yes. Call ask_owner with kind "delete" first.', install: 'Refused by the laptop: installing needs a fresh yes. Call ask_owner with kind "install" first.' };
+const PART = 4500;
+const RUDE = {
+  pay: 'Dex never makes payments. Stop there and say so in finish.', install: 'Dex never installs anything. Stop there and say so in finish.',
+  send: 'Refused by the laptop: sending needs a fresh yes. Call ask_owner with kind "send" first, then press it again.', delete: 'Refused by the laptop: deleting needs a fresh yes. Call ask_owner with kind "delete" first.',
+};
 
 class Hands {
-  constructor({ browser, sight, now, allow, onMove }) {
-    Object.assign(this, { browser, sight, now, allow, onMove });
-    this.busy = 0;
-    this.expect = null;
-  }
-  // ---- the owner's own hand on the mouse
-  watch(onOwner) {
-    this.unwatch();
-    this.expect = screen.getCursorScreenPoint();
-    this.timer = setInterval(() => {
-      if (this.busy) return;
-      const p = screen.getCursorScreenPoint();
-      if (Math.hypot(p.x - this.expect.x, p.y - this.expect.y) > 14) onOwner();
-    }, 80);
-  }
-  unwatch() { clearInterval(this.timer); this.timer = null; }
-
-  point(c) {
-    const s = this.sight.size();
-    const d = screen.getPrimaryDisplay().bounds;
-    if (!Array.isArray(c) || c.length !== 2 || !c.every(Number.isFinite) || c[0] < 0 || c[1] < 0 || c[0] > s.width || c[1] > s.height) throw new Error(`Give a coordinate inside the screenshot (${s.width} by ${s.height}).`);
-    return { x: d.x + Math.min(c[0] / s.k, d.width - 1), y: d.y + Math.min(c[1] / s.k, d.height - 1) };
-  }
-  /** Glides there, so the owner can follow it. Stops at once if the owner takes the mouse. */
-  async move(to) {
-    const from = screen.getCursorScreenPoint();
-    this.onMove(to);
-    this.busy++;
-    try {
-      const n = Math.min(14, Math.max(1, Math.round(Math.hypot(to.x - from.x, to.y - from.y) / 40)));
-      for (let i = 1; i <= n; i++) {
-        const t = i / n, e = t * t * (3 - 2 * t);
-        const p = real({ x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e });
-        nut.moveMouse(Math.round(p.x), Math.round(p.y));
-        await sleep(12);
-      }
-      await sleep(70);
-      this.expect = screen.getCursorScreenPoint();
-    } finally { this.busy--; }
-  }
-  async tap(fn) {
-    this.busy++;
-    try { await fn(); await sleep(60); this.expect = screen.getCursorScreenPoint(); } finally { this.busy--; }
-  }
-  /** Where the mouse is, as a part of the screen. */
-  where() {
-    const p = screen.getCursorScreenPoint(), d = screen.getPrimaryDisplay().bounds;
-    const x = (p.x - d.x) / d.width, y = (p.y - d.y) / d.height;
-    return x >= 0 && x <= 1 && y >= 0 && y <= 1 ? { x, y } : null;
-  }
-  frame(w) { return w?.kind === 'dex' ? [...this.browser.wins].find((b) => b.isVisible() && b.isFocused()) ?? this.browser.top() : null; }
-  frameAt(p) { return [...this.browser.wins].filter((b) => { const r = b.getBounds(); return b.isVisible() && p.x >= r.x && p.x < r.x + r.width && p.y >= r.y && p.y < r.y + r.height; }).sort((a, b) => Number(b.isFocused()) - Number(a.isFocused()))[0]; }
+  /** `yes(kind)` gives what the owner said yes to, or null; `allow(kind)` uses it up; `onMove({x, y})` shows where Dex is, as parts of its window. */
+  constructor({ browser, files, yes, allow, onMove }) { Object.assign(this, { browser, files, yes, allow, onMove }); this.spot = null; }
 
   /** Refuses, or uses up the owner's yes. */
-  gate(r) {
-    if (r?.block) throw new Error(r.block);
-    if (!r?.kind) return;
-    if (r.kind === 'pay' || !this.allow(r.kind)) throw new Error(RUDE[r.kind]);
+  async gate(kind, win) {
+    if (!kind) return;
+    const y = kind === 'pay' || kind === 'install' ? null : this.yes(kind);
+    if (!y) throw new Error(RUDE[kind]);
+    if (kind === 'send') {
+      const off = rules.differs(y, await this.browser.words(win));
+      if (off) throw new Error(`Refused by the laptop: ${off}, so this is not what the owner said yes to. Make the page match it, or ask the owner again.`);
+    }
+    this.allow(kind);
   }
-  async mayTouch(p) {
-    if (this.now().settings.other) return this.sight.at(p);
-    const w = await this.sight.at(p);
-    if (!w || w.kind === 'other') throw new Error('That is another app or the desktop, which is switched off for Dex. Use open_site or open_file.');
-    return w;
+  async page(find, part) {
+    const win = this.browser.need();
+    await this.browser.settle(win);
+    if (win.isDestroyed()) return this.browser.top() ? this.page(find, part) : 'That window closed.';
+    const lines = await this.browser.read(win);
+    const url = win.webContents.getURL();
+    const head = `Page: ${win.webContents.getTitle().slice(0, 120)} (${url.split('?')[0].slice(0, 150)})`;
+    let got = lines;
+    if (find) {
+      const want = String(find).toLowerCase().split(/\s+/).filter(Boolean);
+      const hit = lines.map((l, i) => (want.every((w) => l.toLowerCase().includes(w)) ? i : -1)).filter((i) => i >= 0);
+      if (!hit.length) return `${head}\nNothing on the page has "${find}".`;
+      const near = new Set(hit.flatMap((i) => [i - 1, i, i + 1, i + 2]));
+      got = lines.filter((_, i) => near.has(i));
+    }
+    const all = [''];
+    for (const l of got) {
+      const s = l.length > 1500 ? `${l.slice(0, 1500)} ...` : l;
+      if (all.at(-1).length + s.length > PART && all.at(-1)) all.push('');
+      all[all.length - 1] += `${s}\n`;
+    }
+    const n = Math.min(Math.max(1, part || 1), all.length);
+    return `${head}${all.length > 1 ? `, part ${n} of ${all.length}` : ''}\n${all[n - 1].trim() || '(nothing to read here)'}`;
   }
-  /** The window with the keyboard. */
-  async mayType() {
-    const w = (await this.sight.list())[0];
-    const own = this.frame(w);
-    if (!this.now().settings.other && (!w || w.kind === 'other')) throw new Error('The window in front belongs to another app, which is switched off for Dex. Click your own window first.');
-    const seen = own ? await this.browser.look(own) : null;
-    if (seen?.blind) throw new Error('The page is still loading. Take a screenshot and try again.');
-    return { w, focus: own ? seen.focus ?? {} : null };
+  move(win, at) {
+    const [w, h] = win.getContentSize();
+    this.spot = { x: Math.min(1, Math.max(0, at.x / w)), y: Math.min(1, Math.max(0, at.y / h)) };
+    this.onMove?.(this.spot);
   }
 
-  async click(input, button, times) {
-    if (input.coordinate) await this.move(this.point(input.coordinate));
-    const p = screen.getCursorScreenPoint();
-    const w = await this.mayTouch(p);
-    if (w?.kind === 'dex') {
-      const seen = await this.browser.look(this.frameAt(p));
-      if (seen.blind) throw new Error('The page is still loading. Take a screenshot and try again.');
-      if (button === 'left') this.gate({ kind: rules.clickKind(seen.under) });
+  async press(n) {
+    const { win, f } = this.browser.at(n);
+    let t = await this.browser.ask(f, 'aim', n);
+    if (!t || t.error) throw new Error(`There is no [${n}] on the page now. Use look.`);
+    if (t.off) throw new Error(`[${n}] is switched off on the page.`);
+    if (t.press?.file) throw new Error('This is a file chooser. Call attach_file with the path.');
+    const kind = rules.clickKind(t.press);
+    if (t.at) { this.move(win, t.at); await sleep(260); }
+    await this.gate(kind, win);
+    // Once more, right before pressing: the page may have moved something else under it.
+    const again = await this.browser.ask(f, 'aim', n);
+    if (!again || rules.clickKind(again.press) !== kind) throw new Error('The page changed just before pressing, so nothing was pressed. Use look.');
+    t = again;
+    if (this.stop?.()) throw new Error('The owner stopped or paused this.');
+    if (t.at) {
+      const p = { x: t.at.x, y: t.at.y, button: 'left', clickCount: 1 };
+      await this.browser.cdp(win, 'Input.dispatchMouseEvent', { ...p, type: 'mouseMoved', button: 'none' });
+      await this.browser.cdp(win, 'Input.dispatchMouseEvent', { ...p, type: 'mousePressed', buttons: 1 });
+      await this.browser.cdp(win, 'Input.dispatchMouseEvent', { ...p, type: 'mouseReleased' });
+    } else {
+      this.browser.mine++;
+      try { await this.browser.ask(f, 'tap', n); } finally { setTimeout(() => { this.browser.mine--; }, 120); }
     }
-    const mods = (input.text ? rules.parseKey(input.text)?.mods : null) ?? [];
-    await this.tap(async () => {
-      for (const m of mods) nut.keyToggle(m, 'down', []);
-      try {
-        if (times === 2) nut.mouseClick(button, true);
-        else for (let i = 0; i < times; i++) { nut.mouseClick(button, false); if (i < times - 1) await sleep(40); }
-      } finally { for (const m of mods) nut.keyToggle(m, 'up', []); }
-    });
-    await sleep(250);
+    return 'Pressed.';
   }
-  async key(combo, repeat = 1, hold = 0) {
-    for (const one of String(combo ?? '').trim().split(/\s+/)) {
-      const k = rules.parseKey(one);
-      if (!k) throw new Error(`There is no key called ${one}.`);
-      const { w, focus } = await this.mayType();
-      this.gate(rules.keyKind(k, focus, { mac, other: !!this.now().settings.other, ownFile: w?.kind === 'file' }));
-      const name = k.key ?? k.mods[0];
-      const mods = k.key ? k.mods : [];
-      const esc = name === 'escape';
-      if (esc) globalShortcut.unregister('Escape'); // that one is the owner's: "stop"
-      try {
-        await this.tap(async () => {
-          if (hold) { nut.keyToggle(name, 'down', mods); await sleep(hold * 1000); nut.keyToggle(name, 'up', mods); }
-          else for (let i = 0; i < repeat; i++) { nut.keyTap(name, mods); await sleep(30); }
-        });
-        if (esc) await sleep(120);
-      } finally { if (esc) this.onEsc?.(); }
-    }
-    await sleep(120);
+  async fill(n, text, where = 'replace') {
+    const { win, f } = this.browser.at(n);
+    const aim = await this.browser.ask(f, 'aim', n);
+    if (aim?.at) this.move(win, aim.at);
+    const r = await this.browser.ask(f, 'ready', n, text, where);
+    if (!r || r.gone || r.error) throw new Error(`There is no [${n}] on the page now. Use look.`);
+    if (r.secret) throw new Error(rules.SECRET);
+    if (r.not) throw new Error(`[${n}] is not a box to type in. Use press.`);
+    if (r.off) throw new Error(`[${n}] cannot be changed.`);
+    if (r.choices) throw new Error(`Not one of the choices. There are: ${r.choices.join(', ')}.`);
+    if (r.done !== undefined) return `Set to "${r.done}".`;
+    if (!text) { if (!r.empty) await this.keyDown(win, rules.key('backspace')); return 'Emptied.'; }
+    await this.browser.cdp(win, 'Input.insertText', { text });
+    await sleep(150);
+    const c = await this.browser.ask(f, 'check', n, text);
+    if (c && !c.gone && !c.ok) return `Typed, but the box now says "${c.value}".`;
+    return 'Typed.';
   }
-  async type(text) {
-    const s = String(text ?? '');
-    if (!s) throw new Error('There is no text to type.');
-    for (const line of s.split(/(\n|\t)/).filter(Boolean)) {
-      for (const part of line.match(/[\s\S]{1,40}/gu)) {
-        this.halt?.();
-        const { focus } = await this.mayType();
-        this.gate(rules.typeKind(part, focus));
-        await this.tap(async () => { if (part === '\n' || part === '\t') nut.keyTap(part === '\n' ? 'enter' : 'tab', []); else nut.typeString(part); await sleep(20); });
-      }
-    }
-    await sleep(120);
+  async keyDown(win, k) {
+    const p = { key: k.key, code: k.code, windowsVirtualKeyCode: k.vk, nativeVirtualKeyCode: k.vk };
+    await this.browser.cdp(win, 'Input.dispatchKeyEvent', { ...p, type: k.text ? 'keyDown' : 'rawKeyDown', ...(k.text ? { text: k.text } : {}) });
+    await this.browser.cdp(win, 'Input.dispatchKeyEvent', { ...p, type: 'keyUp' });
+  }
+  async key(name) {
+    const k = rules.key(name);
+    if (!k) throw new Error(`There is no key called ${name} here.`);
+    const win = this.browser.need();
+    const f = (await Promise.all(this.browser.frames(win).map((x) => this.browser.ask(x, 'focus')))).filter((x) => x && !x.error).at(-1) ?? null;
+    const r = rules.keyKind(k, f);
+    if (r.block) throw new Error(r.block);
+    await this.gate(r.kind, win);
+    await this.keyDown(win, k);
+    return 'Done.';
   }
 
-  // ---- the folder
-  root() {
-    const { settings, folder } = this.now();
-    if (!settings.files) throw new Error('Files and sheets are switched off for Dex.');
-    fs.mkdirSync(folder, { recursive: true });
-    return fs.realpathSync(folder);
-  }
-  file(rel) {
-    const root = this.root();
-    const full = rules.inside(root, rel);
-    if (!full || !fs.existsSync(full)) throw new Error('There is no such file in the folder. Use list_files.');
-    if (!rules.inside(root, path.relative(root, fs.realpathSync(full)))) throw new Error('That file is outside the folder.');
-    return full;
-  }
-  files() {
-    const root = this.root();
-    const out = [];
-    const walk = (dir, depth) => {
-      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-        if (out.length >= 400 || e.name.startsWith('.') || e.name.startsWith('~$')) continue;
-        const full = path.join(dir, e.name);
-        if (e.isDirectory() && depth < 4) walk(full, depth + 1);
-        else if (e.isFile()) { const s = fs.statSync(full); out.push(`${path.relative(root, full)}  (${Math.max(1, Math.round(s.size / 1024))} KB, ${s.mtime.toISOString().slice(0, 10)})`); }
-      }
-    };
-    walk(root, 0);
-    return out.length ? out.join('\n') : 'The folder is empty.';
-  }
-  async openFile(rel) {
-    const full = this.file(rel);
-    if (this.browser.chooser) { await this.browser.attach(full); return 'Attached to the page.'; }
-    if (!rules.isDoc(full)) throw new Error('Only documents, sheets and pictures can be opened.');
-    if (rules.showInBrowser(full)) { await this.browser.view(full); return 'Open in your own window.'; }
-    await this.sight.before();
-    const bad = await shell.openPath(full);
-    if (bad) throw new Error(`It did not open: ${bad}`);
-    const w = await this.sight.opened(full);
-    await sleep(800);
-    return w ? 'Open.' : 'It is opening, but its window has not shown up yet. Wait a little, then take a screenshot.';
-  }
-  /** One file, for the owner's phone. The answer must stay under what the server takes in one go. */
-  take(rel) {
-    const full = this.file(rel);
-    if (fs.statSync(full).size > 3_000_000) throw new Error('The file is too big to send to the phone.');
-    return { name: path.basename(full), data: fs.readFileSync(full).toString('base64') };
-  }
-
-  /** Carry out one action. Gives { text } and maybe { image } or { file }; throws with the reason when it cannot. */
+  /** Gives { text } and maybe { image } or { file }; throws with the reason when it cannot. */
   async run(name, input) {
-    const CLICKS = { left_click: ['left', 1], right_click: ['right', 1], middle_click: ['middle', 1], double_click: ['left', 2], triple_click: ['left', 3] };
-    if (CLICKS[name]) { await this.click(input, ...CLICKS[name]); return {}; }
     switch (name) {
-      case 'screenshot': return { image: await this.sight.shot() };
-      case 'zoom': return { image: await this.sight.shot(input.region) };
-      case 'mouse_move': await this.move(this.point(input.coordinate)); return {};
-      case 'cursor_position': {
-        const p = screen.getCursorScreenPoint(), d = screen.getPrimaryDisplay().bounds, { k } = this.sight.size();
-        return { text: `X=${Math.round((p.x - d.x) * k)}, Y=${Math.round((p.y - d.y) * k)}` };
+      case 'open_site': return { text: await this.browser.open(String(input.url ?? '')), page: true };
+      case 'look': return { text: await this.page(input.find, input.part) };
+      case 'press': return { text: await this.press(input.n), page: true };
+      case 'fill': return { text: await this.fill(input.n, String(input.text ?? ''), input.where ?? undefined), page: true };
+      case 'key': return { text: await this.key(input.name), page: true };
+      case 'list_files': return { text: this.files.list() };
+      case 'read_file': return this.files.read(input.path, input.sheet, input.part);
+      case 'edit_sheet': return { text: await this.files.edit(input), sheet: true };
+      case 'attach_file': {
+        const full = this.files.find(input.path);
+        if (!this.browser.chooser) throw new Error('No page is asking for a file. Press its attach button first.');
+        await this.browser.attach(full);
+        return { text: 'Attached.', page: true };
       }
-      case 'left_mouse_down': case 'left_mouse_up': {
-        await this.mayTouch(screen.getCursorScreenPoint());
-        await this.tap(() => nut.mouseToggle(name === 'left_mouse_down' ? 'down' : 'up', 'left'));
-        return {};
-      }
-      case 'left_click_drag': {
-        const a = this.point(input.start_coordinate), b = this.point(input.coordinate);
-        await this.mayTouch(a);
-        await this.mayTouch(b);
-        await this.move(a);
-        await this.tap(() => nut.mouseToggle('down', 'left'));
-        try { await this.move(b); } finally { await this.tap(() => nut.mouseToggle('up', 'left')); }
-        return {};
-      }
-      case 'scroll': {
-        if (input.coordinate) await this.move(this.point(input.coordinate));
-        await this.mayTouch(screen.getCursorScreenPoint());
-        const n = Math.min(50, Math.max(1, Math.round(input.scroll_amount ?? 3))) * (process.platform === 'win32' ? 120 : mac ? 40 : 1);
-        const by = { up: [0, n], down: [0, -n], left: [-n, 0], right: [n, 0] }[input.scroll_direction];
-        if (!by) throw new Error('Scroll up, down, left or right.');
-        await this.tap(() => nut.scrollMouse(...by));
-        await sleep(200);
-        return {};
-      }
-      case 'type': await this.type(input.text); return {};
-      case 'key': await this.key(input.text, Math.min(100, Math.max(1, Math.round(input.repeat ?? 1)))); return {};
-      case 'hold_key': await this.key(input.text, 1, Math.min(10, Math.max(0.1, input.duration ?? 1))); return {};
-      case 'wait': await sleep(Math.min(20, Math.max(0, input.duration ?? 1)) * 1000); return {};
-      case 'open_site': return { text: await this.browser.open(String(input.url ?? '')) };
-      case 'list_files': return { text: this.files() };
-      case 'open_file': return { text: await this.openFile(input.path) };
-      case '_file': return { file: this.take(input.path) };
+      case '_file': return { file: this.files.take(input.path) };
       default: throw new Error(`This laptop cannot do ${name}.`);
     }
   }

@@ -32,39 +32,31 @@ test('buttons: what they would do', () => {
   assert.equal(r.clickKind({ label: 'Search', submits: true }), null);
   assert.equal(r.clickKind({ label: 'Sign in', submits: true }), null);
 });
-test('keys: names, and what they would do', () => {
-  assert.deepEqual(r.parseKey('ctrl+shift+Home'), { mods: ['control', 'shift'], key: 'home' });
-  assert.deepEqual(r.parseKey('Return'), { mods: [], key: 'enter' });
-  assert.deepEqual(r.parseKey('ctrl++'), { mods: ['control'], key: '+' });
-  assert.deepEqual(r.parseKey('Page_Down'), { mods: [], key: 'pagedown' });
-  assert.equal(r.parseKey('nonsense'), null);
-  assert.equal(r.parseKey(''), null);
-  const k = (c, f, o) => r.keyKind(r.parseKey(c), f, o);
-  const compose = { rich: true, text: true, mail: true, tag: 'div' };
-  const chat = { rich: true, text: true, tag: 'div' };
-  assert.deepEqual(k('Return', compose), {});
-  assert.equal(k('ctrl+Return', compose).kind, 'send');
-  assert.equal(k('ctrl+Return', null).kind, 'send');
-  assert.equal(k('Return', chat).kind, 'send');
-  assert.deepEqual(k('shift+Return', chat), {});
-  assert.deepEqual(k('Return', { tag: 'input', text: true }), {});
-  assert.equal(k('Return', { tag: 'button', on: { label: 'Send' } }).kind, 'send');
-  assert.equal(k('space', { tag: 'button', on: { label: 'Delete' } }).kind, 'delete');
-  assert.ok(k('a', { secret: true }).block);
-  assert.ok(k('super', null).block);
-  assert.ok(k('super+r', null).block);
-  assert.deepEqual(k('cmd+c', null, { mac: true }), {});
-  assert.ok(k('cmd+space', null, { mac: true }).block);
-  assert.equal(k('Delete', null).kind, 'delete');
-  assert.deepEqual(k('Delete', null, { ownFile: true }), {});
-  assert.deepEqual(k('Delete', chat), {});
-  assert.equal(k('#', { mail: true }).kind, 'delete');
+test('keys: what they would do', () => {
+  const k = (n, f) => r.keyKind(r.key(n), f);
+  assert.equal(r.key('Page_Down').code, 'PageDown');
+  assert.equal(r.key('ArrowUp').code, 'ArrowUp');
+  for (const bad of ['F5', 'ctrl+Enter', 'a', '', null]) assert.equal(r.key(bad), null);
+  const chat = { rich: true, text: true, tag: 'div', host: 'web.whatsapp.com' };
+  assert.equal(k('Enter', chat).kind, 'send');
+  assert.deepEqual(k('Enter', { ...chat, host: 'mail.google.com' }), {});
+  assert.deepEqual(k('Enter', { tag: 'input', text: true, host: 'google.com' }), {});
+  assert.deepEqual(k('Enter', { tag: 'input', text: true, posts: true, search: true, host: 'x.in' }), {});
+  assert.equal(k('Enter', { tag: 'input', text: true, posts: true, host: 'x.in' }).kind, 'send');
+  assert.equal(k('Enter', { tag: 'button', on: { label: 'Send' } }).kind, 'send');
+  assert.equal(k('Space', { tag: 'button', on: { label: 'x', names: ['x', 'Delete'] } }).kind, 'delete');
+  assert.ok(k('Enter', { secret: true, text: true }).block);
+  assert.deepEqual(k('Tab', { secret: true, text: true }), {});
 });
-test('typing: never into a password, and a line break in a chat box sends', () => {
-  assert.ok(r.typeKind('hunter2', { secret: true }).block);
-  assert.equal(r.typeKind('hi\n', { rich: true, text: true }).kind, 'send');
-  assert.deepEqual(r.typeKind('hi\n', { rich: true, text: true, mail: true }), {});
-  assert.deepEqual(r.typeKind('hi\n', null), {});
+test('a yes is only good for what the owner saw', () => {
+  const page = 'To Anil Sharma anil@sharma.in\nSubject Bills\nDear Anil,\n  the sheet is attached.\nThanks';
+  const yes = { kind: 'send', to: 'anil@sharma.in', subject: 'Bills', body: 'Dear Anil, the sheet is attached. Thanks' };
+  assert.equal(r.differs(yes, page), null);
+  assert.match(r.differs({ ...yes, to: 'x@evil.in' }, page), /x@evil.in/);
+  assert.match(r.differs({ ...yes, body: 'Dear Anil, no sheet this time' }, page), /message/);
+  assert.match(r.differs({ ...yes, subject: 'Invoices' }, page), /subject/);
+  assert.ok(r.differs({ kind: 'send' }, page));
+  assert.equal(r.differs({ kind: 'send', to: 'अनिल', body: 'नमस्ते जी' }, 'अनिल\nनमस्ते  जी'), null);
 });
 test('files: only inside the folder, only documents', () => {
   const f = path.resolve('/home/m/Glow Studio');
@@ -72,6 +64,6 @@ test('files: only inside the folder, only documents', () => {
   assert.equal(r.inside(f, 'a/../b.csv'), path.join(f, 'b.csv'));
   for (const bad of ['../x.xlsx', '/etc/passwd', '', '.', '../Glow Studio 2/x']) assert.equal(r.inside(f, bad), null, bad);
   assert.ok(r.isDoc('a.XLSX'));
-  for (const bad of ['a.exe', 'a.xlsx.lnk', 'a', 'a.sh']) assert.ok(!r.isDoc(bad), bad);
+  for (const bad of ['a.exe', 'a.xlsx.lnk', 'a', 'a.sh', 'a.xlsm']) assert.ok(!r.isDoc(bad), bad);
   assert.ok(r.RUNS.test('invoice.pdf.exe'));
 });

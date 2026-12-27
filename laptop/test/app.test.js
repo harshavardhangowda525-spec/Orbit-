@@ -1,0 +1,243 @@
+/**
+ * The real app against a stand-in for Orbit and a practice website.
+ * xvfb-run -a -s "-screen 0 1280x800x24" node --test test/app.test.js   (SHOTS=<folder> keeps pictures)
+ */
+const { test, before, after } = require('node:test');
+const assert = require('node:assert/strict');
+const http = require('node:http');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { _electron } = require('playwright');
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const until = async (fn, what, ms = 15000) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(80)) { const v = await fn(); if (v) return v; } throw new Error(`never happened: ${what}`); };
+
+const sent = [];
+const PAGES = {
+  '/': `<title>Shop desk</title><h1>Orders</h1><a href="/compose">Write a mail</a> <a href="https://evil.test/">Elsewhere</a>
+    <table><tr><th>Bill</th><th>Amount</th></tr><tr><td>Lakme</td><td>4,250</td></tr></table>
+    <a href="/bill.csv" download>Download bill</a> <a href="/bad.exe" download>Get tool</a> <a href="/signin">Bank</a> <a href="/chat">Chat</a> <div hidden>secret words</div><iframe src="/inner" width=300 height=80></iframe>`,
+  '/inner': '<button onclick="this.textContent=\'Inner done\'">Inner</button>',
+  '/compose': `<title>Compose</title><form method=post action="/send"><label for=to>To</label><input id=to name=to><label for=s>Subject</label><input id=s name=subject>
+    <div contenteditable id=b aria-label="Message Body" style="border:1px solid;min-height:60px"></div><input type=hidden name=body><input type=file id=f name=f style="display:none"><button type=button onclick="f.click()">Attach</button><span id=fn></span>
+    <select aria-label="Month"><option>November<option>December</select><button onclick="this.form.body.value=b.innerText">Send</button><button type=button onclick="if(confirm('Discard this draft?'))document.title='gone'">Close</button></form><script>f.onchange=()=>fn.textContent='has '+f.files[0].name</script>`,
+  '/signin': '<title>Bank</title><form method=post action="/in"><label>Customer ID<input name=u></label><label>Password<input type=password name=p></label><button>Sign in</button></form>',
+  '/chat': `<title>Chat</title><div id=log></div><div contenteditable role=textbox aria-label="Type a message" id=c style="border:1px solid;min-height:30px" onkeydown="if(event.key==='Enter'){event.preventDefault();fetch('/chatted',{method:'POST',body:c.innerText});log.textContent+=c.innerText;c.textContent=''}"></div>`,
+};
+/** The practice website. */
+const site = http.createServer(async (q, r) => {
+  let body = ''; for await (const c of q) body += c;
+  if (q.method === 'POST') { sent.push({ to: q.url, body: decodeURIComponent(body.replace(/\+/g, ' ')) }); r.setHeader('content-type', 'text/html'); return r.end('<title>Sent</title><p>Message sent'); }
+  if (q.url === '/bill.csv') { r.setHeader('content-disposition', 'attachment; filename="bill.csv"'); return r.end('Lakme,4250\n'); }
+  if (q.url === '/bad.exe') { r.setHeader('content-disposition', 'attachment; filename="bad.exe"'); return r.end('MZ'); }
+  r.setHeader('content-type', 'text/html; charset=utf-8');
+  r.end(PAGES[q.url] ?? '<p>nothing');
+});
+
+/** Stands in for Orbit's server: hands out the actions the test gives it. */
+const orbit = {
+  job: null, accepted: false, acts: [], bodies: [], script: [], approved: false, gone: false, settings: { email: true, files: true, browser: true, other: false, awake: false, sites: ['shop.test'] },
+};
+const server = http.createServer(async (q, r) => {
+  let body = ''; for await (const c of q) body += c;
+  const b = JSON.parse(body || '{}');
+  const say = (x, s = 200) => { r.statusCode = s; r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(x)); };
+  const j = orbit.job;
+  if (q.url === '/dex/pair/start') { orbit.pair = b; return say({ code: 'KTM482', secret: 'x'.repeat(43), url: 'https://o.test', expiresAt: new Date(Date.now() + 600_000), qrSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2 2"><path d="M0 0h1v1H0zM1 1h1v1H1z"/></svg>' }); }
+  if (q.url === '/dex/pair/poll') return say(orbit.approved ? { status: 'approved', key: 'the-key' } : { status: 'pending' });
+  if (q.headers.authorization !== 'Laptop the-key' || orbit.gone) return say({ error: { code: 'laptop_gone' } }, 401);
+  if (q.url === '/dex/app/state') {
+    orbit.accepted ||= !!b.accept; orbit.folder = b.folder ?? orbit.folder;
+    return say({ name: 'L', business: 'Glow Studio', person: 'Meera', accepted: orbit.accepted, settings: orbit.settings, job: j && orbit.accepted ? { id: j.id, title: 'Test job', status: j.status, seq: j.seq, doing: { t: 'Bill 3 of 3' }, pending: null } : null });
+  }
+  if (q.url === '/dex/app/bye') { orbit.bye = b; return say({ ok: true }); }
+  if (q.url.endsWith('/act')) {
+    orbit.acts.push(b.do);
+    if (j) j.status = { pause: 'paused', resume: 'running', signed_in: 'running', skip_sign_in: 'running', stop: 'stopped' }[b.do];
+    if (b.do === 'stop') orbit.job = null;
+    return say({ ok: true });
+  }
+  if (!j) return say({ status: 'stopped', seq: b.seq, settings: orbit.settings, actions: [], grants: [] });
+  if (b.results) { orbit.bodies.push(b); j.seq++; j.open = null; }
+  const status = () => ({ seq: j.seq, settings: orbit.settings, actions: [], grants: [], status: j.status });
+  if (['paused', 'asking', 'signin'].includes(j.status)) return say(status());
+  if (j.open) return say(j.open);
+  const next = orbit.script.shift();
+  if (!next) { await sleep(50); return say({ ...status(), status: 'thinking', wait: 100 }); }
+  if (next.status) { j.status = next.status; if (next.status === 'done') orbit.job = null; return say(status()); }
+  j.status = 'running';
+  j.open = { ...status(), grants: next.grants ?? [], actions: next.do.map(([name, input], i) => ({ id: `a${j.seq}-${i}`, name, input: input ?? {} })) };
+  say(j.open);
+});
+
+let app, home, docs, folder;
+const start = async () => {
+  app = await _electron.launch({
+    executablePath: require('electron'), args: [path.join(__dirname, '..'), '--no-sandbox', '--host-resolver-rules=MAP shop.test 127.0.0.1:5055, MAP evil.test 127.0.0.1:5055', '--password-store=basic', '--lang=en'],
+    env: { ...process.env, ORBIT_API: 'http://127.0.0.1:5056', ORBIT_HOME: home, XDG_DOCUMENTS_DIR: docs },
+  });
+  if (process.env.LOUD) app.process().stderr.on('data', (d) => process.stderr.write(d));
+};
+const win = (part) => until(() => app.windows().find((w) => w.url().includes(part)), part);
+/** Gives the laptop these actions, and waits for what it reports. */
+async function go(todo, grants) {
+  const n = orbit.bodies.length;
+  orbit.job ??= { id: `job-${Date.now()}`, status: 'queued', seq: 0 };
+  orbit.script.push({ do: todo, grants });
+  const b = await until(() => orbit.bodies[n], JSON.stringify(todo), 40000);
+  return b;
+}
+const text = (b) => b.results.at(-1).text;
+const num = (t, re) => { const l = t.split('\n').find((x) => re.test(x)); assert.ok(l, `${re} in:\n${t}`); const at = [...l.matchAll(/\[(\d+)\] ([^[]*)/g)].find((m) => re.test(m[2])) ?? l.match(/\[(\d+)\]/); return +at[1]; };
+let shots = 0;
+const snap = async (w, name) => { if (process.env.SHOTS) await w.screenshot({ path: path.join(process.env.SHOTS, `${++shots}-${name}.png`) }); };
+const screen = (name) => { if (process.env.SHOTS) require('node:child_process').spawnSync('import', ['-window', 'root', path.join(process.env.SHOTS, `${++shots}-${name}.png`)]); };
+
+before(async () => {
+  home = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-home-'));
+  docs = path.join(home, 'Documents'); fs.mkdirSync(docs);
+  await new Promise((r) => site.listen(5055, '127.0.0.1', r));
+  await new Promise((r) => server.listen(5056, '127.0.0.1', r));
+  await start();
+});
+after(async () => { await app?.close().catch(() => undefined); app?.process().kill('SIGKILL'); site.closeAllConnections(); server.closeAllConnections(); site.close(); server.close(); });
+
+test('pairs, asks on this laptop too, and only then is ready', async () => {
+  const p = await win('panel.html');
+  await until(async () => (await p.textContent('#code')) === 'KTM 482', 'the code');
+  assert.equal(orbit.pair.machine.length, 64);
+  await snap(p, 'pair');
+  orbit.approved = true;
+  await p.waitForSelector('#ask_sub:visible');
+  await until(async () => (await p.textContent('#ask_sub')).startsWith('Meera from Glow Studio'), 'who asks');
+  await snap(p, 'ask');
+  assert.equal(orbit.accepted, false);
+  await p.click('#yes');
+  await until(() => orbit.accepted, 'accepted');
+  await until(async () => (await p.textContent('#state')) === 'Dex is ready', 'ready');
+  await snap(p, 'home');
+  const disk = JSON.parse(fs.readFileSync(path.join(home, 'orbit.json')));
+  folder = disk.folder;
+  assert.equal(path.basename(folder), 'Glow Studio');
+  assert.ok(!JSON.stringify(disk).includes('the-key'));
+});
+
+test('reads a page, and stays on the allowed websites', async () => {
+  const b = await go([['open_site', { url: 'http://shop.test/' }]]);
+  const t = text(b);
+  assert.match(t, /Page: Shop desk/);
+  assert.match(t, /Lakme \| 4,250/);
+  assert.doesNotMatch(t, /secret words/);
+  assert.match(t, /\[\d+\] button "Inner"/);
+  assert.ok(b.shot.startsWith('/9j/'));
+  if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, 'phone.jpg'), Buffer.from(b.shot, 'base64'));
+  screen('working');
+  assert.match(text(await go([['press', { n: num(t, /link "Elsewhere"/) }]])), /evil\.test.*not opened/);
+  assert.match(text(await go([['open_site', { url: 'evil.test' }]])), /not allowed/);
+  const back = text(await go([['look', {}]]));
+  assert.match(back, /Shop desk/);
+  assert.match(text(await go([['press', { n: num(back, /button "Inner"/) }]])), /Inner done/);
+  assert.match(text(await go([['look', { find: 'lakme' }]])), /Lakme/);
+});
+
+test('downloads into the folder, but nothing that runs; reads and changes a sheet', async () => {
+  const t = text(await go([['look', {}]]));
+  assert.match(text(await go([['press', { n: num(t, /Download bill/) }]])), /Downloaded to the folder: bill\.csv/);
+  assert.match(text(await go([['press', { n: num(t, /Get tool/) }]])), /was not downloaded/);
+  assert.match(text(await go([['list_files']])), /bill\.csv/);
+  assert.match(text(await go([['read_file', { path: 'bill.csv' }]])), /A: Lakme \| B: 4250/);
+  const b = await go([['edit_sheet', { path: 'Bills.xlsx', rows: [['Supplier', 'Amount'], ['Lakme', '4,250'], ['Sharma Beauty Supplies', '5,900']] }]]);
+  assert.match(text(b), /row 3 added/);
+  if (process.env.SHOTS) fs.writeFileSync(path.join(process.env.SHOTS, 'phone-sheet.jpg'), Buffer.from(b.shot, 'base64'));
+  screen('sheet');
+  assert.ok((await go([['_file', { path: 'Bills.xlsx' }]])).results[0].file.data.length > 1000);
+});
+
+test('a photo and a scan become pictures', async () => {
+  fs.copyFileSync(path.join(__dirname, '..', 'build', 'icon.png'), path.join(folder, 'photo.png'));
+  assert.ok((await go([['read_file', { path: 'photo.png' }]])).results[0].image.startsWith('/9j/'));
+});
+
+test('writes a mail; sending waits for a yes, and for exactly what was shown', async () => {
+  let t = text(await go([['open_site', { url: 'http://shop.test/compose' }]]));
+  t = text(await go([['fill', { n: num(t, /box "To"/), text: 'anil@sharma.in' }], ['fill', { n: num(t, /box "Subject"/), text: 'Bills' }], ['fill', { n: num(t, /Message Body/), text: 'Dear Anil,\nthe sheet is attached.' }], ['fill', { n: num(t, /list "Month"/), text: 'december' }]]));
+  assert.match(t, /box "To" = "anil@sharma\.in"/);
+  assert.match(t, /Message Body" = "Dear Anil, the sheet is attached\."/);
+  assert.match(t, /list "Month" = "December"/);
+  assert.match(text(await go([['press', { n: num(t, /button "Attach"/) }]])), /asking for a file/);
+  assert.match(text(await go([['attach_file', { path: 'Bills.xlsx' }]])), /has Bills\.xlsx/);
+  // "Discard?" is answered No without a yes.
+  assert.match(text(await go([['press', { n: num(t, /button "Close"/) }]])), /answered Cancel/);
+  const send = [['press', { n: num(t, /button "Send"/) }]];
+  assert.match(text(await go(send)), /needs a fresh yes/);
+  const yes = { kind: 'send', to: 'anil@sharma.in', subject: 'Bills', body: 'Dear Anil, the sheet is attached.' };
+  assert.match(text(await go(send, [{ ...yes, body: 'Something else' }])), /not what the owner said yes to/);
+  assert.equal(sent.length, 0);
+  assert.match(text(await go(send, [yes])), /Message sent/);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].body, /anil@sharma\.in/);
+});
+
+test('Enter in a chat is a send', async () => {
+  let t = text(await go([['open_site', { url: 'http://shop.test/chat' }]]));
+  t = text(await go([['fill', { n: num(t, /Type a message/), text: 'Hello' }], ['key', { name: 'Enter' }]]));
+  assert.match(t, /needs a fresh yes/);
+  await go([['key', { name: 'Enter' }]], [{ kind: 'send', to: '', body: 'Hello' }]);
+  await until(() => sent.some((s) => s.body === 'Hello'), 'the chat message');
+});
+
+test('never types a password; the owner signs in unseen, then Dex goes on', async () => {
+  const t = text(await go([['open_site', { url: 'http://shop.test/signin' }]]));
+  assert.match(t, /box "Password" \(password\) = "\(private\)"/);
+  assert.match(text(await go([['fill', { n: num(t, /Password/), text: 'hunter2' }]])), /never types those/);
+  orbit.script.push({ status: 'signin' });
+  const c = await win('card.html');
+  await until(async () => (await c.textContent('#h')) === 'Your turn: please sign in', 'the sign-in card');
+  await sleep(400);
+  await snap(c, 'signin');
+  screen('signin');
+  const n = orbit.bodies.length;
+  const w = await win('shop.test/signin');
+  await w.click('input[name=u]'); // the owner's hand here is no "pause"
+  await sleep(300);
+  assert.deepEqual(orbit.acts, []);
+  assert.equal(orbit.bodies.length, n);
+  await c.click('[data-do=signed_in]');
+  await until(() => orbit.acts.includes('signed_in'), 'signed in');
+  await go([['look', {}]]);
+});
+
+test("the owner's click in Dex's window pauses; carry on and stop work", async () => {
+  orbit.acts.length = 0;
+  const w = await win('shop.test/signin');
+  await sleep(300);
+  await w.click('input[name=u]');
+  await until(() => orbit.acts.includes('pause'), 'pause');
+  const c = await win('card.html');
+  await until(async () => (await c.textContent('#h')) === 'You took over', 'the card');
+  await sleep(300);
+  await snap(c, 'paused');
+  screen('paused');
+  await c.click('[data-do=resume]');
+  await until(() => orbit.acts.includes('resume'), 'resume');
+  assert.match(text(await go([['look', {}]])), /Bank/);
+  await w.click('input[name=u]');
+  const c2 = await until(() => app.windows().find((x) => x.url().includes('card.html') && !x.isClosed()), 'card');
+  await c2.click('[data-do=stop]');
+  await until(() => orbit.acts.includes('stop'), 'stop');
+  await until(() => !app.windows().some((x) => x.url().includes('shop.test')), "Dex's window closes");
+});
+
+test('remembers after a restart; disconnecting forgets everything', async () => {
+  await app.close();
+  await start();
+  const p = await win('panel.html');
+  await until(async () => (await p.textContent('#state')) === 'Dex is ready', 'ready again');
+  orbit.approved = false;
+  orbit.gone = true;
+  orbit.job = { id: 'x', status: 'queued', seq: 0 };
+  await until(async () => (await p.textContent('#code')) === 'KTM 482' && (await p.isVisible('#code')), 'pairing again', 20000);
+  assert.match(await p.textContent('#only'), /not connected any more/);
+  assert.ok(!JSON.parse(fs.readFileSync(path.join(home, 'orbit.json'))).key);
+});

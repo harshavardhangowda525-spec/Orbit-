@@ -1,7 +1,8 @@
 import { logger } from '../logger';
 import { AiUnavailableError, type AiBlock, type AiMessage, type AiProvider, type AiRequest, type AiResponse, type AiTool, type VisionRequest, type VisionResponse } from './provider';
 
-const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+/** GROQ_BASE_URL is only for tests. */
+export const groqUrl = (path: string) => `${process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1'}${path}`;
 export const GROQ_DEFAULT_MODEL = 'openai/gpt-oss-120b';
 
 /** Groq's model: GROQ_MODEL, else AI_MODEL unless that names a Claude model, else the default. */
@@ -131,7 +132,7 @@ export class GroqProvider implements AiProvider {
     }
     let res: Response;
     try {
-      res = await fetch(GROQ_URL, {
+      res = await fetch(groqUrl('/chat/completions'), {
         method: 'POST',
         headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
         body: JSON.stringify(body),
@@ -209,11 +210,11 @@ export async function groqSee(req: VisionRequest): Promise<VisionResponse> {
     let res: Response;
     let data: any;
     try {
-      res = await fetch(GROQ_URL, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: body(true), signal: AbortSignal.timeout(60_000) });
+      res = await fetch(groqUrl('/chat/completions'), { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: body(true), signal: AbortSignal.timeout(60_000) });
       data = await res.json().catch(() => ({}));
       // Some models refuse JSON mode together with images: ask again without it (the prompt still asks for JSON).
       if (!res.ok && /response_format|json/i.test(data?.error?.message ?? '')) {
-        res = await fetch(GROQ_URL, { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: body(false), signal: AbortSignal.timeout(60_000) });
+        res = await fetch(groqUrl('/chat/completions'), { method: 'POST', headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' }, body: body(false), signal: AbortSignal.timeout(60_000) });
         data = await res.json().catch(() => ({}));
       }
     } catch (e) {
@@ -241,7 +242,7 @@ export async function groqSee(req: VisionRequest): Promise<VisionResponse> {
 
 async function listModels(key: string): Promise<string[]> {
   try {
-    const res = await fetch('https://api.groq.com/openai/v1/models', { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
+    const res = await fetch(groqUrl('/models'), { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(15_000) });
     const d: any = await res.json().catch(() => ({}));
     if (!res.ok) return [];
     return (d.data ?? []).filter((m: any) => m.active !== false).map((m: any) => String(m.id));

@@ -4,7 +4,7 @@ const $ = (id) => document.getElementById(id);
 const put = (id, s) => { const e = $(id); if (e) e.textContent = s ?? ''; };
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 window.orbit.on((s) => {
-  if (s.at) { const c = $('cur'); if (c) { c.hidden = false; c.style.transform = `translate(${s.at.x - 4}px, ${s.at.y - 3}px)`; } return; }
+  if (s.at) { const c = $('cur'); if (c) { c.hidden = false; c.style.transform = `translate(${s.at.x * innerWidth - 4}px, ${s.at.y * innerHeight - 3}px)`; } return; }
   const t = s.text;
   document.documentElement.lang = s.lang;
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t];
@@ -14,11 +14,9 @@ window.orbit.on((s) => {
     $('qr').innerHTML = '';
     if (s.qr) { const i = new Image(250, 250); i.alt = ''; i.src = `data:image/svg+xml;utf8,${encodeURIComponent(s.qr)}`; $('qr').append(i); }
     put('code', s.code ? `${s.code.slice(0, 3)} ${s.code.slice(3)}` : '');
-    put('only', s.offline ? t.offline : t.only);
+    put('only', s.offline ? t.offline : s.why ? t[s.why] : t.only);
     put('ask_sub', fill(t.ask_sub, s));
     put('folder', s.folder); put('folder2', s.folder);
-    $('see').hidden = !s.needs?.see; $('touch').hidden = !s.needs?.touch;
-    $('yes').disabled = !!(s.needs?.see || s.needs?.touch);
     put('state', s.job ? (s.job.status === 'paused' ? t.paused : ['asking', 'signin'].includes(s.job.status) ? t.waiting : t.working) : t.ready);
     put('state_sub', s.offline ? t.offline : s.job ? s.job.title : t.ready_sub);
     $('jobstop').hidden = !s.job; $('sure').hidden = !s.sure; $('cut').hidden = !!s.sure;
@@ -27,6 +25,12 @@ window.orbit.on((s) => {
     put('h', s.view === 'signin' ? t.sign : s.hand ? t.moved_hand : t.moved);
     put('p', s.view === 'signin' ? t.sign_sub : s.job?.doing?.t ? fill(t.moved_sub, { doing: s.job.doing.t }) : t.moved_plain);
     document.fonts.ready.then(() => window.orbit.size(Math.ceil(document.querySelector('.card').getBoundingClientRect().height) + 48));
+  }
+  if ($('grid')) {
+    put('name', s.sheet.name);
+    const g = $('grid');
+    g.replaceChildren(...s.sheet.rows.map((r) => { const tr = document.createElement('tr'); if (r.on) tr.className = 'on'; for (let i = 0; i < s.sheet.cols; i++) { const td = document.createElement('td'); td.textContent = r.cells[i] ?? ''; tr.append(td); } return tr; }));
+    g.querySelector('tr.on:last-of-type, tr.on')?.scrollIntoView({ block: 'center' });
   }
   if ($('pill')) put('pill', s.job?.status === 'asking' ? t.esc_wait : t.esc);
 });

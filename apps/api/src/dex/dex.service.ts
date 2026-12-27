@@ -11,7 +11,7 @@ import { logger } from '../logger';
 import { runtime } from '../config';
 import type { AuthUser, Tenant } from '../auth/types';
 import { AiUnavailableError } from '../ai/provider';
-import { check, dexPrompt, dexReady, forLaptop, think, type Finish, type Message, type Steps, type Use } from './brain';
+import { Busy, check, dexPrompt, dexReady, forLaptop, readPicture, think, type Finish, type Message, type Steps, type Use } from './brain';
 import { DexBilling } from './dex.billing';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
@@ -27,12 +27,14 @@ const LANG: Record<string, string> = { en: 'English', hi: 'Hindi', kn: 'Kannada'
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 const same = (a: string, b: string) => a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b));
-const settingsOf = (raw: any): DexSettings => ({ ...DEX_DEFAULTS, ...(raw ?? {}) });
+const settingsOf = (raw: any): DexSettings => ({ ...DEX_DEFAULTS, ...(raw ?? {}), other: false });
 
 export interface Laptop { id: string; businessId: string }
 export interface Result { id: string; text?: string; image?: string; error?: boolean; file?: { name: string; data: string } }
+/** One yes. The laptop checks that the page still shows what the owner said yes to. */
+interface Grant { kind: string; to?: string; subject?: string; body?: string }
 interface Turn { uses: Use[]; results: Record<string, any>; cut?: boolean; file?: boolean }
-interface Batch { actions: { id: string; name: string; input: any }[]; grants: string[] }
+interface Batch { actions: { id: string; name: string; input: any }[]; grants: Grant[] }
 export interface StepBody { seq: number; results?: Result[]; shot?: string; pointer?: { x: number; y: number }; lost?: boolean }
 
 const text = (t: string) => [{ type: 'text', text: t }];
@@ -152,7 +154,7 @@ export class DexService implements OnModuleInit {
       await this.say(tx, j.id, false, { key: 'dex.m.waiting' });
     } else if (what === 'pause' && ['queued', 'running'].includes(j.status)) await tx.q(`UPDATE dex_jobs SET status = 'paused', updated_at = now() WHERE id = $1`, [j.id]);
     else if (what === 'resume' && j.status === 'paused')
-      await tx.q(`UPDATE dex_jobs SET status = 'running', updated_at = now(), nudge = concat_ws(E'\\n', nudge, 'The owner used the laptop for a while. Take a screenshot before going on.') WHERE id = $1`, [j.id]);
+      await tx.q(`UPDATE dex_jobs SET status = 'running', updated_at = now(), nudge = concat_ws(E'\\n', nudge, 'The owner used the laptop for a while. Look at the page again before going on.') WHERE id = $1`, [j.id]);
     liveToBusiness(tx, { type: 'dex.changed' });
   }
 
@@ -178,7 +180,7 @@ export class DexService implements OnModuleInit {
       reply = `The owner said yes. ${site} is allowed now.`;
     }
     turn.results[p.id] = { content: text(reply) };
-    const grant = ok && ['send', 'delete', 'install'].includes(p.kind) ? { grant: p.kind } : null;
+    const grant = ok && ['send', 'delete', 'install'].includes(p.kind) ? { grant: { kind: p.kind, to: p.to, subject: p.subject, body: p.body } } : null;
     await tx.q(`UPDATE dex_jobs SET status = 'running', turn = $2, pending = $3, updated_at = now() WHERE id = $1`, [j.id, JSON.stringify(turn), grant && JSON.stringify(grant)]);
   }
 
@@ -195,7 +197,7 @@ export class DexService implements OnModuleInit {
   settings(t: Tenant, u: AuthUser, patch: Partial<DexSettings>) {
     return this.db.withTenant(t.businessId, async (tx) => {
       const l = await this.mustBeMine(tx, t, u);
-      const next = { ...settingsOf(l.settings), ...patch };
+      const next = { ...settingsOf(l.settings), ...patch, other: false }; // other apps need a model that can see the screen
       if (patch.sites) {
         next.sites = [...new Set(patch.sites.map((s) => {
           const d = dexDomain(s);
@@ -382,7 +384,7 @@ export class DexService implements OnModuleInit {
       if (what === 'signed_in' || what === 'skip_sign_in') {
         if (j.status !== 'signin') return { ok: true };
         const turn = j.turn as Turn;
-        turn.results[j.pending.id] = { content: text(what === 'signed_in' ? 'The owner says they are signed in. Take a screenshot to see.' : 'The owner skipped signing in. Do what you can without it, or finish and say what is missing.') };
+        turn.results[j.pending.id] = { content: text(what === 'signed_in' ? 'The owner says they are signed in. Look at the page to see.' : 'The owner skipped signing in. Do what you can without it, or finish and say what is missing.') };
         await tx.q(`UPDATE dex_jobs SET status = 'running', pending = NULL, turn = $2, updated_at = now() WHERE id = $1`, [j.id, JSON.stringify(turn)]);
         liveToBusiness(tx, { type: 'dex.changed' });
       } else await this.actIn(tx, j, what);
@@ -399,18 +401,37 @@ export class DexService implements OnModuleInit {
       if ('reply' in next) return next.reply;
       let a;
       try {
+        await this.readPictures(lap, jobId, next.messages);
         a = await this.think(next.system, next.messages);
       } catch (e) {
+        // The free allowance comes back by itself, usually within a minute: the laptop asks again then.
+        if (e instanceof Busy && !(e.day && e.ms > 5 * 60_000)) {
+          const wait = Math.min(Math.ceil(e.ms), 60_000);
+          await this.db.withTenant(lap.businessId, (tx) => tx.q(`UPDATE dex_jobs SET busy_until = now() + $2 * interval '1 millisecond', updated_at = now() WHERE id = $1`, [jobId, wait]));
+          return { status: 'thinking', seq: b.seq, actions: [], grants: [], wait };
+        }
         logger.error(`Dex job ${jobId}: ${(e as Error).message}`, undefined, 'Dex');
         await this.db.withTenant(lap.businessId, async (tx) => {
           const j = await tx.one(`SELECT status FROM dex_jobs WHERE id = $1 FOR UPDATE`, [jobId]);
-          if (j && dexIsLive(j.status)) await this.end(tx, jobId, 'failed', { key: e instanceof AiUnavailableError ? 'dex.m.no_brain' : 'dex.m.failed' });
+          if (j && dexIsLive(j.status)) await this.end(tx, jobId, 'failed', { key: e instanceof Busy ? 'dex.m.day_full' : e instanceof AiUnavailableError ? 'dex.m.no_brain' : 'dex.m.failed' });
         });
         return { status: 'failed', seq: b.seq, actions: [], grants: [] };
       }
       await this.heard(lap, jobId, a);
     }
     return { status: 'thinking', seq: b.seq, actions: [], grants: [] };
+  }
+
+  /** Photos from the folder become words before Dex thinks, and stay words. */
+  private async readPictures(lap: Laptop, jobId: string, messages: Message[]) {
+    const last = messages.at(-1)!;
+    let any = false;
+    for (const r of last.content) for (const [i, c] of (Array.isArray(r.content) ? r.content : []).entries()) {
+      if (c.type !== 'image') continue;
+      r.content[i] = { type: 'text', text: await readPicture(c.source.data).catch((e) => { logger.warn(`Dex picture: ${e.message}`, 'Dex'); return 'The picture could not be read. Tell the owner.'; }) };
+      any = true;
+    }
+    if (any) await this.db.withTenant(lap.businessId, (tx) => tx.q(`UPDATE dex_turns SET content = $2 WHERE job_id = $1 AND n = (SELECT max(n) FROM dex_turns WHERE job_id = $1)`, [jobId, JSON.stringify(last.content)]));
   }
 
   private advance(lap: Laptop, jobId: string, b: StepBody | null): Promise<{ reply: any } | { system: string; messages: Message[] }> {
@@ -442,7 +463,7 @@ export class DexService implements OnModuleInit {
             const img = jpeg(r?.image);
             turn.results[act.id] = r
               ? { content: [...(r.text ? text(r.text.slice(0, 20_000)) : []), ...(img ? [{ type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: img } }] : r.text ? [] : text('Done.'))], ...(r.error ? { is_error: true } : {}) }
-              : { content: text('The laptop app was restarted, so this may or may not have happened. Take a screenshot and check before doing it again.'), is_error: true };
+              : { content: text('The laptop app was restarted, so this may or may not have happened. Check before doing it again.'), is_error: true };
           }
           j.batch = null;
           j.seq++;
@@ -468,7 +489,7 @@ export class DexService implements OnModuleInit {
         const c = check(u);
         if (!c.ok) { put(c.error, true); failed = true; continue; }
         if (forLaptop(u)) {
-          if (failed) put('Not executed: an earlier computer action in this turn failed.', true);
+          if (failed) put('Not executed: an earlier action in this turn failed.', true);
           else send.push(u);
           continue;
         }
@@ -480,7 +501,7 @@ export class DexService implements OnModuleInit {
           put('Shown to the owner.');
           continue;
         }
-        if (failed) { put('Not done: something before this failed. Take a screenshot first.', true); continue; }
+        if (failed) { put('Not done: something before this failed. Look again first.', true); continue; }
         if (u.name === 'finish') {
           const f = c.input as Finish;
           if (f.file && settings.files && !turn!.file) {
@@ -512,20 +533,22 @@ export class DexService implements OnModuleInit {
         return say('failed');
       }
       const extra = [j.nudge, j.cost > MAX_USD || j.actions > MAX_ACTIONS ? 'This job has reached its limit. Do not start anything new: call finish now and say what is done and what is left.' : null].filter(Boolean).join('\n');
-      let n = (await tx.one(`SELECT COALESCE(max(n), 0)::int AS n FROM dex_turns WHERE job_id = $1`, [j.id]))!.n;
+      const was = await tx.one(`SELECT n, role FROM dex_turns WHERE job_id = $1 ORDER BY n DESC LIMIT 1`, [j.id]);
+      let n: number = was?.n ?? 0;
       let system = j.system as string | null;
-      let content: any[];
-      if (!turn) {
+      let content: any[] | null;
+      if (was?.role === 'user' && !turn?.uses.length) content = null; // Dex was asked this and never answered: ask again
+      else if (!turn) {
         const p = localParts(new Date(), l.timezone);
         system = dexPrompt({ business: l.business, person: l.person || 'the owner', language: LANG[l.default_language] ?? 'English', os: l.os, folder: l.folder, today: `${weekdayOf(p.date)} ${p.date}`, settings });
         const before = await tx.q(`SELECT mine, body FROM dex_messages WHERE job_id <> $1 AND body ? 'text' AND created_at > now() - interval '1 day' ORDER BY created_at DESC LIMIT 6`, [j.id]);
         content = text(`${before.length ? `Earlier messages, only for context:\n${before.reverse().map((m) => `${m.mine ? 'Owner' : 'Dex'}: ${m.body.text}`).join('\n')}\n\nThe job now:\n` : ''}${j.ask}`);
       } else {
-        content = turn.uses.map((u) => ({ type: 'tool_result', tool_use_id: u.id, ...(u.toolset_name ? { toolset_name: u.toolset_name } : {}), ...turn.results[u.id] }));
-        if (extra || !content.length) content.push(...text(extra || 'Go on.'));
+        content = turn.uses.map((u) => ({ type: 'tool_result', tool_use_id: u.id, ...turn.results[u.id] }));
+        if (extra || !content.length) content.push(...text(extra || 'Use a tool to go on, or call finish if the job is over.'));
       }
-      await tx.q(`INSERT INTO dex_turns (job_id, n, role, content) VALUES ($1, $2, 'user', $3)`, [j.id, ++n, JSON.stringify(content)]);
-      await tx.q(`UPDATE dex_jobs SET system = $2, nudge = NULL, turn = '{"uses":[],"results":{}}', busy_until = now() + $3 * interval '1 millisecond', updated_at = now() WHERE id = $1`, [j.id, system, THINK_MS]);
+      if (content) await tx.q(`INSERT INTO dex_turns (job_id, n, role, content) VALUES ($1, $2, 'user', $3)`, [j.id, ++n, JSON.stringify(content)]);
+      await tx.q(`UPDATE dex_jobs SET system = $2, nudge = ${content ? 'NULL' : 'nudge'}, turn = '{"uses":[],"results":{}}', busy_until = now() + $3 * interval '1 millisecond', updated_at = now() WHERE id = $1`, [j.id, system, THINK_MS]);
       const messages = await tx.q(`SELECT role, content FROM dex_turns WHERE job_id = $1 ORDER BY n`, [j.id]);
       return { system: system!, messages: messages as Message[] };
     });
@@ -553,10 +576,13 @@ export class DexService implements OnModuleInit {
       if (a.stop === 'refusal') return this.end(tx, jobId, 'failed', { key: 'dex.m.refused' });
       const uses = a.content.filter((x) => x.type === 'tool_use') as Use[];
       const words = a.content.filter((x) => x.type === 'text').map((x) => x.text).join('\n').trim();
-      if (!uses.length && a.stop !== 'max_tokens') return words ? this.finished(tx, j, { reply: words.slice(0, 1500) }) : this.end(tx, jobId, 'failed', { key: 'dex.m.failed' });
+      // Said something without doing anything: in the middle of a job that is mostly thinking aloud, so it is asked once more.
+      const before = uses.length ? null : await tx.one(`SELECT content FROM dex_turns WHERE job_id = $1 AND role = 'assistant' ORDER BY n DESC LIMIT 1`, [jobId]);
+      const aloud = !!words && !!before && before.content.some((x: any) => x.type === 'tool_use');
+      if (!uses.length && !aloud && a.stop !== 'max_tokens') return words ? this.finished(tx, j, { reply: words.slice(0, 1500) }) : this.end(tx, jobId, 'failed', { key: 'dex.m.failed' });
       if (!a.content.length) return this.end(tx, jobId, 'failed', { key: 'dex.m.failed' });
       await tx.q(`INSERT INTO dex_turns (job_id, n, role, content) SELECT $1, max(n) + 1, 'assistant', $2 FROM dex_turns WHERE job_id = $1`, [jobId, JSON.stringify(a.content)]);
-      const turn: Turn = { uses: uses.map((u) => ({ type: 'tool_use', id: u.id, name: u.name, input: u.input, ...(u.toolset_name ? { toolset_name: u.toolset_name } : {}) })), results: {}, ...(a.stop === 'max_tokens' ? { cut: true } : {}) };
+      const turn: Turn = { uses: uses.map((u) => ({ type: 'tool_use', id: u.id, name: u.name, input: u.input })), results: {}, ...(a.stop === 'max_tokens' ? { cut: true } : {}) };
       await tx.q(`UPDATE dex_jobs SET turn = $2 WHERE id = $1`, [jobId, JSON.stringify(turn)]);
     });
   }
