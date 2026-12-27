@@ -252,6 +252,8 @@ test('the next job goes on from what the last one left open', async () => {
   assert.match(again, /late@sharma\.in/);
   assert.match(text(await go([['press', { n: num(again, /button "Send"/) }]], [{ kind: 'send', to: 'late@sharma.in', body: 'A draft.' }])), /Message sent/);
   assert.match(sent.at(-1).body, /late@sharma/);
+  orbit.script.push({ status: 'done' });
+  await until(() => !orbit.job, 'done');
 });
 
 test('remembers after a restart; disconnecting forgets everything', async () => {
