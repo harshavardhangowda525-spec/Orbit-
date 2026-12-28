@@ -1,0 +1,13 @@
+{
+  "name": "orbit-cloud",
+  "private": true,
+  "description": "Orbit on Cloudflare: the API and the web app, each a Worker",
+  "scripts": {
+    "build": "cd .. && npm run build:shared && npm run build -w @orbit/api && cd apps/web && NEXT_PUBLIC_LAPTOP_APP=1 opennextjs-cloudflare build && wrangler deploy --dry-run --outdir dist --minify && cd ../../cloud/api && wrangler deploy --dry-run --outdir dist --minify && cd .. && node pack.mjs",
+    "api:dev": "cd api && wrangler dev --port 4000 --test-scheduled"
+  },
+  "devDependencies": {
+    "@opennextjs/cloudflare": "^1.21.2",
+    "wrangler": "^4.177.0"
+  }
+}

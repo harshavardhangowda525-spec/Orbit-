@@ -3,7 +3,7 @@
 set -euo pipefail
 NEW=$(node -p "require('./package.json').version")
 grep -q "version: $NEW" dist/latest.yml
-echo "127.0.0.1 orbit-ai-os-api.vercel.app" >> /c/Windows/System32/drivers/etc/hosts # the real Orbit is left alone
+echo "127.0.0.1 orbit-api.infinitywebandapps.workers.dev" >> /c/Windows/System32/drivers/etc/hosts # the real Orbit is left alone
 npx electron-builder --win --x64 --publish never -c.extraMetadata.version=0.9.0 -c.directories.output=dist-old -c.publish.provider=generic -c.publish.url=http://127.0.0.1:5058/
 node -e "
 const fs=require('fs'),h=require('http');

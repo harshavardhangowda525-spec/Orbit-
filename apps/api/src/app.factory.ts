@@ -2,7 +2,7 @@ import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { json } from 'express';
 import { AppModule } from './app.module';
-import { config, onVercel } from './config';
+import { config, sleepyHost } from './config';
 import { logger } from './logger';
 import { AllExceptionsFilter } from './common/exception.filter';
 import { keepAwake } from './common/keep-awake';
@@ -12,7 +12,7 @@ export function configureApp(app: NestExpressApplication) {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(requestContextMiddleware);
-  if (onVercel) app.use(keepAwake(app));
+  if (sleepyHost) app.use(keepAwake(app));
   app.useGlobalFilters(new AllExceptionsFilter());
   app.enableCors({ origin: config.webOrigins, allowedHeaders: ['authorization', 'content-type', 'x-business-id', 'x-request-id', 'x-visitor-token', 'x-admin-session'], exposedHeaders: ['content-disposition'] });
   // Dex's laptop sends pictures of the screen.

@@ -1,0 +1,39 @@
+{
+  "name": "orbit-api",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  // Live screens, jobs and database connections need one lasting server: a Durable Object.
+  "durable_objects": { "bindings": [{ "name": "SERVER", "class_name": "OrbitServer" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OrbitServer"] }],
+  "triggers": { "crons": ["*/15 * * * *"] },
+  "define": { "__dirname": "\"/\"" },
+  "alias": {
+    "ws": "./shims/ws.mjs",
+    "bullmq": "./shims/none.cjs",
+    "ioredis": "./shims/none.cjs",
+    "@nestjs/microservices": "./shims/none.cjs",
+    "@nestjs/microservices/microservices-module": "./shims/none.cjs",
+    "@nestjs/websockets/socket-module": "./shims/none.cjs",
+    "class-validator": "./shims/none.cjs",
+    "class-transformer": "./shims/none.cjs"
+  },
+  "observability": { "enabled": true },
+  // Keys are kept in the dashboard (Settings, Variables and secrets), never here.
+  "vars": {
+    "ORBIT_HOST": "cloudflare",
+    "NODE_ENV": "production",
+    "DATABASE_SSL": "require",
+    "AUTH_PROVIDER": "workos",
+    "WORKOS_CLIENT_ID": "client_01MARH47RA3RW0NWWK7XHMXCFF",
+    "AI_PROVIDER": "groq",
+    "META_APP_ID": "1166328999315189",
+    "ORBIT_BILLING_MODE": "test",
+    "DEX_CLAUDE_FOR": "02288c31-c613-4fb3-8bee-93161392b78f",
+    "WEB_ORIGIN": "https://orbit.infinitywebandapps.workers.dev",
+    "WEB_BASE_URL": "https://orbit.infinitywebandapps.workers.dev",
+    "PUBLIC_BASE_URL": "https://orbit.infinitywebandapps.workers.dev",
+    "API_PUBLIC_URL": "https://orbit-api.infinitywebandapps.workers.dev",
+    "GOOGLE_REDIRECT_URI": "https://orbit-api.infinitywebandapps.workers.dev/powers/oauth/callback"
+  }
+}

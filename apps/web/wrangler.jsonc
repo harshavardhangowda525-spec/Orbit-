@@ -1,0 +1,17 @@
+{
+  "name": "orbit",
+  "main": "cloudflare.mjs",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "durable_objects": { "bindings": [{ "name": "PAGES", "class_name": "OrbitWeb" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OrbitWeb"] }],
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "orbit" }],
+  "observability": { "enabled": true },
+  "vars": {
+    "ORBIT_SURFACE": "app",
+    "NEXT_PUBLIC_LAPTOP_APP": "1",
+    "ORBIT_API_URL": "https://orbit-api.infinitywebandapps.workers.dev",
+    "API_INTERNAL_URL": "https://orbit-api.infinitywebandapps.workers.dev"
+  }
+}

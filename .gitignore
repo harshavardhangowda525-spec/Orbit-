@@ -13,3 +13,7 @@ next-env.d.ts
 dump.rdb
 .sandbox-ca.crt
 __pycache__/
+.open-next/
+.wrangler/
+.dev.vars
+cloud/out/

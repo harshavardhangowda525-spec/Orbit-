@@ -27,8 +27,10 @@ function req(name: string, fallback?: string): string {
   return v;
 }
 
-/** Vercel only names itself to the running server when the project allows it, so ORBIT_HOST=vercel says it outright. */
-export const onVercel = !!process.env.VERCEL || process.env.ORBIT_HOST === 'vercel';
+/** Cloudflare: one server that sleeps when nobody uses it (cloud/api). */
+const onCloudflare = process.env.ORBIT_HOST === 'cloudflare';
+/** A host that sleeps between requests. Vercel only names itself when the project allows it, so ORBIT_HOST=vercel says it outright. */
+export const sleepyHost = onCloudflare || !!process.env.VERCEL || process.env.ORBIT_HOST === 'vercel';
 
 export const config = {
   env: process.env.NODE_ENV ?? 'development',
@@ -49,10 +51,10 @@ if (config.env === 'production' && config.jwtSecret.startsWith('dev-only')) {
 
 export const runtime = {
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
-  /** "bullmq" runs background jobs on Redis; "db" keeps them in Postgres (Vercel, which has no always-on server); "inline" in memory (tests). */
-  jobsMode: (process.env.JOBS_MODE ?? (process.env.NODE_ENV === 'test' ? 'inline' : onVercel ? 'db' : 'bullmq')) as 'bullmq' | 'db' | 'inline',
-  /** "redis" fans live updates out across API instances; "db" does it through Postgres (Vercel); "local" is single-process (tests). */
-  realtimeMode: (process.env.REALTIME_MODE ?? (process.env.NODE_ENV === 'test' ? 'local' : onVercel ? 'db' : 'redis')) as 'redis' | 'db' | 'local',
+  /** "bullmq" runs background jobs on Redis; "db" keeps them in Postgres (Vercel and Cloudflare, which have no always-on server); "inline" in memory (tests). */
+  jobsMode: (process.env.JOBS_MODE ?? (process.env.NODE_ENV === 'test' ? 'inline' : sleepyHost ? 'db' : 'bullmq')) as 'bullmq' | 'db' | 'inline',
+  /** "redis" fans live updates out across API instances; "db" does it through Postgres (Vercel); "local" is single-process (Cloudflare, tests). */
+  realtimeMode: (process.env.REALTIME_MODE ?? (process.env.NODE_ENV === 'test' ? 'local' : onCloudflare ? 'local' : sleepyHost ? 'db' : 'redis')) as 'redis' | 'db' | 'local',
   /** AI_PROVIDER if set; otherwise whichever key is present (Groq, then Claude), else the offline demo brain. */
   aiProvider: (process.env.AI_PROVIDER?.trim() ||
     (process.env.GROQ_API_KEY ? 'groq' : process.env.ANTHROPIC_API_KEY ? 'claude' : process.env.NODE_ENV === 'test' ? 'fake' : 'claude')).toLowerCase() as 'claude' | 'groq' | 'fake',

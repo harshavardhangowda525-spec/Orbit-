@@ -2,13 +2,14 @@ import type { INestApplication } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 import { JobsService } from '../jobs/jobs.service';
 
-/** Vercel's way to say "I am still working after the answer was sent". Absent anywhere else. */
+/** The host's way to hear "I am still working after the answer was sent": Cloudflare's (set by cloud/api) or Vercel's. */
 function waitUntil(p: Promise<unknown>) {
+  (globalThis as any).orbitWaitUntil?.(p);
   (globalThis as any)[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil?.(p);
 }
 
 /**
- * On Vercel the server sleeps as soon as it has answered. Orbit does some work after
+ * On Vercel and Cloudflare the server sleeps as soon as it has answered. Orbit does some work after
  * answering (replying to a WhatsApp message, reminders that are due), so each request
  * holds it awake for that: a few seconds after a change, and until due jobs are done.
  */
