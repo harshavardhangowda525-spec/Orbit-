@@ -6,6 +6,7 @@
   // Live screens, jobs and database connections need one lasting server: a Durable Object.
   "durable_objects": { "bindings": [{ "name": "SERVER", "class_name": "OrbitServer" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["OrbitServer"] }],
+  "version_metadata": { "binding": "VERSION" },
   "triggers": { "crons": ["*/15 * * * *"] },
   "define": { "__dirname": "\"/\"" },
   "alias": {

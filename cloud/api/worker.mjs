@@ -40,8 +40,11 @@ export class OrbitServer extends DurableObject {
   }
 }
 
-/** Right by the database (Singapore). A server never moves, so a new place needs a new name. */
-const server = (env) => env.SERVER.get(env.SERVER.idFromName('orbit-sg'), { locationHint: 'apac-se' });
+/**
+ * Right by the database (Singapore). Named after the version, so every deploy or new key starts a fresh server at once:
+ * laptops check in every few seconds, and that kept the old one awake and answering.
+ */
+const server = (env) => env.SERVER.get(env.SERVER.idFromName(`orbit-${env.VERSION?.id ?? 'local'}`), { locationHint: 'apac-se' });
 
 export default {
   fetch(req, env) {
