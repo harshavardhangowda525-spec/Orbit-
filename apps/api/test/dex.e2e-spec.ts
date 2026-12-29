@@ -430,6 +430,47 @@ describe('Dex', () => {
     out.forEach((x, i) => { if (x.role === 'tool') expect(out[i - 1].tool_calls[0].id).toBe(x.tool_call_id); });
   });
 
+  it('ticks follow what really happened, and only the owner ticks their own yes', async () => {
+    const s = await shop('Ticks Salon');
+    const job = await give(s);
+    await s.lap.state();
+    const list = (names: string[]) => tool('set_steps', { title: 'Email to Anil', steps: names.map((t, i) => ({ t, s: i ? 'todo' : 'doing' })) });
+    const ask = () => tool('ask_owner', { kind: 'send', title: 'Send this email to Anil?', to: 'anil@example.com', body: 'Hi', yes: 'Send it' });
+    const ticks = (j: any) => j.steps.map((x: any) => `${x.t || 'YES'}:${x.s}`);
+    groq.answers = [
+      [list(['Find the address', 'Write the email', 'Ask you to confirm', 'Send it']), tool('look')],
+      [tool('step', { n: 2 }), tool('write_email', { to: 'anil@example.com', subject: 'Hi', body: 'Hi' })],
+      [ask()],
+      [tool('fill', { n: 1, text: 'Hello' })],
+      [ask()],
+      [tool('press', { n: 1 })],
+      [tool('finish', { reply: 'Sent.' })],
+    ];
+    let r = await s.lap.step(job, { seq: 0, types: true });
+    expect(ticks((await look(s)).live)).toEqual(['Find the address:1', 'Write the email:0', 'Send it:0']);
+    r = await s.lap.step(job, { seq: 0, results: ok(r), types: true });
+    // This laptop types the email where the owner can see it, and can still open it filled in.
+    expect(r.actions).toMatchObject([{ name: 'write_email', input: { to: 'anil@example.com', subject: 'Hi', body: 'Hi' } }]);
+    expect(r.actions[0].input.url).toContain('mail.google.com');
+    expect((await look(s)).live).toMatchObject({ doing: { t: 'Write the email' } });
+    expect(ticks((await look(s)).live)).toEqual(['Find the address:2', 'Write the email:1', 'Send it:0']);
+    r = await s.lap.step(job, { seq: 1, results: ok(r), types: true });
+    let live = (await look(s)).live;
+    expect(ticks(live)).toEqual(['Find the address:2', 'Write the email:2', 'YES:1', 'Send it:0']);
+    // Not yet: back to writing.
+    await s.api.post(`/dex/jobs/${job}/answer`, { askId: live.pending.id, ok: false, text: 'Say hello' }).expect(201);
+    expect(ticks((await look(s)).live)).toEqual(['Find the address:2', 'Write the email:1', 'Send it:0']);
+    r = await s.lap.step(job, { seq: 2, types: true });
+    r = await s.lap.step(job, { seq: r.seq, results: ok(r), types: true });
+    live = (await look(s)).live;
+    await s.api.post(`/dex/jobs/${job}/answer`, { askId: live.pending.id, ok: true }).expect(201);
+    expect(ticks((await look(s)).live)).toEqual(['Find the address:2', 'Write the email:2', 'YES:2', 'Send it:1']);
+    r = await s.lap.step(job, { seq: r.seq, types: true });
+    expect((await s.lap.step(job, { seq: r.seq, results: ok(r), types: true })).status).toBe('done');
+    const o = await look(s);
+    expect(ticks(o.jobs[0])).toEqual(['Find the address:2', 'Write the email:2', 'YES:2', 'Send it:2']);
+  });
+
   it('a new email is one step: Gmail opens already filled in', async () => {
     const s = await shop('Mail Salon');
     const job = await give(s);

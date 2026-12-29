@@ -1,7 +1,7 @@
 {
   "name": "orbit-for-laptop",
   "productName": "Orbit for laptop",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "private": true,
   "description": "Lets Dex work on this laptop, only when its owner asks from their phone.",
   "author": "Orbit",

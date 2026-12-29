@@ -23,7 +23,8 @@ export const dexIsLive = (s: string) => (DEX_LIVE as readonly string[]).includes
 /** What Dex must always ask about, plus a new website and a plain question. */
 export type DexAskKind = 'send' | 'delete' | 'install' | 'site' | 'question';
 export interface DexAsk { id: string; kind: DexAskKind; title: string; to?: string; subject?: string; body?: string; files?: string[]; yes?: string; site?: string }
-export interface DexStep { t: string; s: 0 | 1 | 2 } // to do, doing, done
+/** s: to do, doing, done. k 'ok' is the owner's yes: Orbit puts it in and ticks it itself; its own words may be empty. */
+export interface DexStep { t: string; s: 0 | 1 | 2; k?: 'ok' }
 export interface DexResult { headline?: string; total?: string; facts?: { label: string; value: string }[]; undo?: string }
 
 /** "https://www.Example.com/a" -> "example.com"; null when it is not a website. */

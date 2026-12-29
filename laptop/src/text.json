@@ -38,7 +38,10 @@
   "moved_hand": "You took over",
   "again": "Try again",
   "denied": "The phone said no.",
-  "gone": "This laptop is not connected any more."
+  "gone": "This laptop is not connected any more.",
+  "typing": "Dex is typing",
+  "reading": "Dex is reading",
+  "thinking": "Dex is thinking"
  },
  "hi": {
   "app": "Orbit for laptop",
@@ -79,7 +82,10 @@
   "moved_hand": "अब आप चला रहे हैं",
   "again": "फिर कोशिश करें",
   "denied": "फ़ोन पर मना कर दिया गया।",
-  "gone": "यह लैपटॉप अब जुड़ा नहीं है।"
+  "gone": "यह लैपटॉप अब जुड़ा नहीं है।",
+  "typing": "Dex टाइप कर रहा है",
+  "reading": "Dex पढ़ रहा है",
+  "thinking": "Dex सोच रहा है"
  },
  "kn": {
   "app": "Orbit for laptop",
@@ -120,6 +126,9 @@
   "moved_hand": "ಈಗ ನೀವು ನಡೆಸುತ್ತಿದ್ದೀರಿ",
   "again": "ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ",
   "denied": "ಫೋನ್‌ನಲ್ಲಿ ಬೇಡ ಎಂದಿದ್ದಾರೆ.",
-  "gone": "ಈ ಲ್ಯಾಪ್‌ಟಾಪ್ ಈಗ ಸಂಪರ್ಕದಲ್ಲಿಲ್ಲ."
+  "gone": "ಈ ಲ್ಯಾಪ್‌ಟಾಪ್ ಈಗ ಸಂಪರ್ಕದಲ್ಲಿಲ್ಲ.",
+  "typing": "Dex ಟೈಪ್ ಮಾಡುತ್ತಿದೆ",
+  "reading": "Dex ಓದುತ್ತಿದೆ",
+  "thinking": "Dex ಯೋಚಿಸುತ್ತಿದೆ"
  }
 }

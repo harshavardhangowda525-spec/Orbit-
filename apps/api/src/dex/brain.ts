@@ -42,6 +42,7 @@ const Server = {
     note: z.string().max(40).optional(),
     steps: z.array(z.object({ t: z.string().min(1).max(80), s: z.enum(['todo', 'doing', 'done']) })).min(1).max(6),
   }),
+  step: z.object({ n: z.coerce.number().int().min(1).max(6), doing: z.string().max(80).optional() }),
   ask_owner: z.object({
     kind: z.enum(['send', 'delete', 'install', 'site', 'question']),
     title: z.string().min(1).max(200),
@@ -60,6 +61,7 @@ const Server = {
     facts: z.array(z.object({ label: z.string().max(80), value: z.string().max(80) })).max(12).optional(),
     undo: z.string().max(400).optional(),
     file: z.string().max(400).optional(),
+    worked: z.boolean().optional(),
   }),
 };
 export type ServerTool = keyof typeof Server;
@@ -96,12 +98,13 @@ const TOOLS = [
     cells: { type: 'array', items: { type: 'object', properties: { at: str('e.g. B5'), value: str('Text, a number, a date as 2026-11-30, or a formula like =SUM(B2:B9)') }, required: ['at', 'value'] }, description: 'Single cells to set' },
   }, ['path']),
   tool('attach_file', 'Attach a file from the folder. Press the attach button on the page first.', { path: str('Exactly as list_files gave it') }, ['path']),
-  tool('set_steps', 'Tell the owner what you are doing. Call it first, and again when a step changes, together with your next action. Two to five steps, in plain words.', {
+  tool('set_steps', 'Tell the owner what you are doing. Call it once, first, together with your first action. Two to five steps, in plain words. If the job ends in sending or deleting, make that the last step. Never list asking the owner: that is shown by itself.', {
     title: str('The whole job in a few words, e.g. "Bills to the sheet"'),
     doing: str('What is happening now, e.g. "Filling in the bills sheet"'),
     note: str('Short progress, e.g. "Bill 2 of 3"'),
     steps: { type: 'array', items: { type: 'object', properties: { t: str('The step, e.g. "Find the bills in your email"'), s: { type: 'string', enum: ['todo', 'doing', 'done'] } }, required: ['t', 's'] } },
   }, ['title', 'steps']),
+  tool('step', 'You are on this step of your list now: the ones before it get a tick on their phone. Call it together with the first action of that step.', { n: num('Which step of your list, from 1'), doing: str('What is happening now, in a few words') }, ['n']),
   tool('ask_owner', 'Ask the owner and wait. Required before every send or delete, once all is ready and only the last press is left: the laptop refuses that press without a fresh yes, or when the page does not match what you showed the owner. Also for a website that is not allowed yet, or when you cannot go on without knowing something.', {
     kind: { type: 'string', enum: ['send', 'delete', 'site', 'question'] },
     title: str('The question itself, e.g. "Send this email to Anil?"'),
@@ -114,6 +117,7 @@ const TOOLS = [
     reply: str('One or two short sentences to the owner'), headline: str('The result in a few words, e.g. "3 bills added"'), total: str('One figure that matters, e.g. "₹11,199"'),
     facts: { type: 'array', items: { type: 'object', properties: { label: str('Name'), value: str('Value') }, required: ['label', 'value'], additionalProperties: false }, description: 'The items behind the result' },
     undo: str('Only if it can really be undone: the exact instruction that would undo it, e.g. "Remove the last 3 rows I added to Bills.xlsx: ..."'),
+    worked: { type: 'boolean', description: 'false when what they asked for was not fully done, such as after a no' },
     file: str('Only if you made or changed one file the owner wants to see: its path as list_files gives it. Save it first.'),
   }, ['reply']),
 ];
@@ -135,7 +139,7 @@ You have your own browser window and that folder. You cannot use other apps. Goo
 
 How to work:
 - A greeting, or a question you can answer without the laptop: call finish straight away.
-- Otherwise call set_steps and your first action together.
+- Otherwise call set_steps and your first action together. Each time you go on to the next step, put step in the same answer as its first action, so the list on their phone is always true.
 - Your window stays open between jobs. A short message like "send it", "the first one" or "now reply" goes on from the last job: look at the open page first and work from there. If what they mean is gone, make it again from the earlier messages.
 - Be quick: take the fewest steps, and do several things in one go when you can, such as filling two boxes. For a new email call write_email straight away: you write the subject and message yourself unless they gave them. If they asked for a draft, finish once it is on the page. If they asked to send it, call ask_owner next.
 - If pressing something seems to do nothing, do not press it again: use look with other words, or another part of the page, to see what opened.

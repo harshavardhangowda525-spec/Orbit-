@@ -104,6 +104,52 @@ function all() {
 }
 const get = (n) => { const e = things.get(n)?.deref(); return e?.isConnected ? e : null; };
 
+/** From this frame to the whole window; null inside another site's frame. */
+function up(at) {
+  for (let w = window; at && w !== w.top; w = w.parent) {
+    let f = null;
+    try { f = w.frameElement; } catch { /* another site */ }
+    if (!f) return null;
+    const b = f.getBoundingClientRect();
+    at.x += b.left + f.clientLeft; at.y += b.top + f.clientTop;
+  }
+  return at;
+}
+/** Where the last typed letter is, for Dex's pointer. */
+function caret(n) {
+  const e = get(n);
+  if (!e) return null;
+  const b = e.getBoundingClientRect();
+  let x = b.left + 12, y = b.top + Math.min(b.height / 2, 18);
+  if (e.isContentEditable) {
+    const s = getSelection();
+    const r = s.rangeCount ? s.getRangeAt(0).cloneRange() : null;
+    if (r) { r.collapse(false); let c = r.getClientRects()[0]; if (!c && r.endOffset > 0) { r.setStart(r.endContainer, r.endOffset - 1); c = [...r.getClientRects()].at(-1); } if (c) { x = c.right; y = c.top + c.height / 2; } }
+  } else {
+    const c = getComputedStyle(e);
+    const g = (caret.pen ??= document.createElement('canvas').getContext('2d'));
+    g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+    const lines = String(e.value ?? '').slice(0, e.selectionEnd ?? undefined).split('\n');
+    const pad = parseFloat(c.paddingLeft) || 0, wide = Math.max(40, b.width - 2 * pad), long = g.measureText(lines.at(-1)).width;
+    x = b.left + pad + (e.tagName === 'TEXTAREA' ? long % wide : long - e.scrollLeft);
+    if (e.tagName === 'TEXTAREA') {
+      const rows = lines.slice(0, -1).reduce((a, l) => a + Math.max(1, Math.ceil(g.measureText(l).width / wide)), 0) + Math.floor(long / wide);
+      y = b.top + (parseFloat(c.paddingTop) || 0) + (rows + 0.5) * (parseFloat(c.lineHeight) || parseFloat(c.fontSize) * 1.3) - e.scrollTop;
+    }
+  }
+  return up({ x: Math.min(b.right, Math.max(b.left, x)) + 3, y: Math.min(b.bottom, Math.max(b.top, y)) + 4 });
+}
+/** The boxes of a new email in Gmail, or null while there is none. */
+function mail() {
+  const subject = [...document.querySelectorAll('input[name=subjectbox]')].filter(seen).at(-1);
+  if (!subject) return null;
+  const before = (e) => !!(e.compareDocumentPosition(subject) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const body = [...document.querySelectorAll('[contenteditable=true][role=textbox],[contenteditable=true][g_editable=true],[contenteditable=true][aria-label]')].filter(seen).find((e) => !before(e));
+  const who = [...document.querySelectorAll('input[peoplekit-id],input[role=combobox],input[name=to],textarea[name=to]')].filter((e) => seen(e) && before(e) && !/search/i.test(`${e.type} ${e.name} ${label(e)}`));
+  const to = who.find((e) => e.hasAttribute('peoplekit-id')) ?? who.at(-1);
+  return to && body ? { to: number(to), subject: number(subject), body: number(body) } : null;
+}
+
 /** Where it is in the window, and what is really there. `at` is null inside another site's frame. */
 function aim(n) {
   const e = get(n);
@@ -114,14 +160,7 @@ function aim(n) {
   const root = e.getRootNode();
   const top = (root.elementFromPoint ? root : document).elementFromPoint(x, y);
   const clear = !!top && (e === top || e.contains(top) || top.contains(e) && !top.closest(BUTTON) || e.labels?.[0]?.contains(top));
-  let at = clear ? { x, y } : null;
-  for (let w = window; at && w !== w.top; w = w.parent) {
-    let f = null;
-    try { f = w.frameElement; } catch { /* another site */ }
-    if (!f) { at = null; break; }
-    const b = f.getBoundingClientRect();
-    at.x += b.left + f.clientLeft; at.y += b.top + f.clientTop;
-  }
+  const at = clear ? up({ x, y }) : null;
   return { at, press: press(e), box: e.matches(BOX), off: !!e.disabled, tag: e.tagName };
 }
 /** For things under something else or in another site's frame. */
@@ -167,12 +206,12 @@ function ready(n, text, where) {
   }
   return { type: true, empty: !valueOf(e) };
 }
-function check(n, text) {
+function check(n, text, only) {
   const e = get(n);
   if (!e) return { gone: true };
   const flat = (s) => clean(s, 20_000).replace(/\s/g, '');
   const has = () => flat(e.isContentEditable ? e.innerText : e.value ?? e.innerText).includes(flat(text).slice(0, 200));
-  if (!has()) document.execCommand('insertText', false, text);
+  if (!only && !has()) document.execCommand('insertText', false, text);
   return { ok: has(), value: valueOf(e).slice(0, 200) };
 }
 /** What has the keyboard, for the Enter key. */
@@ -183,7 +222,7 @@ function focus() {
   const text = e.matches(BOX) && e.tagName !== 'SELECT';
   return { tag: e.tagName.toLowerCase(), rich: e.isContentEditable, text, host: location.hostname, secret: text && secret(e), on: text ? null : press(e), search: e.type === 'search' || /search/i.test(`${e.getAttribute('role')} ${e.name} ${label(e)}`), posts: !!e.form && e.form.method === 'post' };
 }
-const DO = { read, all, aim, tap, ready, check, focus };
+const DO = { read, all, aim, tap, ready, check, focus, caret, mail };
 ipcRenderer.on('dex:ask', (_e, id, what, args) => {
   let out = null;
   try { out = DO[what](...args); } catch (e) { out = { error: String(e).slice(0, 200) }; }

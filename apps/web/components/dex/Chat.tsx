@@ -61,11 +61,11 @@ export function DexChat({ data, reload }: { data: DexView; reload: () => Promise
   const ends = useMemo(() => {
     const m = new Map<string, string>();
     for (const x of data.messages) if (x.jobId && !x.mine) m.set(x.jobId, x.id);
-    return new Map([...m].map(([job, id]) => [id, data.jobs.find((j) => j.id === job && j.status === 'done' && j.result)]));
+    return new Map([...m].map(([job, id]) => [id, data.jobs.find((j) => j.id === job && j.status === 'done' && (j.result || j.steps?.length))]));
   }, [data]);
 
   const result = (j: DexJob) => {
-    const r = j.result!;
+    const r = j.result ?? {};
     const newest = j.id === last?.id;
     const sheet = j.file && /\.(xlsx?|csv|ods|numbers)$/i.test(j.file);
     const buttons = [
@@ -75,6 +75,7 @@ export function DexChat({ data, reload }: { data: DexView; reload: () => Promise
     return (
       <Card key={`r${j.id}`} className="dx-card" data-testid="dex-result">
         {(r.headline || r.total) && <div className="dx-res"><span>{r.headline}</span><span>{r.total}</span></div>}
+        {!!j.steps?.length && <Steps steps={j.steps} />}
         {!!r.facts?.length && <dl className="dx-facts">{r.facts.map((f, i) => <div key={i}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}</dl>}
         {buttons.length > 0 && <Two>{buttons}</Two>}
       </Card>
@@ -88,7 +89,7 @@ export function DexChat({ data, reload }: { data: DexView; reload: () => Promise
       return (
         <Card className="dx-card ring" data-testid="dex-asks">
           <h2>{j.pending.title}</h2>
-          {j.pending.kind === 'question' ? <p>{j.pending.body}</p> : <Two><Btn small href="/dex/check" data-testid="dex-check">{t('dex.c.check')}</Btn>{stop}</Two>}
+          {j.pending.kind === 'question' ? <p>{j.pending.body}</p> : <>{!!j.steps?.length && <Steps steps={j.steps} />}<Two><Btn small href="/dex/check" data-testid="dex-check">{t('dex.c.check')}</Btn>{stop}</Two></>}
         </Card>
       );
     }

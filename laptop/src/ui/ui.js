@@ -3,9 +3,16 @@
 const $ = (id) => document.getElementById(id);
 const put = (id, s) => { const e = $(id); if (e) e.textContent = s ?? ''; };
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
+let words = {}, clicked = 0;
 window.orbit.on((s) => {
-  if (s.at) { const c = $('cur'); if (c) { c.hidden = false; c.style.transform = `translate(${s.at.x * innerWidth - 4}px, ${s.at.y * innerHeight - 3}px)`; } return; }
-  const t = s.text;
+  if (s.at) { const c = $('cur'); if (c) { c.hidden = false; c.style.transform = `translate(${s.at.x * innerWidth - 4}px, ${s.at.y * innerHeight - 3}px)`;
+    const d = s.at.doing;
+    put('me', d && words[d] ? words[d] : 'Dex');
+    c.classList.toggle('busy', !!(d && words[d]));
+    c.classList.toggle('idle', d === 'thinking');
+    if (d === 'press') { clearTimeout(clicked); c.classList.remove('press'); void c.offsetWidth; c.classList.add('press'); clicked = setTimeout(() => c.classList.remove('press'), 500); }
+  } return; }
+  const t = (words = s.text);
   document.documentElement.lang = s.lang;
   for (const e of document.querySelectorAll('[data-t]')) e.textContent = t[e.dataset.t];
   for (const e of document.querySelectorAll('[data-on]')) e.hidden = e.dataset.on !== s.view;

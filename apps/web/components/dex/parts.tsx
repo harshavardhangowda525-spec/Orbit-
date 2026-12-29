@@ -60,7 +60,8 @@ export function Screen({ job, live }: { job: DexJob; live?: boolean }) {
 }
 
 export function Steps({ steps }: { steps: DexStep[] }) {
-  return <ol className="dx-steps">{steps.map((s, i) => <li key={i} className={`s${s.s}`} aria-current={s.s === 1 ? 'step' : undefined}><i aria-hidden>{s.s === 2 && <Ic n="check" size={14} w={3} />}</i>{s.t}</li>)}</ol>;
+  const { t } = useI18n();
+  return <ol className="dx-steps">{steps.map((s, i) => <li key={i} className={`s${s.s}`} aria-current={s.s === 1 ? 'step' : undefined}><i aria-hidden>{s.s === 2 && <Ic n="check" size={14} w={3} />}</i>{s.t || t('dex.c.your_yes')}</li>)}</ol>;
 }
 
 /** Which day and time a weekly job runs. */

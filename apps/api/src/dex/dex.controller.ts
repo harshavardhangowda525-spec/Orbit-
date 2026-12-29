@@ -76,7 +76,7 @@ const State = z.object({ folder: z.string().trim().min(1).max(120).optional(), a
 const LaptopAct = z.object({ do: z.enum(['pause', 'resume', 'stop', 'signed_in', 'skip_sign_in']) });
 const Part = z.number().min(0).max(1);
 const Step = z.object({
-  seq: z.number().int().min(0), lost: z.boolean().optional(), open: z.string().max(253).regex(/^[a-z0-9.-]+$/i).optional(), shot: z.string().max(2_500_000).optional(), pointer: z.object({ x: Part, y: Part }).optional(),
+  seq: z.number().int().min(0), types: z.boolean().optional(), lost: z.boolean().optional(), open: z.string().max(253).regex(/^[a-z0-9.-]+$/i).optional(), shot: z.string().max(2_500_000).optional(), pointer: z.object({ x: Part, y: Part }).optional(),
   claude: z.object({ state: z.enum(['ready', 'missing', 'signed_out']), have: z.number().int().min(0) }).optional(),
   answer: z.object({ turn: z.number().int().min(1), text: z.string().max(60_000).optional(), error: z.enum(['limit', 'missing', 'signed_out', 'failed']).optional() }).optional(),
   results: z.array(z.object({ id: z.string().max(100), text: z.string().max(30_000).optional(), image: z.string().max(2_500_000).optional(), error: z.boolean().optional(), file: z.object({ name: z.string().min(1).max(200), data: z.string().max(4_800_000) }).optional() })).max(60).optional(),

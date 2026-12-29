@@ -40,9 +40,16 @@ button:focus-visible { outline: 3px solid #0a64ff; outline-offset: 2px; }
 .ring { position: fixed; inset: 0; border: 3px solid #c2255c; }
 .pill { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); padding: 9px 18px 9px 14px; border-radius: 99px; background: #15161c; color: #fff; font-size: 15px; line-height: 20px; font-weight: 600; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
 .pill::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #ff5c8d; }
-.cur { position: fixed; left: 0; top: 0; transition: transform 0.2s ease-out; }
-.cur b { position: absolute; left: 20px; top: 22px; padding: 2px 9px; border-radius: 4px 12px 12px; background: #c2255c; color: #fff; font-size: 13px; line-height: 18px; }
-@media (prefers-reduced-motion: reduce) { .cur { transition: none; } }
+.cur { position: fixed; left: 0; top: 0; transition: transform 0.42s cubic-bezier(0.3, 0, 0.15, 1); }
+.cur b { position: absolute; left: 20px; top: 22px; padding: 2px 9px; border-radius: 4px 12px 12px; background: #c2255c; color: #fff; font-size: 13px; line-height: 18px; white-space: nowrap; display: flex; align-items: center; gap: 6px; }
+.cur em { display: none; gap: 3px; } .cur.busy em { display: flex; }
+.cur u { width: 4px; height: 4px; border-radius: 50%; background: #fff; animation: dot 1s infinite; } .cur u:nth-child(2) { animation-delay: 0.15s; } .cur u:nth-child(3) { animation-delay: 0.3s; }
+.cur svg { display: block; } .cur.idle svg, .cur.idle b { animation: idle 2.6s ease-in-out infinite; }
+.tap { position: absolute; left: -14px; top: -15px; width: 36px; height: 36px; border-radius: 50%; border: 3px solid #c2255c; opacity: 0; } .cur.press .tap { animation: tap 0.45s ease-out; }
+@keyframes dot { 0%, 60%, 100% { opacity: 0.35; } 30% { opacity: 1; transform: translateY(-2px); } }
+@keyframes idle { 50% { transform: translate(5px, -6px); } }
+@keyframes tap { 0% { opacity: 1; transform: scale(0.3); } 100% { opacity: 0; transform: scale(1.3); } }
+@media (prefers-reduced-motion: reduce) { .cur { transition: none; } .cur * { animation: none !important; } }
 /* The sheet Dex just changed */
 .sheet { display: flex; flex-direction: column; background: #fff; }
 .sheet h1 { padding: 14px 18px; font-size: 17px; line-height: 24px; border-bottom: 1px solid #e3e4ea; }

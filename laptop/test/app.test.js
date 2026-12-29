@@ -24,6 +24,9 @@ const PAGES = {
     <select aria-label="Month"><option>November<option>December</select><button onclick="this.form.body.value=b.innerText">Send</button><button type=button onclick="if(confirm('Discard this draft?'))document.title='gone'">Close</button></form><script>f.onchange=()=>fn.textContent='has '+f.files[0].name</script>`,
   '/mailbox': `<title>Inbox</title><button onclick="d.hidden=false">Compose</button> <button onclick="r.hidden=false">Reply</button>${Array.from({ length: 400 }, (_, i) => `<p>Customer ${i} wrote about order ${i}</p>`).join('')}
     <div id=r hidden><textarea aria-label="Your reply"></textarea></div><div id=d hidden role=dialog aria-label="New Message" style="position:fixed;bottom:0;right:0;background:#fff"><input aria-label="To recipients"><textarea aria-label="Message Body"></textarea></div>`,
+  '/gmail': `<title>New message</title><input type=search role=combobox name=q aria-label="Search"><div role=dialog><span id=chips></span><input role=combobox aria-label="To recipients" id=t oninput="if(t.value.endsWith(',')){chips.innerHTML+='<span email='+t.value.slice(0,-1)+'>'+t.value.slice(0,-1)+'</span>';t.value=''}"><input name=subjectbox aria-label="Subject" oninput="window.keys=(window.keys||0)+1">
+    <div contenteditable=true role=textbox aria-label="Message Body" style="min-height:120px;border:1px solid"><div>-- My clinic</div></div></div>`,
+  '/other-mail': '<title>Filled in</title><p>Another look',
   '/signin': '<title>Bank</title><form method=post action="/in"><label>Customer ID<input name=u></label><label>Password<input type=password name=p></label><button>Sign in</button></form>',
   '/chat': `<title>Chat</title><div id=log></div><div contenteditable role=textbox aria-label="Type a message" id=c style="border:1px solid;min-height:30px" onkeydown="if(event.key==='Enter'){event.preventDefault();fetch('/chatted',{method:'POST',body:c.innerText});log.textContent+=c.innerText;c.textContent=''}"></div>`,
 };
@@ -34,7 +37,7 @@ const site = http.createServer(async (q, r) => {
   if (q.url === '/bill.csv') { r.setHeader('content-disposition', 'attachment; filename="bill.csv"'); return r.end('Lakme,4250\n'); }
   if (q.url === '/bad.exe') { r.setHeader('content-disposition', 'attachment; filename="bad.exe"'); return r.end('MZ'); }
   r.setHeader('content-type', 'text/html; charset=utf-8');
-  r.end(PAGES[q.url] ?? '<p>nothing');
+  r.end(PAGES[q.url.split('?')[0]] ?? '<p>nothing');
 });
 
 /** Stands in for Orbit's server: hands out the actions the test gives it. */
@@ -199,6 +202,28 @@ test('writes a mail; sending waits for a yes, and for exactly what was shown', a
   assert.match(text(await go(send, [yes])), /Message sent/);
   assert.equal(sent.length, 1);
   assert.match(sent[0].body, /anil@sharma\.in/);
+});
+
+test('a new email is typed where the owner can see it, and Dex says so', async () => {
+  const url = (p) => `http://shop.test${p}?view=cm&to=anil%40sharma.in&su=Hi&body=Hello%20Anil%2C%0AWe%20are%20open.`;
+  const mail = { to: 'anil@sharma.in', subject: 'Hi there', body: 'Hello Anil,\nWe are open from nine to seven, every day of the week.' };
+  const done = go([['write_email', { ...mail, url: url('/gmail') }]]);
+  const f = await win('frame.html');
+  await until(async () => (await f.textContent('#me').catch(() => '')) === 'Dex is typing', 'typing on the pointer');
+  const at = () => f.evaluate(() => document.getElementById('cur').style.transform);
+  await until(async () => /Hello/.test(await (await win('/gmail')).innerText('[role=textbox]')), 'the message');
+  const one = await at(); await sleep(500);
+  assert.notEqual(await at(), one); // it moves along with the words
+  screen('typing');
+  const t = text(await done);
+  assert.match(t, /Nothing is sent/);
+  const w = await win('/gmail');
+  assert.equal(await w.evaluate(() => window.keys), 8); // one letter at a time
+  assert.match(await w.innerText('[role=textbox]'), /^Hello Anil,\s+We are open from nine to seven, every day of the week\.\s*-- My clinic/);
+  assert.equal(await w.innerText('#chips'), 'anil@sharma.in');
+  // A page that looks different: already filled in, as before.
+  assert.match(text(await go([['write_email', { ...mail, url: url('/other-mail') }]])), /already filled in/);
+  assert.match((await win('/other-mail')).url(), /su=Hi/);
 });
 
 test('sees what opened at the end of a long page', async () => {

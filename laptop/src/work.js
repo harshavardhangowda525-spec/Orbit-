@@ -91,7 +91,7 @@ class Work {
       while (mine()) {
         let r;
         try {
-          r = await this.post(`/dex/app/jobs/${job.id}/step`, own ? { ...send, claude: { state, have: own.have } } : send, 150_000);
+          r = await this.post(`/dex/app/jobs/${job.id}/step`, { ...send, types: true, ...(own ? { claude: { state, have: own.have } } : {}) }, 150_000);
           misses = 0;
         } catch (e) {
           if (e.status && e.status < 500 && e.status !== 429) throw e;
@@ -104,6 +104,7 @@ class Work {
         if (!mine()) return;
         for (const g of r.grants ?? []) this.said = [...this.said.filter((x) => x.kind !== g.kind), g]; // a newer yes replaces the old one
         this.onSettings?.(r.settings);
+        if (r.think || r.status === 'thinking') this.hands.say('thinking');
         if (r.think && own) {
           const answer = await own.think(r.think, this.view);
           this.view = null;
@@ -112,7 +113,7 @@ class Work {
         }
         if (r.status === 'thinking') { send = { seq: r.seq }; await this.rest(Math.min(60_000, r.wait ?? 1500), mine); continue; }
         if (!['queued', 'running'].includes(r.status)) {
-          if (['paused', 'asking', 'signin'].includes(r.status)) this.set(r.status); else this.end();
+          if (['paused', 'asking', 'signin'].includes(r.status)) { this.hands.say(null); this.set(r.status); } else this.end();
           return;
         }
         if (job.status !== 'running') this.set('running');

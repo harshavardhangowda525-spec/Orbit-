@@ -1,7 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import QRCode from 'qrcode';
-import { DEX_DEFAULTS, WEEKDAYS, addDays, dexDomain, dexIsLive, localParts, weekdayOf, zonedTimeToUtc, type DexAsk, type DexSettings } from '@orbit/shared';
+import { DEX_DEFAULTS, WEEKDAYS, addDays, dexDomain, dexIsLive, localParts, weekdayOf, zonedTimeToUtc, type DexAsk, type DexSettings, type DexStep } from '@orbit/shared';
 import { DbService, type Tx } from '../db/db.service';
 import { JobsService } from '../jobs/jobs.service';
 import { AuditService } from '../audit/audit.service';
@@ -11,6 +11,7 @@ import { logger } from '../logger';
 import { runtime } from '../config';
 import type { AuthUser, Tenant } from '../auth/types';
 import { AiUnavailableError } from '../ai/provider';
+import { answered, asked, finishedSteps, newSteps, onStep } from './steps';
 import { Busy, check, dexPrompt, dexReady, forClaude, forLaptop, fromClaude, ownClaude, mailUrl, readPicture, think, type Finish, type Message, type Steps, type Use } from './brain';
 import { DexBilling } from './dex.billing';
 
@@ -35,7 +36,7 @@ export interface Result { id: string; text?: string; image?: string; error?: boo
 interface Grant { kind: string; to?: string; subject?: string; body?: string }
 interface Turn { uses: Use[]; results: Record<string, any>; cut?: boolean; file?: boolean }
 interface Batch { actions: { id: string; name: string; input: any }[]; grants: Grant[] }
-export interface StepBody { seq: number; results?: Result[]; shot?: string; pointer?: { x: number; y: number }; lost?: boolean; open?: string; claude?: { state: 'ready' | 'missing' | 'signed_out'; have: number }; answer?: { turn: number; text?: string; error?: string } }
+export interface StepBody { seq: number; types?: boolean; results?: Result[]; shot?: string; pointer?: { x: number; y: number }; lost?: boolean; open?: string; claude?: { state: 'ready' | 'missing' | 'signed_out'; have: number }; answer?: { turn: number; text?: string; error?: string } }
 const CLAUDE: Record<string, string> = {
   missing: 'I could not find Claude on your laptop. Install it, open a terminal, type claude and sign in, then ask me again.',
   signed_out: 'Claude is not signed in on your laptop. Open a terminal, type claude and sign in, then ask me again.',
@@ -187,6 +188,7 @@ export class DexService implements OnModuleInit {
     }
     turn.results[p.id] = { content: text(reply) };
     const grant = ok && ['send', 'delete', 'install'].includes(p.kind) ? { grant: { kind: p.kind, to: p.to, subject: p.subject, body: p.body } } : null;
+    if (['send', 'delete'].includes(p.kind) && j.steps?.length) await this.steps(tx, j.id, answered(j.steps, ok));
     await tx.q(`UPDATE dex_jobs SET status = 'running', turn = $2, pending = $3, updated_at = now() WHERE id = $1`, [j.id, JSON.stringify(turn), grant && JSON.stringify(grant)]);
   }
 
@@ -412,7 +414,7 @@ export class DexService implements OnModuleInit {
     }
     if (own && b.answer?.text) await this.heard(lap, jobId, fromClaude(b.answer.text), b.answer.turn);
     for (let round = 0; round < 5; round++) {
-      const next = await this.advance(lap, jobId, body);
+      const next = await this.advance(lap, jobId, body, !!b.types);
       body = null;
       if ('reply' in next) return next.reply;
       if (own) {
@@ -455,9 +457,9 @@ export class DexService implements OnModuleInit {
     if (any) await this.db.withTenant(lap.businessId, (tx) => tx.q(`UPDATE dex_turns SET content = $2 WHERE job_id = $1 AND n = (SELECT max(n) FROM dex_turns WHERE job_id = $1)`, [jobId, JSON.stringify(last.content)]));
   }
 
-  private advance(lap: Laptop, jobId: string, b: StepBody | null): Promise<{ reply: any } | { system: string; messages: Message[] }> {
+  private advance(lap: Laptop, jobId: string, b: StepBody | null, types = false): Promise<{ reply: any } | { system: string; messages: Message[] }> {
     return this.db.withTenant(lap.businessId, async (tx) => {
-      const j = await tx.one(`SELECT id, ask, status, seq, batch, turn, pending, nudge, system, actions, counted, cost_usd::float AS cost, busy_until > now() AS busy, created_by FROM dex_jobs WHERE id = $1 AND laptop_id = $2 FOR UPDATE`, [jobId, lap.id]);
+      const j = await tx.one(`SELECT id, ask, title, status, steps, note, seq, batch, turn, pending, nudge, system, actions, counted, cost_usd::float AS cost, busy_until > now() AS busy, created_by FROM dex_jobs WHERE id = $1 AND laptop_id = $2 FOR UPDATE`, [jobId, lap.id]);
       if (!j) throw notFound();
       const l = (await tx.one(`SELECT l.*, b.name AS business, b.timezone, b.default_language, u.name AS person FROM dex_laptops l JOIN businesses b ON b.id = l.business_id JOIN users u ON u.id = l.user_id WHERE l.id = $1`, [lap.id]))!;
       const settings = settingsOf(l.settings);
@@ -517,12 +519,19 @@ export class DexService implements OnModuleInit {
         if (send.length) break; // the laptop's part comes first
         if (u.name === 'set_steps') {
           const s = c.input as Steps;
-          await tx.q(`UPDATE dex_jobs SET title = $2, note = $3, steps = $4, updated_at = now() WHERE id = $1`, [j.id, s.title, JSON.stringify({ t: s.doing ?? s.title, n: s.note ?? null }), JSON.stringify(s.steps.map((x) => ({ t: x.t, s: x.s === 'done' ? 2 : x.s === 'doing' ? 1 : 0 })))]);
+          j.steps = newSteps(s.steps, j.steps);
+          await tx.q(`UPDATE dex_jobs SET title = $2, note = $3, steps = $4, updated_at = now() WHERE id = $1`, [j.id, s.title, JSON.stringify({ t: s.doing ?? s.title, n: s.note ?? null }), JSON.stringify(j.steps)]);
           liveToBusiness(tx, { type: 'dex.changed' });
           put('Shown to the owner.');
           continue;
         }
         if (failed) { put('Not done: something before this failed. Look again first.', true); continue; }
+        if (u.name === 'step') {
+          j.steps = onStep(j.steps ?? [], c.input.n);
+          await this.steps(tx, j.id, j.steps, c.input.doing);
+          put('Shown to the owner.');
+          continue;
+        }
         if (u.name === 'finish') {
           const f = c.input as Finish;
           if (f.file && settings.files && !turn!.file) {
@@ -538,6 +547,7 @@ export class DexService implements OnModuleInit {
         const p = signin ? { id: u.id, kind: 'signin', title: c.input.what } : { ...rest, id: u.id };
         if (!signin && p.kind === 'site' && !dexDomain(p.site ?? '')) { put('Give the website in "site", like indiamart.com.', true); continue; }
         await tx.q(`UPDATE dex_jobs SET status = $2, pending = $3, turn = $4, updated_at = now() WHERE id = $1`, [j.id, signin ? 'signin' : 'asking', JSON.stringify(p), JSON.stringify(turn)]);
+        if (['send', 'delete'].includes(p.kind) && j.steps?.length) await this.steps(tx, j.id, asked(j.steps));
         await this.say(tx, j.id, false, signin ? { key: 'dex.m.sign_in', params: { what: p.title } } : { text: p.title, ask: u.id });
         await this.push(tx, l.user_id, signin ? 'push.dex.sign_in' : 'push.dex.asks', { key: 'dex.m.plain', params: { text: p.title } }, p.kind === 'question' ? '/dex' : signin ? '/dex/watch' : '/dex/check');
         liveToBusiness(tx, { type: 'dex.changed' });
@@ -545,7 +555,7 @@ export class DexService implements OnModuleInit {
       }
       if (send.length) {
         await tx.q(`UPDATE dex_jobs SET turn = $2 WHERE id = $1`, [j.id, JSON.stringify(turn)]);
-        return say('running', await this.hand(tx, j, send));
+        return say('running', await this.hand(tx, j, send, types));
       }
 
       // Everything is answered: Dex's next turn.
@@ -575,9 +585,17 @@ export class DexService implements OnModuleInit {
     });
   }
 
+  /** The list on the owner's phone, and what is happening now in words. */
+  private async steps(tx: Tx, id: string, steps: DexStep[], doing?: string) {
+    const now = doing ?? steps.find((s) => s.s === 1 && s.t)?.t;
+    await tx.q(`UPDATE dex_jobs SET steps = $2, note = COALESCE($3, note), updated_at = now() WHERE id = $1`, [id, JSON.stringify(steps), now ? JSON.stringify({ t: now, n: null }) : null]);
+    liveToBusiness(tx, { type: 'dex.changed' });
+  }
+
   /** Give the laptop its next actions. The first ones make the job count towards the month. */
-  private async hand(tx: Tx, j: any, uses: Use[]): Promise<Batch> {
-    const batch: Batch = { actions: uses.map((u) => (u.name === 'write_email' ? { id: u.id, name: 'open_site', input: { url: mailUrl(u.input ?? {}) } } : { id: u.id, name: u.name, input: u.input ?? {} })), grants: j.pending?.grant ? [j.pending.grant] : [] };
+  private async hand(tx: Tx, j: any, uses: Use[], types = false): Promise<Batch> {
+    // A laptop that can type an email in front of the owner does; an older one opens it already filled in.
+    const batch: Batch = { actions: uses.map((u) => (u.name === 'write_email' ? (types ? { id: u.id, name: 'write_email', input: { ...u.input, url: mailUrl(u.input ?? {}) } } : { id: u.id, name: 'open_site', input: { url: mailUrl(u.input ?? {}) } }) : { id: u.id, name: u.name, input: u.input ?? {} })), grants: j.pending?.grant ? [j.pending.grant] : [] };
     if (!j.counted) {
       const machine = (await tx.one(`SELECT machine_hash FROM dex_jobs WHERE id = $1`, [j.id]))!.machine_hash;
       const paid = (await this.billing.access(tx, machine)).paid;
@@ -590,7 +608,7 @@ export class DexService implements OnModuleInit {
   /** Dex has answered: keep it, unless the owner stopped the job meanwhile. */
   private heard(lap: Laptop, jobId: string, a: { content: any[]; stop: string | null; cost: number }, waiting?: number) {
     return this.db.withTenant(lap.businessId, async (tx) => {
-      const j = await tx.one(`SELECT id, status, created_by FROM dex_jobs WHERE id = $1 FOR UPDATE`, [jobId]);
+      const j = await tx.one(`SELECT id, status, steps, created_by FROM dex_jobs WHERE id = $1 FOR UPDATE`, [jobId]);
       if (!j) return;
       if (waiting) { // from the laptop: only for the turn that is waiting, and only once
         const t = await tx.one(`SELECT n, role FROM dex_turns WHERE job_id = $1 ORDER BY n DESC LIMIT 1`, [jobId]);
@@ -614,7 +632,7 @@ export class DexService implements OnModuleInit {
 
   private async finished(tx: Tx, j: any, f: Finish) {
     const result = f.headline || f.facts?.length ? { headline: f.headline, total: f.total, facts: f.facts, undo: f.undo } : null;
-    await tx.q(`UPDATE dex_jobs SET result = $2 WHERE id = $1`, [j.id, result && JSON.stringify(result)]);
+    await tx.q(`UPDATE dex_jobs SET result = $2, steps = $3 WHERE id = $1`, [j.id, result && JSON.stringify(result), JSON.stringify(finishedSteps(j.steps ?? [], f.worked !== false))]);
     await this.end(tx, j.id, 'done', { text: f.reply });
   }
 

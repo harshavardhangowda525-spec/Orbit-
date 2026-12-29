@@ -59,10 +59,49 @@ class Hands {
     }
     return `${head}${all.length > 1 ? `, part ${n} of ${all.length}` : ''}\n${fresh}${all[n - 1].trim() || '(nothing to read here)'}`;
   }
-  move(win, at) {
+  move(win, at, doing) {
     const [w, h] = win.getContentSize();
     this.spot = { x: Math.min(1, Math.max(0, at.x / w)), y: Math.min(1, Math.max(0, at.y / h)) };
-    this.onMove?.(this.spot);
+    this.say(doing);
+  }
+  /** What the pointer says next to Dex's name: 'typing', 'reading', 'thinking', 'press' or nothing. */
+  say(doing) { this.onMove?.({ ...(this.spot ?? { x: 0.46, y: 0.42 }), doing: doing ?? null }); }
+  /** Letter by letter, with the pointer at the last letter. A long text goes in bigger bites, so it never takes long. */
+  async type(win, f, n, text) {
+    const all = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text)].map((x) => x.segment);
+    const bite = Math.max(1, Math.ceil(all.length / 130));
+    for (let i = 0, k = 0; i < all.length; i += bite, k++) {
+      if (this.stop?.()) throw new Error('The owner stopped or paused this.');
+      await this.browser.cdp(win, 'Input.insertText', { text: all.slice(i, i + bite).join('') });
+      if (k % 4 === 0) { const at = await this.browser.ask(f, 'caret', n); if (at && !at.error) this.move(win, at, 'typing'); }
+      await sleep(22 + Math.random() * 34);
+    }
+  }
+  /** A new email, written where the owner can see it. If Gmail looks different from what is expected, it opens already filled in instead. */
+  async writeEmail({ to, subject, body, url }) {
+    const blank = new URL(url);
+    for (const k of ['to', 'su', 'body']) blank.searchParams.delete(k);
+    this.say('reading');
+    await this.browser.open(blank.href);
+    const win = this.browser.need();
+    let m = null;
+    for (let i = 0; i < 16 && !m; i++) {
+      await this.browser.settle(win);
+      await this.browser.read(win);
+      const x = await this.browser.ask(win.webContents.mainFrame, 'mail');
+      if (x && !x.error) m = x; else if (!/(^|\.)mail\.google\.com$/.test(new URL(win.webContents.getURL()).hostname)) break; // its sign-in page
+    }
+    if (m) {
+      try {
+        if (to) await this.fill(m.to, `${to.replace(/[,\s]+$/, '')},`, 'end', true);
+        if (subject) await this.fill(m.subject, subject);
+        if (body) await this.fill(m.body, body, 'start');
+        await sleep(400);
+        if (!rules.differs({ to, subject, body }, await this.browser.words(win))) return 'Written in a new email. Nothing is sent.';
+      } catch (e) { if (this.stop?.()) throw e; }
+    }
+    await this.browser.open(url);
+    return 'Opened a new email, already filled in. Nothing is sent.';
   }
 
   async press(n) {
@@ -72,13 +111,14 @@ class Hands {
     if (t.off) throw new Error(`[${n}] is switched off on the page.`);
     if (t.press?.file) throw new Error('This is a file chooser. Call attach_file with the path.');
     const kind = rules.clickKind(t.press);
-    if (t.at) { this.move(win, t.at); await sleep(260); }
+    if (t.at) { this.move(win, t.at); await sleep(440); }
     await this.gate(kind, win);
     // Once more, right before pressing: the page may have moved something else under it.
     const again = await this.browser.ask(f, 'aim', n);
     if (!again || rules.clickKind(again.press) !== kind) throw new Error('The page changed just before pressing, so nothing was pressed. Use look.');
     t = again;
     if (this.stop?.()) throw new Error('The owner stopped or paused this.');
+    this.say('press');
     if (t.at) {
       const p = { x: t.at.x, y: t.at.y, button: 'left', clickCount: 1 };
       await this.browser.cdp(win, 'Input.dispatchMouseEvent', { ...p, type: 'mouseMoved', button: 'none' });
@@ -90,10 +130,11 @@ class Hands {
     }
     return 'Pressed.';
   }
-  async fill(n, text, where = 'replace') {
+  /** `loose`: the page turns what is typed into something else, such as an address into a name. */
+  async fill(n, text, where = 'replace', loose = false) {
     const { win, f } = this.browser.at(n);
     const aim = await this.browser.ask(f, 'aim', n);
-    if (aim?.at) this.move(win, aim.at);
+    if (aim?.at) { this.move(win, aim.at); await sleep(400); }
     const r = await this.browser.ask(f, 'ready', n, text, where);
     if (!r || r.gone || r.error) throw new Error(`There is no [${n}] on the page now. Use look.`);
     if (r.secret) throw new Error(rules.SECRET);
@@ -102,6 +143,15 @@ class Hands {
     if (r.choices) throw new Error(`Not one of the choices. There are: ${r.choices.join(', ')}.`);
     if (r.done !== undefined) return `Set to "${r.done}".`;
     if (!text) { if (!r.empty) await this.keyDown(win, rules.key('backspace')); return 'Emptied.'; }
+    await this.type(win, f, n, text);
+    await sleep(120);
+    this.say(null);
+    if (loose) return 'Typed.';
+    const typed = await this.browser.ask(f, 'check', n, text, true);
+    if (typed?.ok || typed?.gone) return 'Typed.';
+    if (where !== 'replace') return `Typed, but the box now says "${typed?.value ?? ''}".`;
+    // The page changed it on the way: once more, all in one go.
+    await this.browser.ask(f, 'ready', n, text, where);
     await this.browser.cdp(win, 'Input.insertText', { text });
     await sleep(150);
     const c = await this.browser.ask(f, 'check', n, text);
@@ -128,8 +178,9 @@ class Hands {
   /** Gives { text } and maybe { image } or { file }; throws with the reason when it cannot. */
   async run(name, input) {
     switch (name) {
-      case 'open_site': return { text: await this.browser.open(String(input.url ?? '')), page: true };
-      case 'look': return { text: await this.page(input.find, input.part) };
+      case 'open_site': this.say('reading'); return { text: await this.browser.open(String(input.url ?? '')), page: true };
+      case 'write_email': return { text: await this.writeEmail(input), page: true };
+      case 'look': this.say('reading'); return { text: await this.page(input.find, input.part) };
       case 'press': return { text: await this.press(input.n), page: true };
       case 'fill': return { text: await this.fill(input.n, String(input.text ?? ''), input.where ?? undefined), page: true };
       case 'key': return { text: await this.key(input.name), page: true };
