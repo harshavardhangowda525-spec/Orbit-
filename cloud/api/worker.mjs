@@ -9,6 +9,8 @@ export class OrbitServer extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     globalThis.orbitWaitUntil = (p) => ctx.waitUntil(p);
+    // Until Orbit can think and reach its channels, due work waits in the database instead of failing.
+    process.env.JOBS_ENABLED = env.GROQ_API_KEY && env.META_APP_SECRET ? 'true' : 'false';
   }
 
   start() {
@@ -38,8 +40,8 @@ export class OrbitServer extends DurableObject {
   }
 }
 
-/** Near the database (Singapore). */
-const server = (env) => env.SERVER.get(env.SERVER.idFromName('orbit'), { locationHint: 'apac' });
+/** Right by the database (Singapore). A server never moves, so a new place needs a new name. */
+const server = (env) => env.SERVER.get(env.SERVER.idFromName('orbit-sg'), { locationHint: 'apac-se' });
 
 export default {
   fetch(req, env) {

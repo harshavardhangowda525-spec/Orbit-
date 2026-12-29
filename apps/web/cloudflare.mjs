@@ -10,6 +10,6 @@ export class OrbitWeb extends DurableObject {
 
 export default {
   fetch(req, env) {
-    return env.PAGES.get(env.PAGES.idFromName('orbit'), { locationHint: 'apac' }).fetch(req);
+    return env.PAGES.get(env.PAGES.idFromName('orbit-sg'), { locationHint: 'apac-se' }).fetch(req);
   },
 };

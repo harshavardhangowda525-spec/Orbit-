@@ -97,7 +97,7 @@ export class JobsService implements OnModuleDestroy {
 
   /** db mode: run what is due now. Cheap to call often: at most once every 15 seconds, one at a time. */
   tick(force = false): Promise<number> {
-    if (runtime.jobsMode !== 'db') return Promise.resolve(0);
+    if (runtime.jobsMode !== 'db' || process.env.JOBS_ENABLED === 'false') return Promise.resolve(0);
     if (this.ticking) return this.ticking;
     if (!force && !this.soon && Date.now() - this.lastTick < 15_000) return Promise.resolve(0);
     this.lastTick = Date.now();
