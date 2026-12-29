@@ -330,6 +330,8 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
   }, [more, notes?.unread]);
   const who = me?.user.name || '';
   const calm = useReducedMotion();
+  // A business with its own brand does not open with Orbit's logo film.
+  useEffect(() => { try { if (whiteLabel) localStorage.setItem('orbit:own-brand', '1'); else if (biz) localStorage.removeItem('orbit:own-brand'); } catch { /* private window */ } }, [whiteLabel, biz]);
   const planName = usePlanName(!!biz);
   return (
     <>

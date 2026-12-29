@@ -3,6 +3,7 @@ import { Inter, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 import './space-theme.css';
 import './liquid-theme.css';
+import { Opening } from '@/components/ui/Opening';
 import { Providers } from './providers';
 
 // Self-hosted at build time (no request to Google from the customer's phone).
@@ -36,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script src="/runtime-config" />
       </head>
       <body>
+        <Opening />
         <Providers>{children}</Providers>
       </body>
     </html>

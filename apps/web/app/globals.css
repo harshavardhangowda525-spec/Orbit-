@@ -267,3 +267,9 @@ span.chip.test-mode-chip { display: inline-block; width: fit-content; padding: 4
 .input.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5; white-space: pre; overflow-x: auto; }
 .sarvam-tool summary { cursor: pointer; }
 .sarvam-tool > .stack { margin-top: 10px; }
+
+/* Orbit's logo film when the app opens (components/ui/Opening.tsx). The page takes the film's own light, and its edges melt into it. */
+#opening { display: none; }
+#opening.on, #opening.out { display: grid; place-items: center; position: fixed; inset: 0; z-index: 9999; background: linear-gradient(#ebe7df 20%, #e0dcd5 80%); }
+#opening.out { opacity: 0; pointer-events: none; transition: opacity 0.35s ease; }
+#opening img { width: min(100vw, 560px, 80vh); aspect-ratio: 1; display: block; -webkit-mask-image: radial-gradient(closest-side, #000 74%, transparent 99%); mask-image: radial-gradient(closest-side, #000 74%, transparent 99%); }
