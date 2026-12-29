@@ -5,6 +5,7 @@ import { api } from '@/lib/api';
 import { useI18n } from '@/lib/i18n';
 import type { ExperienceData, ExperiencePlanChange } from '@/lib/bridge-types';
 import { AgentDot } from '@/components/bridge/Hero';
+import { Logo } from '@/components/ui/Logo';
 
 /** Skippable 2–3s upgrade celebration modal (shown once per upgrade). */
 export function UpgradeCelebration({
@@ -46,7 +47,7 @@ export function UpgradeCelebration({
       <button type="button" className="up-skip" onClick={dismiss} data-testid="upgrade-skip">{t('exp.upgrade.skip')}</button>
       <div className="up-body">
         <div className="up-mark up-pop" aria-hidden>
-          <svg width="74" height="74" viewBox="0 0 64 64"><defs><linearGradient id="upg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff" /><stop offset="1" stopColor="#A99BFF" /></linearGradient></defs><circle cx="32" cy="32" r="11" fill="url(#upg)" /><ellipse cx="32" cy="32" rx="27" ry="10" fill="none" stroke="url(#upg)" strokeWidth="3" transform="rotate(-24 32 32)" /><circle cx="55" cy="22" r="3.5" fill="#fff" /></svg>
+          <Logo size={74} ring="#fff" />
         </div>
         <span className="up-in" style={{ animationDelay: '.3s' }}><span className="up-badge">{wl ? planChange.toPlanName : experience.plan.experience.label}</span></span>
         <h2 className="up-in" style={{ animationDelay: '.45s' }}>{t(titleKey, { plan: planChange.toPlanName, name: ownerName ?? '' })}</h2>

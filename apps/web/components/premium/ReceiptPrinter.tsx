@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n';
 import './premium.css';
+import { Logo } from '@/components/ui/Logo';
 
 export interface Receipt { plan: string; period: string | null; amount: number; reference: string; test: boolean; at: Date }
 
@@ -42,7 +43,7 @@ export function ReceiptPrinter({ receipt, onClose }: { receipt: Receipt; onClose
         </div>
         <div className="rp-feed">
           <div className="rp-paper" style={{ animationDuration: `${PRINT_MS}ms` }}>
-            <svg className="rp-logo" width="30" height="30" viewBox="0 0 64 64" aria-hidden><circle cx="32" cy="32" r="11" fill="currentColor" /><ellipse cx="32" cy="32" rx="27" ry="10" fill="none" stroke="currentColor" strokeWidth="3.5" transform="rotate(-24 32 32)" /></svg>
+            <Logo className="rp-logo" size={30} ring="currentColor" ball="currentColor" />
             {receipt.test && <p className="rp-test">{t('receipt.test')}</p>}
             <hr />
             <div className="rp-line"><b>{receipt.plan}</b><b>{total}</b></div>

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
   title: { default: 'Orbit', template: '%s · Orbit' },
   description: 'Orbit runs your front office: answers customers, books appointments, follows up and briefs you every morning.',
   manifest: '/manifest.webmanifest',
-  icons: { icon: '/icons/icon.svg', apple: '/icons/icon-192.png' },
+  icons: { icon: '/icons/orbit.svg', apple: '/icons/orbit-192.png' },
   appleWebApp: { capable: true, title: 'Orbit', statusBarStyle: 'default' },
 };
 

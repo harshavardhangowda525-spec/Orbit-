@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { SpaceBackdrop } from '@/components/SpaceBackdrop';
 import { useI18n } from '@/lib/i18n';
 import { useSky } from '@/lib/sky';
+import { Logo } from './Logo';
 import { Ic, Round } from './Ui';
 
 /**
@@ -43,7 +44,7 @@ export function OpenTop({ back, onBack, brand }: { back?: string; onBack?: () =>
 export function OrbitMark() {
   return (
     <span className="op-mark">
-      <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden><circle cx="13" cy="13" r="11" fill="none" stroke="#0a64ff" strokeOpacity=".4" strokeWidth="1.6" /><circle cx="13" cy="13" r="5" fill="#0a64ff" /><circle cx="21.5" cy="6" r="2.6" fill="#c2500a" /></svg>
+      <Logo />
       Orbit
     </span>
   );

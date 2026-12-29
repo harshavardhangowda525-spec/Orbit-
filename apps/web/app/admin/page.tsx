@@ -10,6 +10,7 @@ import { Insight } from './insight';
 import { Businesses } from './businesses';
 import { Switches } from './switches';
 import { AdminBell, AdminGate, adminSignOut, Approvals, Budgets, Coupons, Messaging, Overview, PlanPreview, Reports, Settings, Subscriptions, Team } from './centre';
+import { Logo } from '@/components/ui/Logo';
 
 const AGENT_KEYS = ['orbit', 'aria', 'vox', 'nudge', 'ledger', 'spark', 'muse', 'khata'] as const;
 const LIMIT_FIELDS: { key: string; label: string; nullable: boolean }[] = [
@@ -105,7 +106,7 @@ function Shell({ role }: { role: string }) {
     <>
       <aside className="la-side" aria-label="Admin">
         <div className="la-brand">
-          <span className="la-mark"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="3.2" fill="#fff" /><ellipse cx="12" cy="12" rx="9.5" ry="4.2" transform="rotate(-25 12 12)" /></svg></span>
+          <span className="la-mark"><Logo size={24} ring="#fff" /></span>
           <div><b>Orbit</b><span>Admin</span></div>
         </div>
         <nav className="la-nav">

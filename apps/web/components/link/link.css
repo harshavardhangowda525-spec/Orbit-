@@ -24,7 +24,6 @@
 /* ---------- /pc: the computer ---------- */
 .pc-wrap{position:relative;z-index:1;max-width:1040px;margin:0 auto;padding:48px 28px 40px;min-height:100dvh;display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
 .pc-brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.02em;margin-bottom:34px}
-.pc-brand i{width:30px;height:30px;border-radius:10px;background:#0B0B0F;color:#fff;font-style:normal;display:grid;place-items:center;font-size:15px}
 .pc-left h1{margin:0 0 14px;font-size:44px;line-height:1.05;font-weight:800;letter-spacing:-.035em}
 .pc-left>p{margin:0 0 30px;font-size:17px;line-height:1.5;color:#4A4A52;max-width:440px}
 .pc-steps{list-style:none;margin:0 0 34px;padding:0;display:grid;gap:14px}

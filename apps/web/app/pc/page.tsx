@@ -8,6 +8,7 @@ import { api, ApiError, session } from '@/lib/api';
 import { homeFor, useSession } from '@/lib/session';
 import { useI18n } from '@/lib/i18n';
 import { CheckDraw } from '@/components/motion/Kit';
+import { Logo } from '@/components/ui/Logo';
 
 interface Start { code: string; secret: string; url: string; expiresAt: string; qrSvg: string }
 type Poll = { status: 'pending' | 'expired' | 'denied' } | { status: 'approved'; token: string; businessId: string | null };
@@ -111,7 +112,7 @@ export default function PcPage() {
       <div className="lk-blob b2" aria-hidden />
       <div className="pc-wrap">
         <section className="pc-left">
-          <div className="pc-brand"><i>O</i>Orbit</div>
+          <div className="pc-brand"><Logo size={30} />Orbit</div>
           <h1>{t('link.pc.title')}</h1>
           <p>{t('link.pc.sub')}</p>
           <ol className="pc-steps">

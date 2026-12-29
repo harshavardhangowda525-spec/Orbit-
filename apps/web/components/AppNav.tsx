@@ -17,6 +17,7 @@ import { Ic, List, Person, Round, Row, Sec } from '@/components/ui/Ui';
 import { CommandBar, toggleAsk, useAskOpen } from '@/components/CommandBar';
 import './app-nav.css';
 import type { View } from '@/lib/bridge-types';
+import { Logo } from '@/components/ui/Logo';
 
 export type NavKey = View | 'inbox' | 'chat' | 'posts' | 'dex' | 'computer' | 'account';
 
@@ -335,7 +336,7 @@ export function AppNav({ active, onSelect, business, badges = {}, whiteLabel = f
       <aside className="app-side" aria-label={t('nav.label')} data-testid="app-nav">
         <div className="side-brand">
           {whiteLabel ? <Person name={business || biz?.name} size={26} /> : (
-            <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden><circle cx="13" cy="13" r="11" fill="none" stroke="var(--u-main)" strokeOpacity=".4" strokeWidth="1.6" /><circle cx="13" cy="13" r="5" fill="var(--u-main)" /><circle cx="21.5" cy="6" r="2.6" fill="#c2500a" /></svg>
+            <Logo />
           )}
           <b>{whiteLabel ? (business || biz?.name || '') : 'Orbit'}</b>
         </div>

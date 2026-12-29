@@ -1,8 +1,8 @@
 // Minimal service worker: makes Orbit installable and keeps static assets fast on slow networks.
 // API calls are never cached (always fresh business data).
-const CACHE = 'orbit-static-v1';
+const CACHE = 'orbit-static-v2';
 self.addEventListener('install', (e) => self.skipWaiting());
-self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((all) => Promise.all(all.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
@@ -26,8 +26,8 @@ self.addEventListener('push', (e) => {
   e.waitUntil(
     self.registration.showNotification(d.title || 'Orbit', {
       body: d.body || '',
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
+      icon: '/icons/orbit-192.png',
+      badge: '/icons/orbit-badge.png',
       tag: d.tag || undefined,
       renotify: !!d.tag,
       data: { url: d.url || '/bridge' },
