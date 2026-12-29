@@ -463,6 +463,11 @@ describe('Dex', () => {
     try {
       expect((await s.lap.state()).claude).toBe(true);
       expect((await other.lap.state()).claude).toBe(false);
+      // No Groq key at all: this shop can still use Dex, the other cannot.
+      delete process.env.GROQ_API_KEY;
+      expect((await look(s)).ready).toBe(true);
+      expect((await look(other)).ready).toBe(false);
+      await other.api.post('/dex/messages', { text: 'Mail Anil' }).expect(503);
       const job = await give(s, 'Mail Anil');
       await s.lap.state();
       const ready = (have = 0) => ({ state: 'ready', have });
@@ -497,6 +502,7 @@ describe('Dex', () => {
       expect(r.status).toBe('failed');
       expect(JSON.stringify((await look(s)).messages.at(-1))).toMatch(/reached its limit.*resets 3pm/);
       expect(groq.calls).toHaveLength(0);
+      process.env.GROQ_API_KEY = 'test';
       // Anyone else who says they have Claude still gets Orbit's own.
       const theirs = await give(other);
       await other.lap.state();
@@ -506,7 +512,7 @@ describe('Dex', () => {
       await s.lap.state();
       expect((await s.lap.step(next, { seq: 0, claude: { state: 'signed_out', have: 0 } })).status).toBe('failed');
       expect(JSON.stringify((await look(s)).messages.at(-1))).toContain('type claude and sign in');
-    } finally { delete process.env.DEX_CLAUDE_FOR; }
+    } finally { delete process.env.DEX_CLAUDE_FOR; process.env.GROQ_API_KEY = 'test'; }
   });
 
   it('checks settings and keeps websites tidy', async () => {

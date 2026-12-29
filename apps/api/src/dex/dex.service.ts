@@ -79,7 +79,7 @@ export class DexService implements OnModuleInit {
       const mine = !!l && l.user_id === t.userId && !u.impersonation;
       const biz = (await tx.one(`SELECT timezone FROM businesses WHERE id = app_current_business()`))!;
       const base = {
-        ready: dexReady(), access: await this.billing.access(tx, l?.machine_hash ?? null), timezone: biz.timezone as string,
+        ready: dexReady(t.businessId), access: await this.billing.access(tx, l?.machine_hash ?? null), timezone: biz.timezone as string,
         laptop: l ? { id: l.id, name: l.name, os: l.os, on: !!l.on, accepted: !!l.accepted_at, folder: l.folder, settings: settingsOf(l.settings), mine } : null,
       };
       // What Dex saw and did is for the person whose laptop it is.
@@ -133,7 +133,7 @@ export class DexService implements OnModuleInit {
   }
 
   private async newJob(tx: Tx, l: any, ask: string, userId: string, o: { repeatId?: string; title?: string; wait?: boolean }) {
-    if (!dexReady()) throw new AppError(503, 'dex_not_ready', 'Dex is not switched on yet. Please try again soon.');
+    if (!dexReady(l.business_id)) throw new AppError(503, 'dex_not_ready', 'Dex is not switched on yet. Please try again soon.');
     const a = await this.billing.access(tx, l.machine_hash);
     if (!a.paid && !a.freeLeft) throw new AppError(402, 'dex_plan', 'Your free jobs are used up. Add Dex to go on.');
     if (a.paid && a.used >= a.cap) throw new AppError(402, 'dex_cap', `You have used this month's ${a.cap} laptop jobs. New ones come on the 1st.`);

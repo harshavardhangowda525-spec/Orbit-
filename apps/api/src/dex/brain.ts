@@ -5,7 +5,8 @@ import { AiUnavailableError } from '../ai/provider';
 import { groqModel, groqSee, groqUrl } from '../ai/groq.provider';
 
 /** Dex runs on Groq, on models of its own: Groq counts its limits per model, so a long job never uses up Aria's. */
-export const dexReady = () => !!process.env.GROQ_API_KEY;
+/** Ready when Groq has a key, or when this business's laptop thinks with its owner's own Claude. */
+export const dexReady = (businessId: string) => !!process.env.GROQ_API_KEY || ownClaude(businessId);
 const models = () => (process.env.DEX_MODEL || 'qwen/qwen3.8-27b,openai/gpt-oss-20b').split(',').map((m) => m.trim()).filter(Boolean);
 /** What one request may hold. Groq's free plan allows about 8,000 tokens a minute, question and answer together. */
 const ROOM = () => Number(process.env.DEX_TOKENS) || 7500;
