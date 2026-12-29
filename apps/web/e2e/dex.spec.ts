@@ -114,6 +114,9 @@ test('Dex: price, connect a laptop, a job watched and checked, undo, weekly, asl
   // It asks; the owner changes the words, then says yes.
   expect((await lap.work()).status).toBe('asking');
   await page.goto('/dex');
+  // The owner's own yes stands in the list, and is not ticked yet.
+  await expect(page.getByTestId('dex-asks').locator('[aria-current=step]')).toHaveText('Your yes');
+  await snap(page, 'Asks');
   await page.getByTestId('dex-check').click();
   await expect(page.getByTestId('dex-ask')).toContainText('three new bills');
   await expect(page.locator('[data-testid="dex-screen"] img')).toBeVisible();
@@ -137,6 +140,7 @@ test('Dex: price, connect a laptop, a job watched and checked, undo, weekly, asl
   expect(sent.grants).toEqual([expect.objectContaining({ kind: 'send', to: 'Anil Kumar' })]);
   expect((await lap.work()).status).toBe('done');
   await expect(page.getByTestId('dex-result')).toContainText('₹11,199');
+  await expect(page.getByTestId('dex-result').locator('li:not(.s2)')).toHaveCount(0);
   await snap(page, 'Done');
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByTestId('dex-open').click()]);
   expect(file.suggestedFilename()).toBe('Bills.xlsx');
