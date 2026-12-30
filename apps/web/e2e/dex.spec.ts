@@ -209,6 +209,7 @@ test('Dex: price, connect a laptop, a job watched and checked, undo, weekly, asl
   await lap.work();
   await expect(page.getByTestId('dex-says').last()).toContainText('blush');
   await expect(page.getByTestId('dex-typing')).toHaveCount(0);
+  await expect(page.getByTestId('dex-every')).toHaveCount(0); // nothing to repeat about a joke
   await snap(page, 'Talk');
 
   // What Dex may use, and its websites.

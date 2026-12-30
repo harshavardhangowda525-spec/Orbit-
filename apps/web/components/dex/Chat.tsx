@@ -113,7 +113,7 @@ export function DexChat({ data, reload }: { data: DexView; reload: () => Promise
   const awake = !l.settings.awake && (
     <List><Row lead={<RoseTile n="bolt" />} t={t('dex.l.awake')} sub={t('dex.l.awake_sub')} end={<Switch on={false} label={t('dex.l.awake')} disabled={busy} onChange={() => run('/dex/laptop', { method: 'PATCH', body: { awake: true } })} data-testid="dex-awake" />} /></List>
   );
-  const again = !live && last?.status === 'done' && last.actions > 0 && !last.repeatId;
+  const again = !live && last?.status === 'done' && last.actions > 0 && !last.repeatId && data.messages[data.messages.length - 1]?.jobId === last.id;
   return (
     <Convo at={`${data.messages.length}${live?.status}${live?.pending?.id}${last?.status}`} data-testid="dex-chat"
       head={<ThreadHead onBack={() => (window.history.length > 1 ? router.back() : router.push('/bridge'))} lead={<Agent agent="dex" />} title="Dex" sub={<span data-testid="dex-status">{status}</span>} end={<span className="dx-blue"><Round n="pc" label={t('dex.l.title')} href="/dex/laptop" data-testid="dex-laptop-open" /></span>} />}
