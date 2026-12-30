@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { DbService } from '../src/db/db.service';
 import { DexService } from '../src/dex/dex.service';
 import { fit, wakeModels } from '../src/dex/brain';
+import { smallTalk } from '../src/dex/talk';
 import { BillingService } from '../src/billing/billing.service';
 import { api, bootApp, onboard, signIn } from './helpers';
 import { FakeGroq, tool, words } from './fake-groq';
@@ -154,6 +155,39 @@ describe('Dex', () => {
     await s.api.post(`/dex/jobs/${job}/undo`).expect(400);
   });
 
+  it('small talk is answered at once, starts no job, counts, and disturbs nothing', async () => {
+    const s = await shop('Chatty Salon');
+    await post('/dex/app/bye', {}, s.lap.key).expect(200); // even with the laptop asleep
+    await s.api.post('/dex/messages', { text: 'Hey, how are you buddy?' }).expect(201);
+    let o = await look(s);
+    expect(o).toMatchObject({ live: null, jobs: [], access: { freeLeft: 2 } });
+    expect(o.messages.map((m: any) => m.mine)).toEqual([true, false]);
+    expect(o.messages[1].body.key).toMatch(/^dex\.t\.how\.\d$/);
+    expect((await s.lap.state()).job).toBeNull();
+    // In the middle of "send it?" the question stays, and the talk is not taken for an answer.
+    const job = await give(s);
+    groq.answers = [[steps(), tool('ask_owner', { kind: 'send', title: 'Send it?', to: 'a' })]];
+    await s.lap.step(job, { seq: 0 });
+    await s.api.post('/dex/messages', { text: 'thanks bro 🙏' }).expect(201);
+    o = await look(s);
+    expect(o.live).toMatchObject({ id: job, status: 'asking', pending: { kind: 'send' } });
+    expect(o.messages.at(-1).body.key).toMatch(/^dex\.t\.thanks/);
+    expect(o.access.freeLeft).toBe(1);
+    await s.api.post('/dex/messages', { text: 'good night' }).expect(201);
+    expect((await s.api.post('/dex/messages', { text: 'hello' }).expect(402)).body.error.code).toBe('dex_plan');
+    expect(groq.calls).toHaveLength(1);
+  });
+
+  it('knows small talk from work', () => {
+    const is = (k: string, ...m: string[]) => m.forEach((x) => expect([x, smallTalk(x)]).toEqual([x, k]));
+    is('how', 'hey how are you', 'Hey, how are you buddy?', "What's up bro", 'wassup', 'hi dex, how’s it going?', 'kaise ho bhai', 'नमस्ते, कैसे हो?', 'ನಮಸ್ಕಾರ, ಹೇಗಿದ್ದೀರಾ?');
+    is('hello', 'hi', 'Heyyyyy', 'hello Dex!', 'hey there 👋', 'नमस्ते जी', 'ನಮಸ್ಕಾರ', 'good evening');
+    is('thanks', 'thanks', 'ok thank you so much', 'धन्यवाद', 'thx man');
+    is('praise', 'great job dex', "you're the best");
+    is('night', 'good night'); is('bye', 'bye, see you tomorrow'); is('morning', 'Good morning Dex'); is('who', 'who are you?', 'hi, what can you do'); is('fine', "I'm good, and you?"); is('wish', 'happy new year buddy');
+    for (const x of ['yes', 'ok', 'send it', 'thanks, send it', 'hi, find the price list', 'hello, write an email to Anil saying hello', 'perfect', '👍', 'good', 'who are you sending it to', 'reply good morning to Priya', 'open whatsapp', 'you', 'now', 'no thanks', '', 'say thank you to Anil', 'how are you going to do it', 'bye '.repeat(40)]) expect([x, smallTalk(x)]).toEqual([x, null]);
+  });
+
   it('a no, a change, a question, and a new website', async () => {
     const s = await shop('No Salon');
     const job = await give(s);
@@ -252,7 +286,7 @@ describe('Dex', () => {
     expect((await look(s)).jobs.map((j: any) => j.status)).toEqual(['queued', 'cancelled']);
   });
 
-  it('three free jobs per laptop, then the plan; a greeting is free', async () => {
+  it('three free ones per laptop, then the plan; talking counts too', async () => {
     const machine = randomUUID();
     const s = await onboard(app, 'salon', 'Free Salon');
     const lap = await connect(s, machine);
@@ -264,8 +298,9 @@ describe('Dex', () => {
       return r.status;
     };
     expect(await run(s, lap, [words('Hello! What shall I do?')])).toBe('done');
-    expect((await look(s)).access.freeLeft).toBe(3);
-    for (let i = 0; i < 3; i++) expect(await run(s, lap, [tool('look')], [words('Done.')])).toBe('done');
+    expect((await look(s)).access.freeLeft).toBe(2);
+    expect((await look(s)).jobs).toEqual([]); // only words: nothing to list as a job
+    for (let i = 0; i < 2; i++) expect(await run(s, lap, [tool('look')], [words('Done.')])).toBe('done');
     expect((await s.api.post('/dex/messages', { text: 'one more' }).expect(402)).body.error.code).toBe('dex_plan');
     // The same laptop with a new business gets no new free jobs.
     await s.api.delete('/dex/laptop').expect(200);
@@ -380,7 +415,7 @@ describe('Dex', () => {
     expect((await look(s)).access.freeLeft).toBe(3);
     delete process.env.GROQ_API_KEY;
     expect((await look(s)).ready).toBe(false);
-    await s.api.post('/dex/messages', { text: 'hi' }).expect(503);
+    await s.api.post('/dex/messages', { text: 'open my sheet' }).expect(503);
     process.env.GROQ_API_KEY = 'test';
   });
 

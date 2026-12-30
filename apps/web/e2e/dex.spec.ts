@@ -96,7 +96,7 @@ test('Dex: price, connect a laptop, a job watched and checked, undo, weekly, asl
     [tool('ask_owner', { kind: 'send', title: 'Send this email to Anil?', to: 'Anil Kumar, accountant', subject: 'Bills, 22 to 24 December', body: 'Hi Anil, three new bills this week, ₹11,199 in all. The sheet is attached.\nMeera, Glow Studio', files: ['Bills sheet, 3 new rows'], yes: 'Send it' })],
   ];
   await page.getByTestId('dex-go').click();
-  await expect(page.getByTestId('dex-now')).toBeVisible();
+  await expect(page.getByTestId('dex-typing')).toBeVisible();
   const { job } = await lap.state();
   const first = await lap.step(job.id, { seq: job.seq });
   expect(first.actions[0].name).toBe('look');
@@ -158,9 +158,10 @@ test('Dex: price, connect a laptop, a job watched and checked, undo, weekly, asl
   // Undo is a job of its own; stop it.
   await page.goto('/dex');
   await page.getByTestId('dex-undo').click();
-  await expect(page.getByTestId('dex-now')).toBeVisible();
+  await expect(page.getByTestId('dex-typing')).toBeVisible();
   groq.answers = [[tool('look')]];
   await lap.step((await lap.state()).job.id, { seq: 0 });
+  await expect(page.getByTestId('dex-now')).toBeVisible();
   await page.getByTestId('dex-stop').click();
   await expect(page.getByTestId('dex-now')).toHaveCount(0);
   await expect(page.getByTestId('dex-says').last()).toContainText('Stopped');
@@ -195,6 +196,21 @@ test('Dex: price, connect a laptop, a job watched and checked, undo, weekly, asl
   await page.getByTestId('test-pay').click();
   await expect(page.getByTestId('dex-chat')).toBeVisible();
 
+  // Just talking: an answer at once and no job. Something Orbit has no ready words for goes to Dex, still without a job card.
+  const says = async (words: string) => { await page.getByTestId('dex-input').fill(words); await page.getByTestId('dex-go').click(); await expect(page.getByTestId('dex-me').last()).toHaveText(words); };
+  await says('Hey, how are you buddy?');
+  await expect(page.getByTestId('dex-says').last()).toHaveText(/good|great/i);
+  expect((await lap.state()).job).toBeNull();
+  await says('Tell me a joke');
+  await expect(page.getByTestId('dex-typing')).toBeVisible();
+  await expect(page.getByTestId('dex-now')).toHaveCount(0);
+  await snap(page, 'Typing');
+  groq.answers = [[tool('finish', { reply: 'Why did the sheet blush? It saw the cells.' })]];
+  await lap.work();
+  await expect(page.getByTestId('dex-says').last()).toContainText('blush');
+  await expect(page.getByTestId('dex-typing')).toHaveCount(0);
+  await snap(page, 'Talk');
+
   // What Dex may use, and its websites.
   await page.getByTestId('dex-laptop-open').click();
   await expect(page.getByTestId('dex-laptop')).toContainText('Only the “Glow Studio” folder');
@@ -207,7 +223,7 @@ test('Dex: price, connect a laptop, a job watched and checked, undo, weekly, asl
   await expect(page.getByTestId('dex-sites-sheet')).toContainText('indiamart.com');
   await page.getByRole('button', { name: 'Close' }).click();
   await page.getByTestId('dex-jobs-open').click();
-  await expect(page.getByTestId('dex-month')).toContainText('0 of 40');
+  await expect(page.getByTestId('dex-month')).toContainText('2 of 40');
   await page.getByTestId('dex-cancel').click();
   await page.getByTestId('dex-cancel-yes').click();
   await expect(page.getByTestId('dex-month')).toContainText('Dex ends');

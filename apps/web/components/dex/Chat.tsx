@@ -12,11 +12,13 @@ import { useDexTime, useDo, type DexJob, type DexView } from './data';
 import { RoseTile, Steps, Switch, WhenSheet } from './parts';
 
 const STATUS: Partial<Record<DexJob['status'], string>> = { asking: 'dex.s.asking', signin: 'dex.s.asking', paused: 'dex.s.paused' };
+/** Just sent, and nothing touched yet: it may only need words back, so no job is shown. A slow start does show, so it can be stopped. */
+const isNew = (j: DexJob) => ['queued', 'running'].includes(j.status) && !j.actions && !j.steps?.length && Date.now() - Date.parse(j.at) < 15_000;
 /** One line about Dex: what it is doing, or how the laptop is. */
 export function useStatus(d: DexView) {
   const { t } = useI18n();
   const l = d.laptop!;
-  return t(!l.on ? 'dex.s.asleep' : !l.accepted ? 'dex.s.yes' : d.live ? STATUS[d.live.status] ?? 'dex.s.working' : 'dex.s.on');
+  return t(!l.on ? 'dex.s.asleep' : !l.accepted ? 'dex.s.yes' : d.live ? (isNew(d.live) ? 'dex.s.typing' : STATUS[d.live.status] ?? 'dex.s.working') : 'dex.s.on');
 }
 
 /** Talk to Dex: give it work, answer it, and see what it did. */
@@ -131,7 +133,7 @@ export function DexChat({ data, reload }: { data: DexView; reload: () => Promise
         const j = ends.get(m.id);
         return [<Bubble key={m.id} mine={m.mine} data-testid={m.mine ? 'dex-me' : 'dex-says'}>{m.body.text ?? ts(m.body as any)}</Bubble>, j && result(j)];
       })}
-      {live && now(live)}
+      {live && (isNew(live) ? <div className="dx-typing" role="status" aria-label={t('dex.s.typing')} data-testid="dex-typing"><i /><i /><i /></div> : now(live))}
       {!l.accepted && l.on && <Card className="dx-card ring" data-testid="dex-yes"><h2>{t('dex.s.yes')}</h2><p>{t('dex.s.yes_sub')}</p></Card>}
       {asleep && (
         <Card className="dx-card" data-testid="dex-asleep">

@@ -84,3 +84,9 @@
 /* The laptop button is the way in, so it is blue; sending yourself the link is a small extra, so it is not. */
 .space-theme.space-theme .dx-blue .u-round { color: var(--u-link); }
 .space-theme.space-theme .u-btn.dx-plain { color: var(--u-ink); }
+
+.dx-typing { align-self: flex-start; display: inline-flex; gap: 5px; padding: 15px 16px; border-radius: 20px; border-bottom-left-radius: 6px; background: var(--u-card, #fff); }
+.dx-typing i { width: 7px; height: 7px; border-radius: 50%; background: var(--u-mut); animation: dx-typing 1.2s infinite ease-in-out; }
+.dx-typing i:nth-child(2) { animation-delay: .15s; } .dx-typing i:nth-child(3) { animation-delay: .3s; }
+@keyframes dx-typing { 0%, 60%, 100% { opacity: .35; transform: none; } 30% { opacity: 1; transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .dx-typing i { animation: none; opacity: .6; } }

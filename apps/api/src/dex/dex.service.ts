@@ -14,12 +14,15 @@ import { AiUnavailableError } from '../ai/provider';
 import { answered, asked, finishedSteps, newSteps, onStep } from './steps';
 import { Busy, check, dexPrompt, dexReady, forClaude, forLaptop, fromClaude, ownClaude, mailUrl, readPicture, think, type Finish, type Message, type Steps, type Use } from './brain';
 import { DexBilling } from './dex.billing';
+import { reply, smallTalk, type Talk } from './talk';
 
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const PAIR_MS = 10 * 60_000;
 /** The laptop checks in at least every 10 seconds. */
 const ON = `l.last_seen_at > now() - interval '45 seconds'`;
 const LIVE = `status IN ('queued', 'running', 'paused', 'asking', 'signin')`;
+/** Dex only talked: it counts, but it is not a job to list. */
+const JUST_TALK = `(status = 'done' AND actions = 0 AND steps = '[]' AND result IS NULL AND repeat_id IS NULL)`;
 /** One job may take this many actions and cost this much before Dex must wrap up. */
 const MAX_ACTIONS = 200;
 const MAX_USD = 2;
@@ -85,7 +88,7 @@ export class DexService implements OnModuleInit {
       };
       // What Dex saw and did is for the person whose laptop it is.
       if (!mine) return { ...base, live: null, jobs: [], messages: [], repeats: [] };
-      const jobs = (await tx.q(`SELECT ${this.cols} FROM dex_jobs ORDER BY created_at DESC LIMIT 40`)).map((j) => this.json(j));
+      const jobs = (await tx.q(`SELECT ${this.cols} FROM dex_jobs WHERE NOT ${JUST_TALK} ORDER BY created_at DESC LIMIT 40`)).map((j) => this.json(j));
       return {
         ...base, live: jobs.find((j) => dexIsLive(j.status)) ?? null, jobs,
         messages: (await tx.q(`SELECT id, job_id AS "jobId", mine, body, created_at AS at FROM dex_messages ORDER BY created_at DESC LIMIT 60`)).reverse(),
@@ -117,11 +120,14 @@ export class DexService implements OnModuleInit {
     return tx.q(`INSERT INTO push_outbox (kind, title, body, link, user_id) VALUES ('needsYou', $1, $2, $3, $4)`, [JSON.stringify({ key }), JSON.stringify(body), link, userId]);
   }
 
-  /** A message to Dex: the answer to its question, a word during a job, or a new job. */
+  /** A message to Dex: small talk, the answer to its question, a word during a job, or a new job. */
   message(t: Tenant, u: AuthUser, raw: string) {
     return this.db.withTenant(t.businessId, async (tx) => {
       const l = await this.mustBeMine(tx, t, u);
       const live = await tx.one(`SELECT ${this.cols}, turn FROM dex_jobs WHERE ${LIVE} FOR UPDATE`);
+      // Small talk leaves a running job, and a "send it?" that is waiting, just as they are.
+      const talk = live?.status === 'asking' && live.pending.kind === 'question' ? null : smallTalk(raw);
+      if (talk) return { jobId: await this.chat(tx, l, raw, talk, t.userId) };
       if (live) {
         await this.say(tx, live.id, true, { text: raw });
         if (live.status === 'asking') await this.answerIn(tx, live, l, live.pending.kind === 'question', raw);
@@ -133,11 +139,30 @@ export class DexService implements OnModuleInit {
     }, t.userId);
   }
 
-  private async newJob(tx: Tx, l: any, ask: string, userId: string, o: { repeatId?: string; title?: string; wait?: boolean }) {
-    if (!dexReady(l.business_id)) throw new AppError(503, 'dex_not_ready', 'Dex is not switched on yet. Please try again soon.');
+  /** Is there anything left of the month, or of the free ones? One message at a time, so two at once cannot share the last. */
+  private async room(tx: Tx, l: any) {
+    await tx.q(`SELECT 1 FROM dex_laptops WHERE id = $1 FOR UPDATE`, [l.id]);
     const a = await this.billing.access(tx, l.machine_hash);
     if (!a.paid && !a.freeLeft) throw new AppError(402, 'dex_plan', 'Your free jobs are used up. Add Dex to go on.');
-    if (a.paid && a.used >= a.cap) throw new AppError(402, 'dex_cap', `You have used this month's ${a.cap} laptop jobs. New ones come on the 1st.`);
+    if (a.paid && a.used >= a.cap) throw new AppError(402, 'dex_cap', `You have used this month's ${a.cap} jobs and chats. New ones come on the 1st.`);
+    return a;
+  }
+
+  /** A friendly word back, at once, awake or asleep. It uses one of the month's, like a job. */
+  private async chat(tx: Tx, l: any, raw: string, kind: Talk, userId: string) {
+    const a = await this.room(tx, l);
+    const j = (await tx.one(`INSERT INTO dex_jobs (laptop_id, ask, title, status, machine_hash, created_by, counted, free, ended_at) VALUES ($1, $2, left($2, 60), 'done', $3, $4, true, $5, now()) RETURNING id`, [l.id, raw, l.machine_hash, userId, !a.paid]))!;
+    const last = await tx.one(`SELECT body->>'key' AS key FROM dex_messages WHERE body->>'key' LIKE 'dex.t.%' ORDER BY created_at DESC LIMIT 1`);
+    const who = await tx.one(`SELECT name FROM users WHERE id = $1`, [userId]);
+    await this.say(tx, j.id, true, { text: raw, talk: true });
+    await this.say(tx, j.id, false, reply(kind, who?.name ?? '', last?.key ?? null));
+    liveToBusiness(tx, { type: 'dex.changed' });
+    return j.id as string;
+  }
+
+  private async newJob(tx: Tx, l: any, ask: string, userId: string, o: { repeatId?: string; title?: string; wait?: boolean }) {
+    if (!dexReady(l.business_id)) throw new AppError(503, 'dex_not_ready', 'Dex is not switched on yet. Please try again soon.');
+    await this.room(tx, l);
     const ready = l.on && l.accepted_at;
     // Asked by hand while the laptop is off: check whether it should wait. A weekly job simply waits.
     const status = o.wait ? 'waiting' : ready ? 'queued' : 'offline';
@@ -572,7 +597,7 @@ export class DexService implements OnModuleInit {
       else if (!turn) {
         const p = localParts(new Date(), l.timezone);
         system = dexPrompt({ business: l.business, person: l.person || 'the owner', language: LANG[l.default_language] ?? 'English', os: l.os, folder: l.folder, today: `${weekdayOf(p.date)} ${p.date}`, settings });
-        const before = await tx.q(`SELECT mine, body FROM dex_messages WHERE job_id <> $1 AND body ? 'text' AND created_at > now() - interval '1 day' ORDER BY created_at DESC LIMIT 6`, [j.id]);
+        const before = await tx.q(`SELECT mine, body FROM dex_messages WHERE job_id <> $1 AND body ? 'text' AND NOT body ? 'talk' AND created_at > now() - interval '1 day' ORDER BY created_at DESC LIMIT 6`, [j.id]);
         content = text(`${before.length ? `Earlier messages, only for context:\n${before.reverse().map((m) => `${m.mine ? 'Owner' : 'Dex'}: ${m.body.text}`).join('\n')}\n\nThe job now:\n` : ''}${j.ask}${b?.open ? `\n\n(Your window still has ${b.open} open from before.)` : ''}`);
       } else {
         content = turn.uses.map((u) => ({ type: 'tool_result', tool_use_id: u.id, ...turn.results[u.id] }));
@@ -592,23 +617,24 @@ export class DexService implements OnModuleInit {
     liveToBusiness(tx, { type: 'dex.changed' });
   }
 
-  /** Give the laptop its next actions. The first ones make the job count towards the month. */
+  /** Give the laptop its next actions. The first ones make the job count towards the month; one that only needed words counts when it is answered. */
   private async hand(tx: Tx, j: any, uses: Use[], types = false): Promise<Batch> {
     // A laptop that can type an email in front of the owner does; an older one opens it already filled in.
     const batch: Batch = { actions: uses.map((u) => (u.name === 'write_email' ? (types ? { id: u.id, name: 'write_email', input: { ...u.input, url: mailUrl(u.input ?? {}) } } : { id: u.id, name: 'open_site', input: { url: mailUrl(u.input ?? {}) } }) : { id: u.id, name: u.name, input: u.input ?? {} })), grants: j.pending?.grant ? [j.pending.grant] : [] };
-    if (!j.counted) {
-      const machine = (await tx.one(`SELECT machine_hash FROM dex_jobs WHERE id = $1`, [j.id]))!.machine_hash;
-      const paid = (await this.billing.access(tx, machine)).paid;
-      await tx.q(`UPDATE dex_jobs SET counted = true, free = $2 WHERE id = $1`, [j.id, !paid]);
-    }
+    if (!j.counted) await this.count(tx, j);
     await tx.q(`UPDATE dex_jobs SET batch = $2, pending = NULL, actions = actions + $3 WHERE id = $1`, [j.id, JSON.stringify(batch), uses.length]);
     return batch;
+  }
+  private async count(tx: Tx, j: any) {
+    const machine = (await tx.one(`SELECT machine_hash FROM dex_jobs WHERE id = $1`, [j.id]))!.machine_hash;
+    const paid = (await this.billing.access(tx, machine)).paid;
+    await tx.q(`UPDATE dex_jobs SET counted = true, free = $2 WHERE id = $1`, [j.id, !paid]);
   }
 
   /** Dex has answered: keep it, unless the owner stopped the job meanwhile. */
   private heard(lap: Laptop, jobId: string, a: { content: any[]; stop: string | null; cost: number }, waiting?: number) {
     return this.db.withTenant(lap.businessId, async (tx) => {
-      const j = await tx.one(`SELECT id, status, steps, created_by FROM dex_jobs WHERE id = $1 FOR UPDATE`, [jobId]);
+      const j = await tx.one(`SELECT id, status, steps, counted, created_by FROM dex_jobs WHERE id = $1 FOR UPDATE`, [jobId]);
       if (!j) return;
       if (waiting) { // from the laptop: only for the turn that is waiting, and only once
         const t = await tx.one(`SELECT n, role FROM dex_turns WHERE job_id = $1 ORDER BY n DESC LIMIT 1`, [jobId]);
@@ -631,6 +657,7 @@ export class DexService implements OnModuleInit {
   }
 
   private async finished(tx: Tx, j: any, f: Finish) {
+    if (!j.counted && f.worked !== false) await this.count(tx, j);
     const result = f.headline || f.facts?.length ? { headline: f.headline, total: f.total, facts: f.facts, undo: f.undo } : null;
     await tx.q(`UPDATE dex_jobs SET result = $2, steps = $3 WHERE id = $1`, [j.id, result && JSON.stringify(result), JSON.stringify(finishedSteps(j.steps ?? [], f.worked !== false))]);
     await this.end(tx, j.id, 'done', { text: f.reply });
