@@ -19,7 +19,7 @@ interface Meter { used: number; cap: number | null; resetsAt?: string }
 interface Billing {
   plan: Plan; plans: Plan[]; usage: { aiConversations: number; staff: number; tasks: number };
   meters: { today: Meter; month: Meter; assistantToday: Meter; wallet: number } | null;
-  subscription: { planCode: string; billingPeriod?: BillingPeriod; status: string; url: string | null; currentEnd: string | null; cancelAtCycleEnd: boolean } | null; billing: boolean; testMode?: boolean;
+  subscription: { planCode: string; billingPeriod?: BillingPeriod; status: string; url: string | null; currentEnd: string | null; cancelAtCycleEnd: boolean } | null; billing: boolean; testMode?: boolean; graceUntil?: string | null;
 }
 export interface TestOrder { orderId: string; code?: string; name: string; amount: number; period?: BillingPeriod }
 
@@ -155,9 +155,10 @@ export function PlanView() {
       setEnding('ask');
     }
   };
-  const shown = b?.plans.filter((p) => p.code !== b.plan.code && !p.features.customPricing) ?? [];
+  // The plan they are on is offered again only when its payment ran out and it is about to end.
+  const shown = b?.plans.filter((p) => (p.code !== b.plan.code || !!b.graceUntil) && !p.features.customPricing) ?? [];
   // Start on the next plan up; that is the one most owners want to look at.
-  const next = shown.find((p) => p.prices.INR > (b?.plan.prices.INR ?? 0)) ?? shown[0];
+  const next = (b?.graceUntil && shown.find((p) => p.code === b.plan.code)) || (shown.find((p) => p.prices.INR > (b?.plan.prices.INR ?? 0)) ?? shown[0]);
   const [pick, setPick] = useState<string | null>(null);
   const [talk, setTalk] = useState(false);
   const loc = lang === 'en' ? 'en-IN' : `${lang}-IN`;

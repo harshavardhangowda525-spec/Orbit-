@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { translate, type BusinessType } from '@orbit/shared';
+import { planAllowsPower, translate, type BusinessType, type PlanFeatures } from '@orbit/shared';
 import { DbService, type Tx } from '../db/db.service';
 import { agentName, fact, firstName, recordTrace } from '../trust/trace';
 import { TemplatesService } from '../templates/templates.service';
@@ -28,6 +28,8 @@ export interface AriaResult {
   reason?: string;
 }
 
+/** Aria's replies to one chat in 24 hours; far more than any real booking needs. */
+const MAX_REPLIES_A_DAY = 60;
 /** Read-only tools while Aria checks what an unclear voice note said. */
 const CLARIFY_TOOLS = ['search_knowledge', 'send_service_info', 'get_customer', 'check_availability', 'handover_to_human'];
 
@@ -66,7 +68,13 @@ export class AriaService {
       // Plan allowance (daily / monthly, with grace for chats already under way). Customers never hear about it.
       const allowance = conv.handled_by === 'aria' ? await this.usage.check(tx, conversationId, now) : { allowed: true };
       const overLimit = !allowance.allowed ? (allowance.scope ?? 'day') : null;
-      return { conv, biz, agent, agentKey, services, staff, history: history.reverse(), customer, overLimit };
+      // A channel that came with a paid plan stays connected after the plan ends, but the team answers it.
+      const plan = await tx.one<{ features: PlanFeatures }>(`SELECT p.features FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.id = app_current_business()`);
+      const offPlan = !['website_chat', 'chat_link', 'phone'].includes(conv.channel) && !planAllowsPower(plan!.features, conv.channel);
+      // One chat counts once against the plan however long it runs, so one person writing without end is stopped here.
+      const today = await tx.one<{ n: number }>(`SELECT count(*)::int AS n FROM messages WHERE conversation_id = $1 AND direction = 'out' AND sender IN ('aria', 'vox') AND created_at > now() - interval '24 hours'`, [conversationId]);
+      const endless = conv.channel !== 'phone' && today!.n >= MAX_REPLIES_A_DAY;
+      return { conv, biz, agent, agentKey, services, staff, history: history.reverse(), customer, overLimit, offPlan, endless };
     });
     if (!prep) return { replied: false };
     const { conv, biz, agent, history, agentKey } = prep;
@@ -79,6 +87,8 @@ export class AriaService {
 
     // Guardrails that never wait for the AI.
     if (!agent?.enabled || biz.status === 'paused') return this.finish(businessId, conversationId, agentKey, say('aria.auto.team_will_reply'), { handover: 'Aria is switched off' });
+    if (prep.endless) return this.finish(businessId, conversationId, agentKey, say('aria.auto.team_will_reply'), { handover: 'A very long chat today. Please have a look' });
+    if (prep.offPlan) return this.finish(businessId, conversationId, agentKey, say('aria.auto.team_will_reply'), { handover: 'This channel is not on your plan now. Upgrade and Aria answers here again' });
     if (prep.overLimit) {
       // Orbit is paused for this business: one polite note to the customer, the chat waits for the team.
       await this.db.withTenant(businessId, (tx) => this.usage.park(tx, conversationId, prep.overLimit!, language, now));

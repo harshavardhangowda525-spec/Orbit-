@@ -44,6 +44,9 @@ export class DexBilling implements OnModuleInit {
     const now = await this.db.withTenant(t.businessId, (tx) => this.access(tx, null));
     if (now.paid && !now.ending) throw badRequest('already_on', 'Dex is already on your account.');
     if (now.paid) throw badRequest('ending', 'Your last month of Dex is still running. You can add it again when it ends.');
+    // A checkout opened moments ago is used again: two taps must not become two monthly payments.
+    const open = await this.db.withTenant(t.businessId, (tx) => tx.one(`SELECT provider_subscription_id AS id FROM dex_subscriptions WHERE status = 'created' AND amount_paise = $1 AND created_at > now() - interval '1 hour' AND (provider_subscription_id LIKE 'test\\_%') = $2 ORDER BY created_at DESC LIMIT 1`, [PAISE, test]));
+    if (open) return test ? { test: true as const, orderId: open.id as string, amount: PAISE, currency: 'INR' } : { test: false as const, subscriptionId: open.id as string, keyId: billingKeys().keyId, amount: PAISE, currency: 'INR' };
     let id = `test_dex_${randomUUID().replace(/-/g, '').slice(0, 20)}`;
     if (!test) {
       const s = await rzp('/subscriptions', { plan_id: await this.providerPlan(), total_count: 120, quantity: 1, customer_notify: 1, notes: { business_id: t.businessId, product: 'dex' } });

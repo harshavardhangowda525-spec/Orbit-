@@ -90,7 +90,7 @@ describe('Admin control centre', () => {
       event: 'subscription.charged',
       payload: {
         subscription: { entity: { id: subId, status: 'active', current_end: Math.floor(Date.now() / 1000) + 30 * 86400, notes: { business_id: biz.businessId, plan_code: 'pro' } } },
-        payment: { entity: { id: `pay_${Date.now()}`, amount: 299900, currency: 'INR', created_at: Math.floor(Date.now() / 1000) } },
+        payment: { entity: { id: `pay_${Date.now()}`, amount: 299900, currency: 'INR', status: 'captured', created_at: Math.floor(Date.now() / 1000) } },
       },
     });
     await http().post('/webhooks/orbit-billing').set('content-type', 'application/json').set('x-razorpay-signature', createHmac('sha256', 'centre-hook').update(raw).digest('hex')).send(raw).expect(200);

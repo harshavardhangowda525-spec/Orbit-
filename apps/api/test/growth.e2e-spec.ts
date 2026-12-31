@@ -35,6 +35,7 @@ describe('Crew, plans, renewals and billing', () => {
       if (auth.startsWith('rzp_test_bad:')) return new Response(JSON.stringify({ error: { description: 'Authentication failed' } }), { status: 401 });
       if (u.endsWith('/v1/orders')) return ok({ id: `order_${calls.length}`, amount: body.amount, currency: body.currency });
       if (u.endsWith('/v1/plans')) return ok({ id: `plan_${body.item.amount}` });
+      if (/\/v1\/payments\/pay_(std|plus)_1$/.test(u)) return ok({ id: u.split('/').pop(), amount: 99900, currency: 'INR', status: 'captured' });
       if (u.includes('/v1/payments/pay_period_')) {
         const id = u.split('/').pop();
         return ok({ id, amount: id === 'pay_period_authorisation' ? 100 : 2200000, currency: 'INR', status: 'captured' });
@@ -177,11 +178,15 @@ describe('Crew, plans, renewals and billing', () => {
     expect(calls.some((c) => c.url.endsWith('/v1/plans'))).toBe(false);
 
     const send = (event: string, status: string, secret = 'orbit-hook-secret') => {
-      const raw = JSON.stringify({ event, payload: { subscription: { entity: { id: r.body.subscriptionId, status, current_end: Math.floor(Date.now() / 1000) + 30 * 86400, notes: { business_id: a.businessId, plan_code: 'plus' } } } } });
+      const payment = { entity: { id: 'pay_plus_1', amount: 99900, currency: 'INR', status: 'captured' } };
+      const raw = JSON.stringify({ event, payload: { ...(event === 'subscription.charged' ? { payment } : {}), subscription: { entity: { id: r.body.subscriptionId, status, current_end: Math.floor(Date.now() / 1000) + 30 * 86400, notes: { business_id: a.businessId, plan_code: 'plus' } } } } });
       return http().post('/webhooks/orbit-billing').set('content-type', 'application/json').set('x-razorpay-signature', createHmac('sha256', secret).update(raw).digest('hex')).send(raw);
     };
     await send('subscription.activated', 'active', 'wrong').expect(401);
+    // "Activated" without the money changes nothing; the first full charge does.
     await send('subscription.activated', 'active').expect(200);
+    expect((await a.api.get('/billing').expect(200)).body.plan.code).toBe('free');
+    await send('subscription.charged', 'active').expect(200);
     expect((await a.api.get('/billing').expect(200)).body).toMatchObject({ plan: { code: 'plus' }, subscription: { status: 'active' } });
     const nudgeOn = async () => (await tenant(a.businessId, (tx) => tx.one(`SELECT enabled FROM agents WHERE agent_key = 'nudge'`))).enabled;
     expect(await nudgeOn()).toBe(true); // Base includes Nudge

@@ -315,7 +315,8 @@ export class OwnerMessageTrackingController {
   async click(@Param('id', ParseUUIDPipe) id: string, @Query('to') to: string | undefined, @Res() res: Response) {
     const m = await this.db.adminTx((tx) => tx.one(`UPDATE owner_messages SET clicked_at = COALESCE(clicked_at, now()), read_at = COALESCE(read_at, now()) WHERE id = $1 RETURNING link`, [id])).catch(() => null);
     // Only ever redirect into Orbit itself.
-    const target = to && to.startsWith(runtime.webBaseUrl) ? to : `${runtime.webBaseUrl}${m?.link ?? '/bridge'}`;
+    const ours = to && URL.canParse(to) && new URL(to).origin === new URL(runtime.webBaseUrl).origin;
+    const target = ours ? to : `${runtime.webBaseUrl}${m?.link ?? '/bridge'}`;
     res.redirect(302, target);
   }
 }

@@ -279,7 +279,9 @@ export class GrowthService implements OnModuleInit {
     let n = 0;
     for (const r of due) {
       try {
-        await this.db.adminTx((tx) => tx.q(`UPDATE business_referrals SET status = 'rewarded', rewarded_at = now() WHERE id = $1 AND status = 'signed_up'`, [r.id]));
+        // Two servers checking at the same moment must not both hand out the reward.
+        const mine = await this.db.adminTx((tx) => tx.one(`UPDATE business_referrals SET status = 'rewarded', rewarded_at = now() WHERE id = $1 AND status = 'signed_up' RETURNING id`, [r.id]));
+        if (!mine) continue;
         const referred = await this.db.one<{ name: string }>(`SELECT name FROM businesses WHERE id = $1`, [r.referred_id]);
         const referrer = await this.db.one<{ name: string }>(`SELECT name FROM businesses WHERE id = $1`, [r.referrer_id]);
         await this.reward(r.referrer_id, referred?.name ?? '');

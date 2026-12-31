@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Injectable, Module, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Injectable, Module, Param, Patch, Post, Req, UseGuards, type OnModuleInit } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -8,6 +8,7 @@ import { DbService } from '../db/db.service';
 import { AuditService } from '../audit/audit.service';
 import { CurrentTenant, Public, Roles, TenantGuard } from '../auth/guards';
 import type { Tenant } from '../auth/types';
+import { PREVIEW } from '../scripts/seed';
 import { AppError, badRequest, notFound } from '../common/errors';
 import { postFeed } from '../common/feed';
 import { liveToBusiness } from '../realtime/live';
@@ -55,6 +56,7 @@ export async function rzp(path: string, body?: unknown) {
 }
 
 const ACTIVE = ['authenticated', 'active', 'pending'];
+const ENDED = ['cancelled', 'completed', 'expired'];
 
 /**
  * Plans and billing: what the business is on, how much it has used this month,
@@ -62,15 +64,19 @@ const ACTIVE = ['authenticated', 'active', 'pending'];
  * HMAC-SHA256 signature verification) and Razorpay's webhook.
  */
 @Injectable()
-export class BillingService {
+export class BillingService implements OnModuleInit {
   constructor(private readonly db: DbService, private readonly audit: AuditService, private readonly usageSvc: UsageService, private readonly ai: AiService, private readonly jobs: JobsService, private readonly ops: AdminOpsService, private readonly messaging: MessagingService) {}
+
+  onModuleInit() {
+    this.jobs.register('billing.sweep', () => this.sweep());
+  }
 
   /** Dex is sold on its own and never touches the business's plan (dex/dex.billing.ts). */
   dex?: { webhook: (businessId: string, sub: any, event: string, pay: any) => Promise<unknown>; stopNow: (businessId: string) => Promise<void> };
 
   async overview(t: Tenant) {
     return this.db.withTenant(t.businessId, async (tx) => {
-      const cur = await tx.one(`SELECT p.code, p.name, p.prices, p.limits, p.features FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.id = app_current_business()`);
+      const cur = await tx.one(`SELECT p.code, p.name, p.prices, p.limits, p.features, b.grace_until FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.id = app_current_business()`);
       const plans = await tx.q(`SELECT code, name, prices, limits, features FROM plans WHERE active ORDER BY sort_order`);
       const usage = await tx.one(
         `SELECT (SELECT count(DISTINCT conversation_id)::int FROM ai_usage WHERE agent_key IN ('aria', 'vox') AND conversation_id IS NOT NULL AND error IS NULL AND created_at >= date_trunc('month', now())) AS "aiConversations",
@@ -92,7 +98,8 @@ export class BillingService {
         const { inr } = await this.priceFor(t.businessId, code);
         return { ...strip(p), billingPrices: { monthly: inr, yearly: YEARLY_PRICES_INR[code] } };
       }));
-      return { plan: strip(cur), plans: pricedPlans, usage, meters, subscription: sub ?? null, billing: billingReady() || billingTestMode(), testMode: billingTestMode() };
+      const { grace_until: graceUntil, ...plan } = cur!;
+      return { plan: strip(plan), graceUntil: graceUntil ?? null, plans: pricedPlans, usage, meters, subscription: sub ?? null, billing: billingReady() || billingTestMode(), testMode: billingTestMode() };
     });
   }
 
@@ -154,7 +161,6 @@ export class BillingService {
       .safeParse(raw ?? {});
     if (!parsed.success) throw badRequest('invalid_input', 'Please check the order details.');
     const { plan: planCode, currency: rawCurrency, receipt: rawReceipt } = parsed.data;
-    const currency = (rawCurrency ?? 'INR').toUpperCase();
 
     if (planCode) {
       const custom = await this.db.one(`SELECT 1 FROM plans WHERE code = $1 AND (features->>'customPricing')::boolean`, [planCode]);
@@ -166,23 +172,25 @@ export class BillingService {
       const amount = Math.round(inr * 100);
       if (amount < 100) throw badRequest('amount_too_small', 'Minimum order amount is 100 paise (₹1).');
       const receipt = (rawReceipt ?? `orb_${planCode}_${Date.now()}`).slice(0, 40);
-      const ord = await rzp('/orders', { amount, currency, receipt, notes: { business_id: t.businessId, plan_code: p.code } });
+      // Plan prices are in rupees: never let the request pick a cheaper currency for the same number.
+      const ord = await rzp('/orders', { amount, currency: 'INR', receipt, notes: { business_id: t.businessId, plan_code: p.code } });
       await this.db.withTenant(
         t.businessId,
-        (tx) => tx.q(`INSERT INTO subscriptions (plan_code, provider_subscription_id, status, created_by) VALUES ($1, $2, 'created', $3)`, [p.code, ord.id, t.userId]),
+        (tx) => tx.q(`INSERT INTO subscriptions (plan_code, provider_subscription_id, status, created_by, checkout_amount_paise) VALUES ($1, $2, 'created', $3, $4)`, [p.code, ord.id, t.userId, amount]),
         t.userId,
       );
       await this.audit.write({ businessId: t.businessId, actorId: t.userId, action: 'billing.order', entity: 'subscription', after: { plan: p.code, order: ord.id } });
       return {
         order_id: ord.id as string,
         amount: Number(ord.amount ?? amount),
-        currency: String(ord.currency ?? currency),
+        currency: 'INR',
         keyId: billingKeys().keyId,
         plan: p.code as string,
         name: `Orbit ${p.name}`,
       };
     }
 
+    const currency = (rawCurrency ?? 'INR').toUpperCase();
     const amount = Math.round(Number(parsed.data.amount ?? 0));
     if (!Number.isFinite(amount) || amount < 100) {
       throw badRequest('amount_too_small', 'Minimum order amount is 100 paise (₹1).');
@@ -213,7 +221,7 @@ export class BillingService {
       const { plan, providerPlanId, inr } = await this.providerPlan(b.data.plan, t.businessId, period, b.data.expectedAmountPaise);
       const s = await rzp('/subscriptions', { plan_id: providerPlanId, total_count: period === 'yearly' ? 10 : 120, quantity: 1, customer_notify: 1, notes: { business_id: t.businessId, plan_code: plan.code, billing_period: period } });
       await this.db.withTenant(t.businessId, (tx) =>
-        tx.q(`INSERT INTO subscriptions (plan_code, provider_subscription_id, status, short_url, created_by, billing_period, checkout_amount_paise) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [plan.code, s.id, s.status ?? 'created', s.short_url, t.userId, period, b.data.billingPeriod ? Math.round(inr * 100) : null]),
+        tx.q(`INSERT INTO subscriptions (plan_code, provider_subscription_id, status, short_url, created_by, billing_period, checkout_amount_paise) VALUES ($1, $2, $3, $4, $5, $6, $7)`, [plan.code, s.id, s.status ?? 'created', s.short_url, t.userId, period, Math.round(inr * 100)]),
       t.userId);
       await this.audit.write({ businessId: t.businessId, actorId: t.userId, action: 'billing.subscribe', entity: 'subscription', after: { plan: plan.code, subscription: s.id, billingPeriod: period } });
       return {
@@ -274,15 +282,13 @@ export class BillingService {
       if (['cancelled', 'completed', 'expired'].includes(sub.status)) throw badRequest('subscription_ended', 'This subscription has ended.');
       const recorded = await tx.one(`SELECT 1 FROM subscription_charges WHERE subscription_id = $1 AND provider_payment_id = $2`, [sub.id, paymentId]);
       if (recorded) return { plan: sub.plan_code, pending: false };
-      let amountInr: number;
-      if (sub.checkout_amount_paise != null) {
-        const payment = await rzp(`/payments/${encodeURIComponent(paymentId)}`);
-        if (payment.id !== paymentId || payment.status !== 'captured' || payment.currency !== 'INR' || Number(payment.amount) !== sub.checkout_amount_paise)
-          return { plan: null, pending: true };
-        amountInr = Number(payment.amount) / 100;
-      } else {
-        amountInr = (await this.priceFor(t.businessId, sub.plan_code)).inr;
-      }
+      const due = await this.amountDue(t.businessId, sub);
+      let payment = await rzp(`/payments/${encodeURIComponent(paymentId)}`);
+      const right = payment.id === paymentId && payment.currency === 'INR' && Number(payment.amount) === due;
+      // A one-off order the bank approved but Razorpay has not collected yet: collect it (subscriptions collect themselves).
+      if (right && orderId && payment.status === 'authorized') payment = await rzp(`/payments/${encodeURIComponent(paymentId)}/capture`, { amount: due, currency: 'INR' });
+      if (!right || payment.status !== 'captured') return { plan: null, pending: true };
+      const amountInr = due / 100;
       await tx.q(`UPDATE subscriptions SET status = 'active', current_end = COALESCE(current_end, now() +
         CASE billing_period WHEN 'yearly' THEN interval '1 year' ELSE interval '1 month' END) WHERE id = $1`, [sub.id]);
       await this.activateSubscription(tx, t.businessId, sub, { id: paymentId, amountInr, currency: 'INR' });
@@ -304,6 +310,11 @@ export class BillingService {
       subscriptionId: subscriptionId ?? null,
       ...result,
     };
+  }
+
+  /** What this order must bring in, in paise. Orders made before the amount was saved use today's price. */
+  private async amountDue(businessId: string, sub: { plan_code: string; checkout_amount_paise: number | null }) {
+    return sub.checkout_amount_paise ?? Math.round((await this.priceFor(businessId, sub.plan_code)).inr * 100);
   }
 
   /** Test mode: a plan order that only exists in Orbit (id test_…), at the real price. */
@@ -420,6 +431,8 @@ export class BillingService {
     const before = await tx.one(`SELECT b.plan_id, p.code, p.sort_order FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.id = app_current_business()`);
     const changed = await tx.one(`UPDATE businesses SET plan_id = (SELECT id FROM plans WHERE code = $1) WHERE id = app_current_business() AND plan_id <> (SELECT id FROM plans WHERE code = $1) RETURNING id, plan_id`, [sub.plan_code]);
     if (changed) await syncCrewToPlan(tx, businessId, before?.plan_id ?? null, changed.plan_id);
+    // They pay now: a free trial still running must not move them back when it ends.
+    await tx.q(`UPDATE businesses SET trial_ends_at = NULL, trial_return_plan = NULL WHERE id = app_current_business() AND (trial_ends_at IS NOT NULL OR trial_return_plan IS NOT NULL)`);
     await this.ops.paymentRecovered(tx);
     const amount = insertedCharge && pay?.amountInr ? pay.amountInr : null;
     const target = await tx.one(`SELECT sort_order, name FROM plans WHERE code = $1`, [sub.plan_code]);
@@ -442,10 +455,9 @@ export class BillingService {
     }
     const older = await tx.q(`SELECT provider_subscription_id FROM subscriptions WHERE id <> $1 AND status = ANY($2)`, [sub.id, ACTIVE]);
     for (const o of older) {
-      if (String(o.provider_subscription_id).startsWith('sub_')) {
-        await rzp(`/subscriptions/${encodeURIComponent(o.provider_subscription_id)}/cancel`, { cancel_at_cycle_end: 0 }).catch((e) => logger.warn(`cancel old subscription: ${(e as Error).message}`, 'Billing'));
-      }
-      await tx.q(`UPDATE subscriptions SET status = 'cancelled' WHERE provider_subscription_id = $1`, [o.provider_subscription_id]);
+      // Not stopped at Razorpay yet: 'stopping' is tried again by the sweep until it is, so nobody pays for two plans.
+      const stopped = await this.stopAtRazorpay(o.provider_subscription_id);
+      await tx.q(`UPDATE subscriptions SET status = $2 WHERE provider_subscription_id = $1`, [o.provider_subscription_id, stopped ? 'cancelled' : 'stopping']);
     }
     if (changed) {
       await postFeed(tx, 'orbit', 'plan_changed', { key: 'feed.orbit.plan_changed', params: { plan: sub.plan_code } });
@@ -454,6 +466,79 @@ export class BillingService {
         this.jobs.enqueue('usage.resume', { businessId }, { jobId: `resume-plan:${businessId}:${Date.now()}` }).catch(() => undefined);
       });
     }
+  }
+
+  /** Stops a Razorpay subscription now. True when it is over (or never was one). */
+  private async stopAtRazorpay(sid: string): Promise<boolean> {
+    if (!String(sid).startsWith('sub_')) return true;
+    const path = `/subscriptions/${encodeURIComponent(sid)}`;
+    try {
+      await rzp(`${path}/cancel`, { cancel_at_cycle_end: 0 });
+      return true;
+    } catch (e) {
+      const now = await rzp(path).catch(() => null);
+      if (ENDED.includes(now?.status)) return true;
+      logger.warn(`cancel old subscription: ${(e as Error).message}`, 'Billing');
+      return false;
+    }
+  }
+
+  /** Hourly: what was paid for and what a business has must stay the same thing, even when a message from Razorpay is lost. */
+  async sweep(now = new Date()) {
+    const each = async (rows: any[], fn: (r: any) => Promise<unknown>) => {
+      for (const r of rows) await fn(r).catch((e) => logger.error(`billing sweep: ${(e as Error).message}`, (e as Error).stack, 'Billing'));
+    };
+    // A single paid month or year (and test payments): nothing renews it, so its end date ends it.
+    await each(
+      await this.db.adminTx((tx) => tx.q(`SELECT id, business_id FROM subscriptions WHERE status = 'active' AND provider_subscription_id NOT LIKE 'sub\\_%' AND current_end <= $1`, [now.toISOString()])),
+      (s) => this.ended(s, 'expired', false),
+    );
+    if (billingReady() && !billingTestMode()) {
+      // Past its end with no word from Razorpay: ask. No answer changes nothing.
+      await each(
+        await this.db.adminTx((tx) => tx.q(`SELECT id, business_id, provider_subscription_id AS sid FROM subscriptions WHERE status = 'active' AND provider_subscription_id LIKE 'sub\\_%' AND current_end <= $1::timestamptz - interval '1 day'`, [now.toISOString()])),
+        async (s) => {
+          const r = await rzp(`/subscriptions/${encodeURIComponent(s.sid)}`).catch(() => null);
+          const end = r?.current_end ? new Date(Number(r.current_end) * 1000) : null;
+          if (r?.status === 'active' && end && end > now) await this.db.withTenant(s.business_id, (tx) => tx.q(`UPDATE subscriptions SET current_end = $2 WHERE id = $1`, [s.id, end]));
+          else if (ENDED.includes(r?.status)) await this.ended(s, r.status, true);
+          else if (['pending', 'halted'].includes(r?.status)) await this.ended(s, r.status, false);
+        },
+      );
+      await each(
+        await this.db.adminTx((tx) => tx.q(`SELECT id, business_id, provider_subscription_id AS sid FROM subscriptions WHERE status = 'stopping'`)),
+        async (s) => {
+          if (await this.stopAtRazorpay(s.sid)) await this.db.withTenant(s.business_id, (tx) => tx.q(`UPDATE subscriptions SET status = 'cancelled' WHERE id = $1 AND status = 'stopping'`, [s.id]));
+        },
+      );
+    }
+    // The plan a business is on against the plan it pays for. Told to the team, never changed by itself: they may have given it.
+    const odd = await this.db.adminTx((tx) => tx.q(
+      `SELECT b.id, b.name, p.code AS has, p.name AS "hasName", s.plan_code AS pays, sp.name AS "paysName"
+       FROM businesses b JOIN plans p ON p.id = b.plan_id
+       LEFT JOIN LATERAL (SELECT plan_code FROM subscriptions WHERE business_id = b.id AND status = 'active' ORDER BY created_at DESC LIMIT 1) s ON true
+       LEFT JOIN plans sp ON sp.code = s.plan_code
+       WHERE p.code IS DISTINCT FROM COALESCE(s.plan_code, 'free') AND b.trial_ends_at IS NULL AND b.grace_until IS NULL AND COALESCE((b.price_lock->>'deal')::boolean, false) = false AND b.slug <> $1
+         AND NOT EXISTS (SELECT 1 FROM admin_notifications n WHERE n.type = 'plan_mismatch' AND n.data->>'businessId' = b.id::text AND n.data->>'has' = p.code AND n.data->>'pays' = COALESCE(s.plan_code, 'nothing'))`,
+      [PREVIEW.slug],
+    ));
+    await each(odd, (o) => this.ops.notifyAdmins('plan_mismatch', `${o.name} is on ${o.hasName} but pays for ${o.paysName ?? 'nothing'}`, 'If you gave them this plan, there is nothing to do.', `/admin?tab=businesses&id=${o.id}`, { businessId: o.id, has: o.has, pays: o.pays ?? 'nothing' }));
+    return odd.length;
+  }
+
+  /** A paid term is over. For good, or cancelled by the owner: Free. Otherwise the usual days of grace to pay again. */
+  private async ended(s: { id: string; business_id: string }, status: string, forGood: boolean) {
+    const toFree = await this.db.withTenant(s.business_id, async (tx) => {
+      const sub = await tx.one(`UPDATE subscriptions SET status = $2 WHERE id = $1 AND status = 'active' RETURNING plan_code, cancel_at_cycle_end`, [s.id, status]);
+      if (!sub) return false;
+      // Another paid plan is running, or the team moved them to a different one: that stands.
+      const same = await tx.one(`SELECT 1 FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.id = app_current_business() AND p.code = $1 AND NOT EXISTS (SELECT 1 FROM subscriptions WHERE status = 'active')`, [sub.plan_code]);
+      if (!same) return false;
+      if (forGood || sub.cancel_at_cycle_end) return true;
+      await this.ops.paymentFailed(tx, s.business_id, sub.plan_code);
+      return false;
+    });
+    if (toFree) await this.ops.moveToFree(s.business_id, 'cancel');
   }
 
   async webhook(raw: Buffer | undefined, signature: string | undefined, body: any) {
@@ -472,12 +557,19 @@ export class BillingService {
       const currentEnd = ent.current_end ? new Date(Number(ent.current_end) * 1000) : sub.current_end;
       const event = String(body.event ?? '');
       const pay = body?.payload?.payment?.entity;
-      const terminal = ['cancelled', 'completed', 'expired'];
-      if (terminal.includes(sub.status) && !terminal.includes(status)) return { ignored: 'ended_subscription' };
+      if ([...ENDED, 'stopping'].includes(sub.status) && !ENDED.includes(status)) {
+        const known = pay?.id && (await tx.one(`SELECT 1 FROM subscription_charges WHERE provider_payment_id = $1`, [String(pay.id)]));
+        if (event === 'subscription.charged' && pay?.id && !known) {
+          const biz = await tx.one(`SELECT name FROM businesses WHERE id = app_current_business()`);
+          tx.afterCommit(() => this.ops.notifyAdmins('refund_due', `${biz!.name} was charged for a plan that had already ended`, `Payment ${pay.id}, ₹${Number(pay.amount) / 100}. Please check it in Razorpay and refund it.`, `/admin?tab=businesses&id=${businessId}`, { businessId, paymentId: pay.id }).catch(() => undefined));
+        }
+        return { ignored: 'ended_subscription' };
+      }
       const activating = ['subscription.activated', 'subscription.charged', 'subscription.resumed'].includes(event) && status === 'active';
-      if (sub.checkout_amount_paise != null && status === 'active') {
+      // Only the full price, really collected, switches a plan on.
+      if (status === 'active') {
         if (event === 'subscription.charged') {
-          if (!pay?.id || pay.status !== 'captured' || pay.currency !== 'INR' || Number(pay.amount) !== sub.checkout_amount_paise)
+          if (!pay?.id || pay.status !== 'captured' || pay.currency !== 'INR' || Number(pay.amount) !== (await this.amountDue(businessId, sub)))
             return { ignored: 'awaiting_full_charge' };
         } else if (sub.status !== 'active') {
           const paid = await tx.one(`SELECT 1 FROM subscription_charges WHERE subscription_id = $1 LIMIT 1`, [sub.id]);

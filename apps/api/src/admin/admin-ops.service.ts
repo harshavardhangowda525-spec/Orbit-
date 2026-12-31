@@ -128,7 +128,7 @@ export class AdminOpsService implements OnModuleInit {
     const r = await this.db.withTenant(businessId, async (tx) => {
       const before = await tx.one(`SELECT b.plan_id, p.code, p.name, p.features FROM businesses b JOIN plans p ON p.id = b.plan_id WHERE b.id = app_current_business()`);
       if (!before || before.code === 'free') return null;
-      const free = await tx.one(`UPDATE businesses SET plan_id = (SELECT id FROM plans WHERE code = 'free'), grace_until = NULL, trial_ends_at = NULL WHERE id = app_current_business() RETURNING plan_id`);
+      const free = await tx.one(`UPDATE businesses SET plan_id = (SELECT id FROM plans WHERE code = 'free'), grace_until = NULL, trial_ends_at = NULL, trial_return_plan = NULL WHERE id = app_current_business() RETURNING plan_id`);
       await syncCrewToPlan(tx, businessId, before.plan_id, free.plan_id);
       await this.planEvent(tx, { kind, from: before.code, to: 'free', source: kind === 'grace_ended' ? 'grace' : 'razorpay' });
       const freeAgents = (await tx.one(`SELECT features FROM plans WHERE code = 'free'`))?.features?.agents ?? [];
