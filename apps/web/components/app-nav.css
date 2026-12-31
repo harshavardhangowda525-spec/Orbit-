@@ -46,7 +46,7 @@
 @media (min-width: 1024px) { .tab-stage { display: none; } }
 .tabbar .tab {
   position: relative; flex: 1; min-width: 0; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  color: #3c3c43; font: inherit; font-size: 11px; line-height: 13px; font-weight: 600; cursor: inherit; transition: color 0.25s; padding: 0;
+  color: #3c3c43; font: inherit; font-size: clamp(9px, 3.1vw, 11px); line-height: 13px; font-weight: 600; cursor: inherit; transition: color 0.25s; padding: 0;
 }
 .tabbar .tab > span:nth-child(2) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tabbar .tab.near { color: var(--u-link); }

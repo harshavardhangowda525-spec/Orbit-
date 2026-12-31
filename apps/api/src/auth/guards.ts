@@ -64,6 +64,13 @@ export class JwtAuthGuard implements CanActivate {
 }
 
 /**
+ * What a team member with the "staff" role may use without a route saying so: their day, their alerts,
+ * their own signed-in devices, adding bills and sales, and telling Orbit something (the owner approves).
+ * Everything else, such as customers, chats, invoices and plans, is closed to them, new routes included.
+ */
+const STAFF_ROUTES = /^\/(team\/(day|bookings\/)|push\/|link\/|teach(\/[0-9a-f-]{36}(\/(confirm|cancel))?)?$|files$|khata\/(bills|bills\/read|sales|settlement\/read|categories)$|voice\/transcribe$)/;
+
+/**
  * Resolves which business a request acts for, from the X-Business-Id header,
  * and proves the signed-in user is an active member of it. Without this guard a
  * route has no business context and RLS returns no business data at all.
@@ -96,6 +103,7 @@ export class TenantGuard implements CanActivate {
     }
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES_KEY, [ctx.getHandler(), ctx.getClass()]);
     if (roles && !roles.includes(role)) throw forbidden('Only the business owner can do this.');
+    if (!roles && role === 'staff' && !STAFF_ROUTES.test(req.path)) throw forbidden('Only the owner or a manager can see this.');
 
     req.tenant = { businessId, role, userId: user.id };
     const c = currentContext();

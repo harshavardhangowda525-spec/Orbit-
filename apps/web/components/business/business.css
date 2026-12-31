@@ -1,3 +1,6 @@
+.u-row[data-day] .u-row-tx { flex: 1 0 auto; }
+.u-row[data-day] .u-row-t { overflow-wrap: normal; white-space: nowrap; }
+.u-row[data-day] .hr-time { flex: 0 1 auto; min-width: 0; }
 .hr-time { min-height: 44px; padding: 0; border: 0; background: none; color: var(--u-ink); font: inherit; font-size: 15px; line-height: 20px; font-weight: 500; text-align: right; cursor: pointer; }
 .hr-time:hover { color: var(--u-link); }
 ol.sv-order { margin: 0; padding: 0; list-style: none; }

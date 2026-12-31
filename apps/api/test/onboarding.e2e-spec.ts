@@ -132,7 +132,7 @@ describe('onboarding (all 6 steps)', () => {
     await c.query(`INSERT INTO memberships (user_id, business_id, role) VALUES ($1, $2, 'staff')`, [staffUser.userId, body.businessId]);
     await c.end();
     const s = api(app, staffUser.token, body.businessId);
-    expect((await s.get('/onboarding/state')).status).toBe(200);
+    expect((await s.get('/onboarding/state')).status).toBe(403);
     expect((await s.post('/onboarding/launch')).status).toBe(403);
     expect((await s.put('/onboarding/type', { type: 'spa' })).status).toBe(403);
     expect((await s.post('/bridge/commands', { text: 'hi' })).status).toBe(403);

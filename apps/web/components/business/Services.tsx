@@ -112,7 +112,7 @@ export function ServiceSheet({ service, onClose, onDone }: { service: Service | 
       <form className="u-stack" onSubmit={save}>
         <Field label={t('snap.name')}><input className="u-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required autoFocus={!old} /></Field>
         <div className="u-two">
-          <Field label={t('biz.price')}><input className="u-input" type="number" inputMode="decimal" min={0} step="any" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={t('snap.on_request')} /></Field>
+          <Field label={t('biz.price')}><input className="u-input" type="number" inputMode="decimal" min={0} max={10000000} step="any" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={t('snap.on_request')} /></Field>
           <Field label={t('snap.minutes')}><input className="u-input" type="number" inputMode="numeric" min={5} max={600} step={1} value={mins} onChange={(e) => setMins(e.target.value)} required /></Field>
         </div>
         {error && <p className="u-err">{error}</p>}

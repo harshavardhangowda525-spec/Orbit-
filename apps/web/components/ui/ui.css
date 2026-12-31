@@ -42,7 +42,7 @@
 .u-top .u-date { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 19px; color: var(--u-mut); font-weight: 500; }
 .u-top h1 { margin: 0; font-size: 29px; line-height: 34px; letter-spacing: -0.03em; font-weight: 750; color: var(--u-ink); overflow-wrap: anywhere; }
 .u-bar { display: grid; grid-template-columns: 44px minmax(0, 1fr) minmax(44px, auto); align-items: center; gap: 8px; min-height: 44px; }
-.u-bar h1 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 700; letter-spacing: -0.015em; text-align: center; color: var(--u-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.u-bar h1 { margin: 0; font-size: clamp(15px, 5.2vw, 18px); line-height: 24px; font-weight: 700; letter-spacing: -0.015em; text-align: center; color: var(--u-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .u-round {
   width: 44px; height: 44px; box-sizing: border-box; flex: none; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; font: inherit;
   color: var(--u-ink); background: var(--u-glass); border: 0.5px solid var(--u-glass-line); box-shadow: var(--u-glass-shadow); -webkit-backdrop-filter: var(--u-glass-blur); backdrop-filter: var(--u-glass-blur);
@@ -52,7 +52,9 @@
 
 /* ---- sections and cards ---- */
 .u-sec { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.u-sec-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; min-height: 24px; }
+.u-sec-head > .u-link { min-height: 44px; margin: -10px 0; }
+.u-sec-head > .u-chip { flex: none; }
+.u-sec-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0 4px; min-height: 24px; }
 .u-sec-head h2 { margin: 0; font-size: 18px; line-height: 24px; font-weight: 700; letter-spacing: -0.015em; color: var(--u-ink); }
 .u-note { flex: none; font-size: 14px; line-height: 19px; color: var(--u-mut); }
 .u-note.ok { color: var(--u-ok); }
@@ -301,3 +303,6 @@ textarea.u-input, .u-page textarea.input { padding: 13px 14px; min-height: 96px;
 .tc-box { padding: 16px; }
 .tc-box h2 { font-size: 18px; line-height: 24px; margin: 0 0 2px; }
 .tc-box > p:not(.u-err) { font-size: 15px; line-height: 21px; color: var(--u-mut); margin: 0 0 12px; }
+
+/* Very large text on a small phone: the title takes two lines instead of being cut. */
+@media (max-width: 300px) { .u-bar h1 { white-space: normal; line-height: 18px; } }

@@ -8,8 +8,8 @@
 .sh-days button { flex: 1; min-width: 0; max-width: 84px; height: 66px; padding: 0; border: 0; border-radius: 16px; background: var(--u-card); box-shadow: var(--u-card-shadow); color: var(--u-ink); font: inherit; cursor: pointer; }
 .sh-days span { display: block; font-size: 14px; line-height: 18px; }
 .sh-days b { display: block; font-size: 20px; line-height: 26px; font-weight: 700; }
-.sh-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.sh-slots button { min-height: 48px; padding: 0 4px; border: 0; border-radius: 14px; background: var(--u-card); box-shadow: var(--u-card-shadow); color: var(--u-ink); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.sh-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
+.sh-slots button { min-height: 48px; padding: 0 4px; border: 0; border-radius: 14px; background: var(--u-card); box-shadow: var(--u-card-shadow); color: var(--u-ink); font: inherit; font-size: 16px; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .sh-days button[aria-pressed='true'], .sh-slots button[aria-pressed='true'] { background: var(--u-main); color: var(--u-on-main); }
 .sh-pick { display: flex; justify-content: space-between; gap: 12px; padding: 0 4px 12px; font-size: 16px; line-height: 22px; }
 .sh-people { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 0 16px; }

@@ -41,6 +41,7 @@ export function attachWebSockets(app: INestApplication, server: Server) {
     const url = new URL(req.url ?? '/', 'http://x');
     const q = url.searchParams;
     let channel: string | null = null;
+    let staff = false;
     try {
       if (q.get('token') && UUID_RE.test(q.get('business') ?? '')) {
         const p = await guard.resolve(q.get('token')!);
@@ -49,12 +50,13 @@ export function attachWebSockets(app: INestApplication, server: Server) {
           ? false
           : p.impersonation
           ? p.impersonation.businessId === businessId
-          : !!(await db.one(
-              `SELECT 1 FROM memberships m JOIN businesses b ON b.id = m.business_id
+          : await db.one<{ role: string }>(
+              `SELECT m.role FROM memberships m JOIN businesses b ON b.id = m.business_id
                WHERE m.user_id = $1 AND m.business_id = $2 AND m.status = 'active' AND b.status <> 'suspended'`,
               [p.id, businessId],
-            ));
+            );
         if (ok) channel = `biz:${businessId}`;
+        staff = typeof ok === 'object' && ok?.role === 'staff';
       } else if (q.get('visitor') && UUID_RE.test(q.get('conversation') ?? '') && /^[a-z0-9-]{1,64}$/.test(q.get('slug') ?? '')) {
         const biz = await db.one<{ id: string }>(`SELECT id FROM businesses WHERE slug = $1`, [q.get('slug')]);
         if (biz) {
@@ -71,7 +73,12 @@ export function attachWebSockets(app: INestApplication, server: Server) {
       socket.close(4401, 'unauthorized');
       return;
     }
-    const off = realtime.subscribe(channel, (e) => socket.readyState === socket.OPEN && socket.send(JSON.stringify(e)));
+    // Staff only learn that the day changed; never a customer's message or the owner's decisions.
+    const off = realtime.subscribe(channel, (e) => {
+      if (socket.readyState !== socket.OPEN) return;
+      if (!staff) socket.send(JSON.stringify(e));
+      else if (e.type === 'booking.changed' || e.type === 'stats.changed') socket.send(JSON.stringify({ type: e.type }));
+    });
     socket.alive = true;
     socket.on('pong', () => (socket.alive = true));
     socket.on('message', () => undefined); // clients only listen

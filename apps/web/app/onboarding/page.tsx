@@ -4,7 +4,7 @@ import '@/components/business/business.css';
 import './onboarding.css';
 
 import { SnapPriceList } from '@/components/snap/SnapPriceList';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { BUSINESS_TYPES, type WeeklyHours } from '@orbit/shared';
 import { api, ApiError, session } from '@/lib/api';
@@ -58,9 +58,27 @@ export default function Onboarding() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Each step is a step in the browser's history too, so the phone's Back button goes one step back instead of leaving.
+  const at = useRef<Step | null>(null);
+  useEffect(() => {
+    if (!at.current && step) window.history.replaceState({ ob: step }, '');
+    at.current = step;
+  }, [step]);
+  useEffect(() => {
+    const onBack = (e: PopStateEvent) => {
+      const s = e.state?.ob as Step | undefined;
+      if (!s || at.current === 'live') return;
+      setError(null);
+      setStep(s);
+    };
+    window.addEventListener('popstate', onBack);
+    return () => window.removeEventListener('popstate', onBack);
+  }, []);
+
   const go = (s: Step) => {
     setError(null);
     setStep(s);
+    if (s !== at.current) window.history.pushState({ ob: s }, '');
     try {
       if (['name', 'services', 'hours', 'team'].includes(s)) localStorage.setItem(SUB_KEY, s);
     } catch {}
@@ -136,7 +154,11 @@ export default function Onboarding() {
   /** Details found on Google or behind a link: keep them, and skip the typing when there is a name. */
   async function takeFound(fields: any | null) {
     await api('/onboarding/import', { method: 'PUT', body: { fields } });
-    if (!fields || !draft) return go('name');
+    if (!fields || !draft) {
+      // "My Salon" is only a stand-in until the owner types the real name.
+      if (draft && /^My /.test(draft.name) && draft.name === state?.business?.name) setDraft({ ...draft, name: '' });
+      return go('name');
+    }
     const d: Draft = { ...draft, name: fields.name ?? draft.name, phone: fields.phone ?? draft.phone, address: fields.address ?? draft.address, description: fields.description ?? draft.description, hours: fields.hours ?? draft.hours };
     setDraft(d);
     if (!fields.name) return go('name');
@@ -354,7 +376,7 @@ function SvcSheet({ svc, onClose, onSave, onRemove }: { svc: Svc | null; onClose
       <form className="u-stack" onSubmit={(e) => { e.preventDefault(); onSave({ name: name.trim(), price: price.trim() === '' ? null : Math.max(0, Number(price)), durationMin: Math.max(0, Number(mins) || 0) }); }}>
         <Field label={t('snap.name')}><input className="u-input" value={name} onChange={(e) => setName(e.target.value)} maxLength={120} required autoFocus={!svc} /></Field>
         <div className="u-two">
-          <Field label={t('ob.svc.price')}><input className="u-input" type="number" inputMode="decimal" min={0} step="any" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={t('snap.on_request')} /></Field>
+          <Field label={t('ob.svc.price')}><input className="u-input" type="number" inputMode="decimal" min={0} max={10000000} step="any" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={t('snap.on_request')} /></Field>
           <Field label={t('snap.minutes')}><input className="u-input" type="number" inputMode="numeric" min={0} max={1440} value={mins} onChange={(e) => setMins(e.target.value)} required /></Field>
         </div>
         <Btn type="submit" disabled={!name.trim()}>{t('common.save')}</Btn>
