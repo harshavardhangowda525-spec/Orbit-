@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 
-test('the logo film plays once when Orbit opens, a tap skips it, and it stays out of the way', async ({ page, browser }) => {
+test('the logo is drawn live once when Orbit opens, a tap skips it, and it stays out of the way', async ({ page, browser }) => {
   const film = page.getByTestId('opening');
   await page.goto('/login');
-  await expect(film.locator('img')).toBeVisible();
+  await expect(film).toHaveClass('on live'); // the 3D picture is up, not only the plain background
   if (process.env.SHOTS) for (const n of [1, 2, 3, 4]) { await page.screenshot({ path: `${process.env.SHOTS}/opening-${n}.png` }); await page.waitForTimeout(450); }
   await expect(film).toBeHidden({ timeout: 6000 });
   await page.getByLabel('Email address').fill('works@now.example');
@@ -27,9 +27,9 @@ test('the logo film plays once when Orbit opens, a tap skips it, and it stays ou
   await expect(calm.getByTestId('opening')).toBeHidden();
   await calm.context().close();
 
-  // No film, no waiting: the app opens anyway.
+  // No picture, no waiting: the app opens anyway.
   const bad = await (await browser.newContext()).newPage();
-  await bad.route('**/orbit-open.webp', (r) => r.abort());
+  await bad.route('**/opening.js', (r) => r.abort());
   await bad.goto(new URL('/login', page.url()).href);
   await expect(bad.getByTestId('opening')).toBeHidden({ timeout: 2500 });
   await bad.context().close();
